@@ -1,5 +1,7 @@
 # Tài liệu API
 
+Đã triển khai: [Phase 1 — nền tảng](./phase-1.md), [Phase 2 — xác thực](./phase-2.md).
+
 Đặt đặc tả endpoint theo module tại đây khi triển khai. Quy ước ban đầu nằm trong [mục API của hướng dẫn dự án](../../BlueMoon_Huong_dan_du_an.md#7-quy-ước-api-và-dữ-liệu).
 
 Mỗi đặc tả ghi:

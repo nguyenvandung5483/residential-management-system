@@ -22,6 +22,15 @@ import java.nio.charset.StandardCharsets;
 @Configuration
 public class SecurityConfig {
     @Bean
+    org.springframework.security.web.context.SecurityContextRepository securityContextRepository() {
+        return new org.springframework.security.web.context.HttpSessionSecurityContextRepository();
+    }
+
+    @Bean
+    org.springframework.security.web.csrf.CsrfTokenRepository csrfTokenRepository() {
+        return new org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository();
+    }
+    @Bean
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
 
     @Bean
@@ -33,13 +42,20 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment, ObjectMapper mapper) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment, ObjectMapper mapper,
+            UserRepository users, org.springframework.security.web.context.SecurityContextRepository contexts,
+            org.springframework.security.web.csrf.CsrfTokenRepository tokens) throws Exception {
+        http.securityContext(context -> context.securityContextRepository(contexts))
+                .csrf(csrf -> csrf.csrfTokenRepository(tokens))
+                .addFilterAfter(new AccountSessionFilter(users), org.springframework.security.web.context.SecurityContextHolderFilter.class);
         http.formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(requests -> {
                     requests.requestMatchers("/api/health", "/error").permitAll();
+                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/auth/csrf").permitAll();
+                    requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/auth/login").permitAll();
                     if (environment.acceptsProfiles(Profiles.of("dev"))) {
                         requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/dev/overview").permitAll();
                     }

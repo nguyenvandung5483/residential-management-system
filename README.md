@@ -4,7 +4,7 @@ Website quản lý căn hộ, cư dân và thu phí nội bộ. Công nghệ: Re
 
 ## Trạng thái hiện tại
 
-Phase 1 đã có frontend đọc dữ liệu MySQL thông qua API Spring Boot, migration bảng tài khoản, ADMIN/STAFF mẫu và cấu hình chạy local. Trang đăng nhập và nghiệp vụ quản lý sẽ được xây dựng ở các phase sau.
+Đã có nền tảng Phase 1 và xác thực Phase 2: đăng nhập ADMIN/STAFF bằng session cookie + CSRF, giữ phiên khi reload và đăng xuất. Mở `/login` để dùng tài khoản local; `/dashboard` hiện là trang chào và thông tin tài khoản. Layout/menu và nghiệp vụ quản lý thuộc các phase sau. Xem [kết quả Phase 2](./docs/testing/phase-2.md).
 
 Tài liệu chính: [Hướng dẫn triển khai và theo dõi dự án](./BlueMoon_Huong_dan_du_an.md). Cập nhật tiến độ, quy tắc và quyết định trong tài liệu này. Hai file phase/thư mục ban đầu được giữ để tham khảo lịch sử.
 

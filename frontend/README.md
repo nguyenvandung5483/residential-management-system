@@ -1,6 +1,6 @@
 # Frontend BlueMoon
 
-React + Vite + TypeScript đã khởi tạo. `src/app/App.tsx` hiện là trang kiểm tra Phase 1: gọi API dev để hiển thị dữ liệu tài khoản từ MySQL, có loading/error và thử lại. Router/login sẽ làm ở phase tiếp theo.
+React + Vite + TypeScript đã khởi tạo. `/` giữ trang kiểm tra Phase 1; `/login` đăng nhập thật và `/dashboard` là trang tổng quan tạm có nút đăng xuất. `AuthProvider` tại `features/auth/hooks/` kiểm tra phiên khi tải trang, nối CSRF/login/logout và xử lý phiên không hợp lệ. Điều hướng hiện dùng URL trực tiếp; router/layout đầy đủ thuộc Phase 3.
 
 ## Cách đặt mã nguồn
 
@@ -20,7 +20,7 @@ Các feature đã có chỗ đặt: `auth`, `profile`, `users`, `apartments`, `h
 
 Khi triển khai một feature, tạo dần `pages/`, `components/`, `api/`, `hooks/`, `types/` theo nhu cầu. Khung `auth/` và `apartments/` đã có các thư mục mẫu để bắt đầu.
 
-API của feature gọi qua `src/lib/api.ts`, đã hỗ trợ cookie, lỗi HTTP/mạng, hủy request và response không có body. CSRF/login và `AuthProvider` sẽ được bổ sung ở Phase 2.
+API của feature gọi qua `src/lib/api.ts`, đã hỗ trợ cookie, lỗi HTTP/mạng, hủy request và response không có body. Lỗi `UNAUTHENTICATED` thông báo cho AuthProvider xóa trạng thái phiên. Không lưu mật khẩu hoặc cookie phiên trong localStorage.
 
 ## Cấu hình môi trường
 

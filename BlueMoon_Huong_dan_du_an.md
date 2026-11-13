@@ -596,7 +596,7 @@ Frontend tạo UUID cho một lần xác nhận, giữ nguyên UUID khi gửi l�
 | --- | --- | --- | --- |
 | 0 | Chốt phạm vi, dữ liệu và hợp đồng lõi | Chưa có giao diện | TODO |
 | 1 | Chạy frontend/backend/MySQL và migration | Nền tảng | DONE |
-| 2 | Đăng nhập, phiên và đăng xuất | `/login` | TODO |
+| 2 | Đăng nhập, phiên và đăng xuất | `/login` | DONE |
 | 3 | Layout, menu và bảo vệ route | `/dashboard` tạm | TODO |
 | 4 | Hồ sơ và đổi mật khẩu | `/profile` | TODO |
 | 5 | Cấp/quản lý tài khoản | `/users` | TODO |
@@ -650,16 +650,25 @@ Route xem trước có thể nhận kỳ bằng query `feePeriodId`; khai báo r
 
 **Route:** `/login`, `/dashboard` tạm. **Component:** `LoginPage`, `LoginForm`, `AuthProvider`.
 
-- [ ] Dựng form tên đăng nhập/mật khẩu, hiện/ẩn mật khẩu, gửi bằng Enter và lỗi tại form.
-- [ ] Thêm trạng thái đang gửi, khóa nút và kiểm tra màn hình nhỏ.
-- [ ] Làm CSRF, login, me và logout theo session cookie tại mục 5.2.
-- [ ] Sau đăng nhập, nạp hồ sơ/quyền và chuyển đến dashboard tạm.
-- [ ] Khi tải lại ứng dụng, kiểm tra phiên trước khi quyết định chuyển route; không nháy trang login khi phiên còn hợp lệ.
-- [ ] Đã đăng nhập mở login thì chuyển về nội bộ; phiên hết hạn thì xóa trạng thái phiên phía frontend.
-- [ ] Thử ADMIN/STAFF, mật khẩu sai, tài khoản khóa, request thiếu CSRF, reload và logout.
-- [ ] Viết kiểm thử tích hợp login/me/logout và API bị từ chối khi chưa có phiên hợp lệ.
+- [x] Dựng form tên đăng nhập/mật khẩu, hiện/ẩn mật khẩu, gửi bằng Enter và lỗi tại form.
+- [x] Thêm trạng thái đang gửi, khóa nút và kiểm tra màn hình nhỏ.
+- [x] Làm CSRF, login, me và logout theo session cookie tại mục 5.2.
+- [x] Sau đăng nhập, nạp hồ sơ/quyền và chuyển đến dashboard tạm.
+- [x] Khi tải lại ứng dụng, kiểm tra phiên trước khi quyết định chuyển route; không nháy trang login khi phiên còn hợp lệ.
+- [x] Đã đăng nhập mở login thì chuyển về nội bộ; phiên hết hạn thì xóa trạng thái phiên phía frontend.
+- [x] Thử ADMIN/STAFF, mật khẩu sai, tài khoản khóa, request thiếu CSRF, reload và logout.
+- [x] Viết kiểm thử tích hợp login/me/logout và API bị từ chối khi chưa có phiên hợp lệ.
 
 **Hoàn thành khi:** đăng nhập bằng dữ liệu thật, tải lại vẫn nhận đúng phiên và sau đăng xuất không gọi được API bảo vệ.
+
+Chia nhỏ Phase 2 để kiểm tra từng phần (dừng sau mỗi phần chờ người dùng kiểm tra):
+
+1. Form `/login`: hoàn thành và đã được người dùng cho tiếp tục.
+2. Backend CSRF, login và kiểm tra phiên: hoàn thành; kiểm thử trên MySQL thật.
+3. Nối frontend, khôi phục phiên khi reload và dashboard tạm: hoàn thành; người dùng đã thử đăng nhập trên web và cho tiếp tục.
+4. Logout và kiểm thử toàn luồng: hoàn thành; Maven verify PASS 14 test, frontend build PASS, HTTP và Chrome PASS. Dừng chờ người dùng kiểm tra phần cuối trước Phase 3.
+
+Chi tiết kiểm tra từng phần: [Phase 2](./docs/testing/phase-2.md).
 
 ### Phase 3 — Layout và điều hướng
 

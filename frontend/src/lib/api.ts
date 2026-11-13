@@ -37,6 +37,9 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   }
   if (!response.ok) {
     const body = await response.json().catch(() => ({})) as ApiErrorBody
+    if (response.status === 401 && body.code === 'UNAUTHENTICATED') {
+      window.dispatchEvent(new Event('auth:expired'))
+    }
     throw new ApiError(response.status, body.code || 'HTTP_ERROR',
       body.message || 'Không tải được dữ liệu. Vui lòng thử lại.', body.fieldErrors)
   }

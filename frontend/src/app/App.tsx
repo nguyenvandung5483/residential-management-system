@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
+import { LoginPage } from '../features/auth/pages/LoginPage'
+import { useAuth } from '../features/auth/hooks/AuthProvider'
 
 type Overview = {
   application: string
@@ -10,6 +12,44 @@ type Overview = {
 }
 
 export function App() {
+  const { user, loading, error, refresh, logout } = useAuth()
+  const [loggingOut, setLoggingOut] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
+  const logoutPending = useRef(false)
+  async function signOut() {
+    if (logoutPending.current) return
+    logoutPending.current = true
+    setLoggingOut(true)
+    setLogoutError('')
+    try { await logout() }
+    catch (cause) { setLogoutError(cause instanceof Error ? cause.message : 'Không đăng xuất được. Vui lòng thử lại.') }
+    finally { logoutPending.current = false; setLoggingOut(false) }
+  }
+  const path = window.location.pathname.replace(/\/$/, '') || '/'
+  const authPage = path === '/login' || path === '/dashboard'
+  const redirect = !loading && !error && authPage
+    ? path === '/login' && user ? '/dashboard' : path === '/dashboard' && !user ? '/login' : null
+    : null
+  useEffect(() => { if (redirect) window.location.replace(redirect) }, [redirect])
+  if (authPage && (loading || redirect)) return <main className="shell"><p role="status">Đang kiểm tra phiên đăng nhập…</p></main>
+  if (authPage && error) return <main className="shell"><div role="alert"><p>{error}</p><button onClick={() => void refresh()}>Thử lại</button></div></main>
+  if (path === '/login') return <LoginPage />
+  if (path === '/dashboard' && user) return (
+    <main className="shell">
+      <header className="brand"><span className="brand-mark">B</span> BlueMoon
+        <button className="logout-button" onClick={() => void signOut()} disabled={loggingOut}>{loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</button>
+      </header>
+      {logoutError && <p className="login-error" role="alert">{logoutError}</p>}
+      <section className="intro"><p className="eyebrow">TỔNG QUAN</p><h1>Xin chào, {user.fullName}.</h1>
+        <p className="description">Bạn đã đăng nhập thành công vào BlueMoon.</p></section>
+      <section className="panel"><h2>Thông tin tài khoản</h2><p>Tên đăng nhập: <strong>{user.username}</strong></p>
+        <p>Vai trò: <strong>{user.role}</strong></p><p className="muted">Các chức năng quản lý sẽ được bổ sung ở những phần tiếp theo.</p></section>
+    </main>
+  )
+  return <FoundationPage />
+}
+
+function FoundationPage() {
   const [data, setData] = useState<Overview | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -32,7 +72,7 @@ export function App() {
 
   return (
     <main className="shell">
-      <header className="brand"><span className="brand-mark">B</span> BlueMoon</header>
+      <header className="brand"><span className="brand-mark">B</span> BlueMoon <a className="login-link" href="/login">Đăng nhập →</a></header>
       <section className="intro">
         <p className="eyebrow">QUẢN LÝ CHUNG CƯ</p>
         <h1>Một khởi đầu rõ ràng<br />cho ngôi nhà chung.</h1>
