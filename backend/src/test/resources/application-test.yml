@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: ${TEST_DB_URL}
+    username: ${TEST_DB_USERNAME}
+    password: ${TEST_DB_PASSWORD}
+app:
+  bootstrap:
+    enabled: true
+    admin-username: test_admin
+    admin-password: Admin-Test-Only-2026
+    staff-username: test_staff
+    staff-password: Staff-Test-Only-2026

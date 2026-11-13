@@ -1,10 +1,10 @@
 # BlueMoon
 
-Website quản lý căn hộ, cư dân và thu phí nội bộ. Công nghệ dự kiến: React + Vite + TypeScript, Spring Boot + Maven, MySQL + Flyway.
+Website quản lý căn hộ, cư dân và thu phí nội bộ. Công nghệ: React + Vite + TypeScript, Spring Boot + Maven, MySQL + Flyway.
 
 ## Trạng thái hiện tại
 
-Đã dựng khung thư mục frontend/backend, nơi chứa database/tài liệu, cấu hình editor, Git ignore và biến môi trường mẫu. Ứng dụng Vite/Spring Boot, dependency và migration nghiệp vụ chưa được khởi tạo; hiện chưa có lệnh chạy/build/test ứng dụng.
+Phase 1 đã có frontend đọc dữ liệu MySQL thông qua API Spring Boot, migration bảng tài khoản, ADMIN/STAFF mẫu và cấu hình chạy local. Trang đăng nhập và nghiệp vụ quản lý sẽ được xây dựng ở các phase sau.
 
 Tài liệu chính: [Hướng dẫn triển khai và theo dõi dự án](./BlueMoon_Huong_dan_du_an.md). Cập nhật tiến độ, quy tắc và quyết định trong tài liệu này. Hai file phase/thư mục ban đầu được giữ để tham khảo lịch sử.
 
@@ -36,6 +36,7 @@ BlueMoon/
 │           └── resources/
 ├── database/                         # Tạo DB, seed demo và hướng dẫn
 │   └── seeds/
+├── scripts/                          # Chuẩn bị/chạy/build/test local trên Windows
 ├── docs/
 │   ├── api/
 │   ├── database/
@@ -56,16 +57,89 @@ Các thư mục chưa có mã nguồn được giữ bằng `.gitkeep`. Khi thê
 - [Database](./database/README.md): tạo database và phân biệt schema/seed.
 - [Tài liệu API](./docs/api/README.md), [dữ liệu](./docs/database/README.md), [giao diện](./docs/ui/README.md), [kiểm thử](./docs/testing/README.md), [báo cáo](./docs/report/README.md).
 
-## Chuẩn bị môi trường
+## Phiên bản đã chọn
 
-1. Hoàn thiện ERD lõi và hợp đồng API ở Phase 0.
-2. Khởi tạo ứng dụng vào `frontend/` và `backend/`, giữ cấu trúc đã chuẩn bị; ghi phiên bản thực tế của Java, Node.js, MySQL và dependency tại đây.
-3. Với frontend, sao chép `.env.example` thành `.env.local` trong `frontend/` khi bắt đầu cấu hình Vite.
-4. Với backend, lấy tên biến từ `backend/.env.example` và đặt biến trong terminal/IDE. Spring Boot không tự nạp file `.env` nếu chưa cấu hình công cụ nạp.
-5. Tạo database bằng [script ban đầu](./database/create_database.sql), sau đó dùng Flyway để quản lý cấu trúc bảng.
-6. Bổ sung và chạy thử các lệnh cài dependency, chạy ứng dụng, build và test sau khi các tệp cấu hình tương ứng đã được tạo.
+| Thành phần | Phiên bản |
+| --- | --- |
+| Java | Target 17; đã kiểm tra bằng Temurin 17.0.17 |
+| Spring Boot | 3.5.16 |
+| Maven / Wrapper | 3.9.12 / 3.3.4 |
+| MySQL portable | 8.4.13 |
+| Flyway | 11.7.2, theo dependency management của Spring Boot |
+| Node portable / npm | 22.23.5 / 10.9.9 |
+| React / React DOM | 19.3.1 |
+| Vite / React plugin | 8.3.8 / 6.3.0 |
+| TypeScript | 5.9.3 |
 
-Không đưa mật khẩu thật hoặc file môi trường riêng vào Git. Nội dung `VITE_*` là dữ liệu công khai trên trình duyệt, chỉ dùng cho địa chỉ API và cấu hình công khai.
+Các script local dùng Node trong `.tools/`, giữ nguyên bản Node của hệ thống. Maven được Wrapper tự tải; dependency ở `.cache/`. Java cần được cài sẵn và `JAVA_HOME` trỏ tới JDK hợp lệ. Cấu hình local giới hạn heap JVM ở 256 MB, giảm bộ nhớ MySQL và chỉ bind các dịch vụ vào loopback.
+
+## Chạy lần đầu trên Windows
+
+Mở PowerShell tại thư mục gốc dự án. Chuẩn bị JDK 17 trở lên tương thích với Spring Boot đã chọn, đặt `JAVA_HOME`, có kết nối mạng và để trống cổng 3307/8080/5173.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-local.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/frontend.ps1 -Task install
+```
+
+`setup-local.ps1` tải Node/MySQL portable từ nguồn chính thức nếu chưa có, khởi tạo MySQL riêng, tạo database `bluemoon` và `bluemoon_test`, rồi ghi cấu hình/mật khẩu ngẫu nhiên vào `backend/.env.local`. Script giữ nguyên file đã có và không xóa dữ liệu khi chạy lại. Không cần cài MySQL thành Windows service hoặc thay đổi PATH hệ thống.
+
+Mở hai terminal riêng tại gốc repo:
+
+```powershell
+# Terminal 1: API; lần đầu Maven sẽ tải dependency, Flyway tạo bảng và initializer tạo tài khoản.
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backend.ps1 -Task dev
+```
+
+```powershell
+# Terminal 2: giao diện
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/frontend.ps1 -Task dev
+```
+
+Mở [giao diện local](http://127.0.0.1:5173/). Trang kiểm tra phải hiện `MySQL`, 2 tài khoản và hai vai trò ADMIN/STAFF. Truy cập trực tiếp [health API](http://127.0.0.1:8080/api/health) để kiểm tra backend/database.
+
+## Chạy lại và dừng
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-mysql.ps1
+# Chạy backend/frontend ở hai terminal như trên.
+```
+
+Dừng backend/frontend bằng `Ctrl+C` tại terminal tương ứng. Sau khi dừng ứng dụng, dừng riêng MySQL của dự án bằng:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stop-mysql.ps1
+```
+
+MySQL không tự chạy sau khi khởi động lại Windows. Dữ liệu nằm trong `.local/mysql/data/`; không xóa thư mục này khi dọn cache hoặc tải lại source. `.tools/`, `.cache/` và `.local/` không được đưa vào Git.
+
+## Cấu hình và tài khoản mẫu
+
+- [Backend mẫu](./backend/.env.example) và [frontend mẫu](./frontend/.env.example) mô tả các biến cần dùng. File cấu hình riêng là `.env.local` tại từng ứng dụng.
+- Các script backend đọc `backend/.env.local` và xuất biến vào process; Spring Boot không tự đọc `.env`. Khi chạy từ IDE, cấu hình IDE nạp các biến tương đương.
+- ADMIN mặc định tên `admin`, STAFF mặc định tên `staff`. Xem mật khẩu đã tạo trong `backend/.env.local`, không gửi hoặc commit file này. Trong database chỉ lưu BCrypt hash.
+- Seed chỉ chạy khi profile `dev` và `DEV_SEED_ENABLED=true`. Chạy lại không đổi mật khẩu/nhân đôi tài khoản đã tồn tại; sửa biến bootstrap không phải thao tác reset mật khẩu.
+- Frontend gọi `/api`; Vite proxy tới `API_PROXY_TARGET` mặc định `http://127.0.0.1:8080`. Chỉ `VITE_*` được dùng trong mã trình duyệt; không đặt bí mật trong các biến đó.
+- Hai cấu hình `useSSL=false`, `allowPublicKeyRetrieval=true` và cookie không Secure chỉ phục vụ MySQL/HTTP loopback local. Môi trường demo thực cần cấu hình TLS, cookie và seed tương ứng.
+
+Nếu dùng MySQL có sẵn thay vì bản portable, tạo hai database và tài khoản có quyền cần thiết, tự điền `DB_*`, `TEST_DB_*` vào file môi trường. Không chạy setup portable với file kết nối tới database khác.
+
+## Build và kiểm thử
+
+Khởi động MySQL trước. Mọi lệnh dưới đây chạy tại thư mục gốc:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/frontend.ps1 -Task typecheck
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/frontend.ps1 -Task build
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backend.ps1 -Task test
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backend.ps1 -Task build
+```
+
+Backend `build` chạy Maven `verify`, bao gồm kiểm thử và đóng gói. Output: `frontend/dist/` và `backend/target/bluemoon-api-0.1.0-SNAPSHOT.jar`. Vite `preview` chỉ phục vụ bản frontend build, không có dev proxy; dùng `dev` để kiểm tra luồng API local, hoặc cấu hình reverse proxy cùng origin khi triển khai bản build.
+
+Các test backend bắt buộc `TEST_DB_URL` trỏ tới schema có đuôi `_test`; bộ kiểm tra chặn URL khác trước khi Flyway khởi tạo. Không dùng database dev làm database test. Kết quả kiểm chứng: [Phase 1](./docs/testing/phase-1.md).
+
+Flyway 11.7.2 có cảnh báo mức phiên bản với MySQL 8.4; migration và validate đã được kiểm tra thực tế trên 8.4.13. Chi tiết và giới hạn ghi trong [báo cáo Phase 1](./docs/testing/phase-1.md).
 
 ## Quy tắc cần giữ
 

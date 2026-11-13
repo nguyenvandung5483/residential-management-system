@@ -1,0 +1,31 @@
+:root { font-family: 'Segoe UI', system-ui, sans-serif; color: #183048; background: #f4f7fb; font-synthesis: none; text-rendering: optimizeLegibility; }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+button { font: inherit; cursor: pointer; background: #173f69; color: white; border: 0; border-radius: 8px; padding: 11px 20px; }
+button:focus-visible { outline: 3px solid #5a93cc; outline-offset: 3px; }
+.shell { max-width: 1080px; margin: auto; padding: 40px 36px; }
+.brand { display: flex; align-items: center; gap: 12px; font-size: 21px; font-weight: 700; }
+.brand-mark { display: grid; place-items: center; background: #173f69; color: white; width: 40px; height: 40px; border-radius: 12px; }
+.intro { padding: 65px 0 38px; }
+.eyebrow { font-size: 11px; letter-spacing: .14em; font-weight: 600; color: #60809e; }
+h1 { font-size: clamp(30px, 4.5vw, 48px); line-height: 1.3; letter-spacing: -.04em; margin: 17px 0; }
+.description { font-size: 15px; line-height: 1.8; color: #66798b; }
+.panel { padding: 30px; background: white; border: 1px solid #dde6ef; border-radius: 18px; box-shadow: 0 14px 45px #143b6306; }
+.panel-heading { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding-bottom: 23px; }
+.panel-heading .eyebrow { margin-top: 0; }
+h2 { margin: 0; font-size: 20px; }
+.status { background: #eaf6ef; color: #26734a; padding: 8px 12px; border-radius: 20px; font-size: 12px; white-space: nowrap; }
+.status-error { background: #fff0eb; color: #a4452b; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #e5ebf2; border-radius: 12px; }
+.stats article { display: flex; flex-direction: column; padding: 25px; gap: 13px; }
+.stats article + article { border-left: 1px solid #e5ebf2; }
+.stats span, small, .muted { color: #6b7f92; font-size: 12px; line-height: 1.7; }
+.stats strong { font-size: 29px; font-weight: 600; }
+.footnote { color: #7a8a99; font-size: 12px; line-height: 1.9; margin-bottom: 0; margin-top: 22px; }
+.error { padding: 16px 0; line-height: 1.8; }
+footer { padding-top: 30px; color: #8a99a7; font-size: 12px; }
+@media (max-width: 650px) {
+  .shell { padding: 24px 18px; } .intro { padding-top: 42px; } .panel { padding: 22px; }
+  .panel-heading { align-items: flex-start; flex-direction: column; } .stats { grid-template-columns: 1fr; }
+  .stats article + article { border-left: 0; border-top: 1px solid #e5ebf2; }
+}

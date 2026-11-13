@@ -595,7 +595,7 @@ Frontend tạo UUID cho một lần xác nhận, giữ nguyên UUID khi gửi l�
 | Phase | Kết quả | Route chính | Trạng thái |
 | --- | --- | --- | --- |
 | 0 | Chốt phạm vi, dữ liệu và hợp đồng lõi | Chưa có giao diện | TODO |
-| 1 | Chạy frontend/backend/MySQL và migration | Nền tảng | DOING |
+| 1 | Chạy frontend/backend/MySQL và migration | Nền tảng | DONE |
 | 2 | Đăng nhập, phiên và đăng xuất | `/login` | TODO |
 | 3 | Layout, menu và bảo vệ route | `/dashboard` tạm | TODO |
 | 4 | Hồ sơ và đổi mật khẩu | `/profile` | TODO |
@@ -633,16 +633,16 @@ Route xem trước có thể nhận kỳ bằng query `feePeriodId`; khai báo r
 **Module:** hạ tầng chung, `user`. **Kết quả:** trình duyệt đọc được dữ liệu từ MySQL qua backend.
 
 - [x] Tạo khung `frontend/`, `backend/`, `database/`, `docs/`, README, `.gitignore`, `.editorconfig` và cấu hình môi trường mẫu.
-- [ ] Khởi tạo Git tại thư mục gốc.
-- [ ] Khởi tạo Vite React TypeScript; chọn một package manager và commit lockfile.
-- [ ] Khởi tạo Spring Boot cùng Web, Security, Validation, JPA, Flyway và MySQL driver; giữ Maven Wrapper.
-- [ ] Ghi phiên bản thực tế, cấu hình mẫu và lệnh chạy vào README.
-- [ ] Tạo database; cấu hình bằng biến môi trường và kết nối JPA ở chế độ validate.
-- [ ] Tạo migration `users`; thêm initializer dev cho cả ADMIN và STAFF để Phase 2 có thể thử hai vai trò.
-- [ ] Tạo `/api/health`; API đọc dữ liệu mẫu tạm thời nếu cần chỉ hoạt động ở profile dev và phải gỡ sau khi có API thật.
-- [ ] Tạo `src/lib/api.ts`, định dạng lỗi chung và Vite proxy `/api`.
-- [ ] Từ frontend đọc dữ liệu mẫu an toàn, không trả mật khẩu băm hoặc thông tin kết nối.
-- [ ] Thử migrate một database trống và chạy lại không nhân đôi dữ liệu mẫu.
+- [x] Repository Git đã có tại thư mục gốc.
+- [x] Khởi tạo Vite React TypeScript; chọn npm và tạo `package-lock.json` để quản lý trong Git.
+- [x] Khởi tạo Spring Boot cùng Web, Security, Validation, JPA, Flyway và MySQL driver; giữ Maven Wrapper.
+- [x] Ghi phiên bản thực tế, cấu hình mẫu và lệnh chạy vào README.
+- [x] Tạo database; cấu hình bằng biến môi trường và kết nối JPA ở chế độ validate.
+- [x] Tạo migration `users`; thêm initializer dev cho cả ADMIN và STAFF để Phase 2 có thể thử hai vai trò.
+- [x] Tạo `/api/health`; API đọc dữ liệu mẫu tạm thời chỉ hoạt động ở profile dev và phải gỡ sau khi có API thật.
+- [x] Tạo `src/lib/api.ts`, định dạng lỗi chung và Vite proxy `/api`.
+- [x] Từ frontend đọc dữ liệu mẫu an toàn, không trả mật khẩu băm hoặc thông tin kết nối.
+- [x] Thử migrate một database trống và chạy lại không nhân đôi dữ liệu mẫu.
 
 **Hoàn thành khi:** máy khác làm theo README khởi động được ba thành phần và frontend hiển thị dữ liệu lấy từ MySQL.
 
@@ -950,9 +950,11 @@ Lệnh trong README phải được chạy thử trên dự án thực tế, kh�
 
 ### 11.2. Nhật ký lỗi
 
+Kết quả Phase 1 ngày 14/11/2026: đã chạy React → Vite proxy → Spring Boot → MySQL portable; migration V1 và seed ADMIN/STAFF hoạt động, chạy lại không trùng. Sáu kiểm thử tích hợp qua trên MySQL `bluemoon_test`; frontend build và backend đóng gói thành công. Chrome kiểm chứng trang có dữ liệu và trạng thái lỗi khi backend dừng. Xem [báo cáo kiểm thử](./docs/testing/phase-1.md), [hướng dẫn chạy](./README.md) và [ảnh giao diện](./docs/ui/phase-1-desktop.png). Chức năng đăng nhập sẽ triển khai ở Phase 2; không đánh dấu các phase khác hoàn thành.
+
 | ID | Phase | Cách tái hiện | Kết quả mong đợi/thực tế | Mức ảnh hưởng | Trạng thái | Bằng chứng sửa |
 | --- | --- | --- | --- | --- | --- | --- |
-| — | — | Chưa ghi nhận | — | — | — | — |
+| PH1-001 | 1 | Chạy JVM với bộ nhớ tự động trên máy thiếu commit/pagefile | JVM không khởi động được | Chặn build/test | Đã sửa bằng cấu hình local gọn hơn | docs/testing/phase-1.md |
 
 ### 11.3. Nhật ký quyết định
 
@@ -965,6 +967,7 @@ Lệnh trong README phải được chạy thử trên dự án thực tế, kh�
 | 14/11/2026 | HALF_UP từng dòng; giá kỳ khóa sau lần phát hành đầu; kỳ đóng vẫn thu hóa đơn cũ | Thống nhất tiền và vòng đời kỳ thu |
 | 14/11/2026 | Tính trọn tháng; chưa có nghiệp vụ điều chỉnh chứng từ | Giữ phạm vi v1.0 rõ và không phát sinh trạng thái thanh toán ngoài hai trạng thái đã chọn |
 | 14/11/2026 | Dựng khung thư mục và cấu hình mẫu | Bắt đầu Phase 1 ở phần tổ chức thư mục; Vite/Spring Boot, dependency và migration nghiệp vụ chưa khởi tạo |
+| 14/11/2026 | Hoàn thành nền tảng Phase 1; dùng Node/MySQL portable trong repo local | Không đổi công cụ hệ thống; mật khẩu và data bị Git bỏ qua; database dev/test tách riêng, kết quả nằm trong docs/testing/phase-1.md |
 
 ### 11.4. Tài liệu gốc
 

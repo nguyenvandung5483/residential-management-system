@@ -1,0 +1,55 @@
+package com.bluemoon.common.exception;
+
+import com.bluemoon.common.dto.ApiErrorResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+@RestControllerAdvice
+public class ApiExceptionHandler {
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ResponseEntity<ApiErrorResponse> validation(MethodArgumentNotValidException error) {
+        Map<String, String> fields = new LinkedHashMap<>();
+        error.getBindingResult().getFieldErrors().forEach(field -> fields.putIfAbsent(field.getField(), field.getDefaultMessage()));
+        return ResponseEntity.badRequest().body(new ApiErrorResponse("VALIDATION_ERROR", "Dữ liệu chưa hợp lệ", fields, Map.of(), Instant.now()));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ApiErrorResponse> invalidJson() {
+        return ResponseEntity.badRequest().body(ApiErrorResponse.of("INVALID_REQUEST", "Nội dung yêu cầu chưa hợp lệ"));
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    ResponseEntity<ApiErrorResponse> notFound() {
+        return ResponseEntity.status(404).body(ApiErrorResponse.of("NOT_FOUND", "Không tìm thấy đường dẫn"));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<ApiErrorResponse> conflict() {
+        return ResponseEntity.status(409).body(ApiErrorResponse.of("DATA_CONFLICT", "Dữ liệu bị trùng hoặc không thỏa điều kiện lưu"));
+    }
+
+    @ExceptionHandler(DataAccessException.class)
+    ResponseEntity<ApiErrorResponse> databaseUnavailable(DataAccessException error) {
+        log.error("Database operation failed", error);
+        return ResponseEntity.status(503).body(ApiErrorResponse.of("DATABASE_UNAVAILABLE", "Database chưa sẵn sàng. Vui lòng thử lại."));
+    }
+
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<ApiErrorResponse> unexpected(Exception error) {
+        log.error("Unexpected API failure", error);
+        return ResponseEntity.internalServerError().body(ApiErrorResponse.of("INTERNAL_ERROR", "Máy chủ gặp lỗi. Vui lòng thử lại."));
+    }
+}

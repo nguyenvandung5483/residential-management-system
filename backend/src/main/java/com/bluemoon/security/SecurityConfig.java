@@ -1,0 +1,65 @@
+package com.bluemoon.security;
+
+import com.bluemoon.common.dto.ApiErrorResponse;
+import com.bluemoon.modules.user.repository.UserRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
+import org.springframework.http.MediaType;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CsrfException;
+import java.nio.charset.StandardCharsets;
+
+@Configuration
+public class SecurityConfig {
+    @Bean
+    PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
+
+    @Bean
+    UserDetailsService userDetailsService(UserRepository users) {
+        return username -> users.findByUsername(username)
+                .map(account -> User.withUsername(account.getUsername()).password(account.getPasswordHash())
+                        .roles(account.getRole().name()).disabled(!account.isActive()).build())
+                .orElseThrow(() -> new UsernameNotFoundException("Account not found"));
+    }
+
+    @Bean
+    SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment, ObjectMapper mapper) throws Exception {
+        http.formLogin(AbstractHttpConfigurer::disable)
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable)
+                .requestCache(AbstractHttpConfigurer::disable)
+                .authorizeHttpRequests(requests -> {
+                    requests.requestMatchers("/api/health", "/error").permitAll();
+                    if (environment.acceptsProfiles(Profiles.of("dev"))) {
+                        requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/dev/overview").permitAll();
+                    }
+                    requests.anyRequest().authenticated();
+                })
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint((request, response, exception) -> {
+                            response.setStatus(401);
+                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+                            mapper.writeValue(response.getWriter(), ApiErrorResponse.of("UNAUTHENTICATED", "Vui lòng đăng nhập"));
+                        })
+                        .accessDeniedHandler((request, response, exception) -> {
+                            response.setStatus(403);
+                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+                            mapper.writeValue(response.getWriter(), exception instanceof CsrfException
+                                    ? ApiErrorResponse.of("CSRF_INVALID", "Yêu cầu bảo mật chưa hợp lệ")
+                                    : ApiErrorResponse.of("FORBIDDEN", "Bạn không có quyền thực hiện thao tác này"));
+                        }));
+        return http.build();
+    }
+}

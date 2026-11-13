@@ -1,6 +1,6 @@
 # Kiểm thử và bằng chứng
 
-Lưu ca kiểm thử, kết quả thực tế và bằng chứng theo phase/module. Chưa có ứng dụng nên chưa có lệnh test hoặc kết quả kiểm thử nghiệp vụ.
+Lưu ca kiểm thử, kết quả thực tế và bằng chứng theo phase/module. Đã có [kết quả Phase 1](./phase-1.md); lệnh chạy kiểm thử nằm trong [README gốc](../../README.md).
 
 Mẫu ghi nhận:
 

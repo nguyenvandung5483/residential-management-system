@@ -1,4 +1,7 @@
 # Dependencies and generated output
+.tools/
+.cache/
+.local/
 **/node_modules/
 frontend/dist/
 frontend/.vite/

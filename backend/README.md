@@ -1,6 +1,6 @@
 # Backend BlueMoon
 
-Khung chuẩn Maven cho Java Spring Boot. Chưa tạo `pom.xml`, Maven Wrapper, lớp khởi động, dependency hoặc cấu hình ứng dụng.
+Spring Boot 3.5.16, target Java 17, Maven Wrapper 3.3.4/Maven 3.9.12. Đã có cấu hình Web, Security, Validation, JPA, Flyway và MySQL driver; migration bảng `users`, initializer dev và API kiểm tra nền tảng.
 
 ## Cách đặt mã nguồn
 
@@ -30,10 +30,14 @@ Khi bắt đầu module, tạo các package `controller`, `service`, `repository
 
 ## Cấu hình môi trường
 
-Tên biến dự kiến nằm trong `.env.example`; mật khẩu để trống để người chạy tự điền bằng cấu hình terminal/IDE hoặc công cụ nạp môi trường được chọn sau này.
+Tên biến nằm trong `.env.example`. Setup local ở README gốc tạo `backend/.env.local` với mật khẩu ngẫu nhiên; script backend nạp file này vào môi trường của process. Không commit hoặc in các mật khẩu ra log.
 
-Spring Boot không tự đọc `.env`. File mẫu hiện chỉ mô tả tên biến; khi tạo `application.yml` phải tham chiếu chúng rõ ràng. Các biến `BOOTSTRAP_*` là đầu vào cho initializer dev được triển khai tại Phase 1, chưa có hiệu lực ở thời điểm dựng thư mục.
+`application.yml` tham chiếu biến môi trường; Spring Boot không tự đọc `.env` khi chạy ngoài các script. Initializer chỉ chạy khi profile `dev` và seed bật, tạo ADMIN/STAFF còn thiếu qua `PasswordEncoder`; không ghi đè tài khoản có sẵn.
 
-Định hướng: session cookie + CSRF, Flyway, JPA `ddl-auto=validate`, database test riêng. Các lệnh Maven sẽ được cập nhật sau khi có `pom.xml` và Maven Wrapper.
+Đã bật CSRF, cấu hình cookie phiên và JPA `ddl-auto=validate`. Chưa triển khai login/logout hoặc kiểm tra `auth_version` theo request; đây là phần Phase 2. Ngoài health và API mẫu trong profile dev, các API yêu cầu xác thực và trả lỗi JSON thay vì form login mặc định.
+
+Tại gốc repo: `scripts/backend.ps1 -Task dev|test|build`; xem câu lệnh PowerShell đầy đủ trong [README gốc](../README.md). `test` dùng MySQL riêng qua `TEST_DB_*`, bị chặn trước khi khởi tạo nếu tên schema không kết thúc bằng `_test`.
+
+`GET /api/dev/overview` và initializer được tách khỏi profile thông thường. Gỡ endpoint mẫu khi có chức năng thay thế; không mở profile dev ở môi trường dữ liệu thật.
 
 Tham chiếu: [hướng dẫn dự án](../BlueMoon_Huong_dan_du_an.md).
