@@ -1,0 +1,42 @@
+# Dependencies and generated output
+**/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/coverage/
+backend/target/
+backend/.classpath
+backend/.project
+backend/.settings/
+
+# Local configuration; example files remain versioned
+.env
+.env.*
+!.env.example
+backend/src/main/resources/application-local.yml
+backend/src/main/resources/application-local.yaml
+backend/src/main/resources/application-local.properties
+
+# IDE and operating system files
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Runtime files, test output and local database backups
+*.log
+logs/
+*.pid
+*.hprof
+*.tsbuildinfo
+database/backups/
+
+# Keep source-control placeholders, dependency locks and Maven Wrapper files
+!.gitkeep
+!frontend/package-lock.json
+!frontend/pnpm-lock.yaml
+!frontend/yarn.lock
+!backend/.mvn/wrapper/maven-wrapper.jar

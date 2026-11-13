@@ -1,0 +1,13 @@
+# Kiểm thử và bằng chứng
+
+Lưu ca kiểm thử, kết quả thực tế và bằng chứng theo phase/module. Chưa có ứng dụng nên chưa có lệnh test hoặc kết quả kiểm thử nghiệp vụ.
+
+Mẫu ghi nhận:
+
+| Ca | Điều kiện/dữ liệu | Thao tác | Kết quả mong đợi | Kết quả thực tế | Bằng chứng |
+| --- | --- | --- | --- | --- | --- |
+| — | — | — | — | Chưa chạy | — |
+
+Kiểm thử tự động đặt trong mã nguồn tương ứng. Kiểm thử transaction/unique/đồng thời phải chạy với MySQL dành riêng cho test, không dùng database demo hoặc dữ liệu thật.
+
+Các ca bắt buộc: [mục kiểm thử trong hướng dẫn](../../BlueMoon_Huong_dan_du_an.md#9-kiểm-thử-và-điều-kiện-hoàn-thành).

@@ -1,0 +1,12 @@
+# Tài liệu API
+
+Đặt đặc tả endpoint theo module tại đây khi triển khai. Quy ước ban đầu nằm trong [mục API của hướng dẫn dự án](../../BlueMoon_Huong_dan_du_an.md#7-quy-ước-api-và-dữ-liệu).
+
+Mỗi đặc tả ghi:
+
+- Method, URL, vai trò được phép và điều kiện phiên/CSRF.
+- Query/path/body, trường bắt buộc và kiểu dữ liệu.
+- Response thành công, phân trang, mã lỗi và ví dụ.
+- Quy tắc transaction, chống lặp hoặc dữ liệu bản chụp nếu có.
+
+ID và số thập phân được truyền bằng chuỗi JSON. Tài liệu API phải phản ánh endpoint đã triển khai, phân biệt rõ phần đang đề xuất.
