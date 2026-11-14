@@ -1,6 +1,8 @@
 # Tài liệu API
 
-Đã triển khai: [Phase 1 — nền tảng](./phase-1.md), [Phase 2 — xác thực](./phase-2.md), [Phase 4 — hồ sơ (phần 1)](./phase-4.md).
+Đã triển khai: [Phase 1 — nền tảng](./phase-1.md), [Phase 2 — xác thực](./phase-2.md), [Phase 4 — hồ sơ và đổi mật khẩu](./phase-4.md), [Phase 5 — quản lý tài khoản](./phase-5.md).
+
+[Phase 6 — căn hộ](./phase-6.md): danh sách/chi tiết, thêm/sửa, trạng thái và người chịu phí.
 
 Đặt đặc tả endpoint theo module tại đây khi triển khai. Quy ước ban đầu nằm trong [mục API của hướng dẫn dự án](../../BlueMoon_Huong_dan_du_an.md#7-quy-ước-api-và-dữ-liệu).
 

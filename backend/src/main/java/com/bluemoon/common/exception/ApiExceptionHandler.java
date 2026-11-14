@@ -11,6 +11,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -31,9 +33,20 @@ public class ApiExceptionHandler {
         return ResponseEntity.badRequest().body(ApiErrorResponse.of("INVALID_REQUEST", "Nội dung yêu cầu chưa hợp lệ"));
     }
 
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<ApiErrorResponse> invalidParameter(MethodArgumentTypeMismatchException error) {
+        return ResponseEntity.badRequest().body(new ApiErrorResponse("INVALID_REQUEST", "Tham số chưa hợp lệ",
+                Map.of(error.getName(), "Giá trị chưa hợp lệ"), Map.of(), Instant.now()));
+    }
+
     @ExceptionHandler(NoResourceFoundException.class)
     ResponseEntity<ApiErrorResponse> notFound() {
         return ResponseEntity.status(404).body(ApiErrorResponse.of("NOT_FOUND", "Không tìm thấy đường dẫn"));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    ResponseEntity<ApiErrorResponse> unsupportedMethod() {
+        return ResponseEntity.status(405).body(ApiErrorResponse.of("METHOD_NOT_ALLOWED", "Phương thức không được hỗ trợ"));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

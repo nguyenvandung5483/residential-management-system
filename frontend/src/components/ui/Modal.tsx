@@ -22,9 +22,9 @@ export function Modal({ open, title, children, onClose, busy = false, initialFoc
   </dialog>
 }
 
-type ConfirmProps = { open: boolean; title: string; description: string; confirmLabel?: string; onClose: () => void; onConfirm: () => void | Promise<void>; danger?: boolean }
+type ConfirmProps = { open: boolean; title: string; description: string; confirmLabel?: string; onClose: () => void; onConfirm: () => void | Promise<void>; danger?: boolean; children?: ReactNode }
 
-export function ConfirmDialog({ open, title, description, confirmLabel = 'Xác nhận', onClose, onConfirm, danger }: ConfirmProps) {
+export function ConfirmDialog({ open, title, description, confirmLabel = 'Xác nhận', onClose, onConfirm, danger, children }: ConfirmProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const pending = useRef(false)
@@ -41,6 +41,7 @@ export function ConfirmDialog({ open, title, description, confirmLabel = 'Xác n
   }
   return <Modal open={open} title={title} onClose={onClose} busy={busy} initialFocus={cancelButton}>
     <p className="description">{description}</p>
+    {children && <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>{children}</fieldset>}
     {error && <p className="login-error" role="alert">{error}</p>}
     <div className="ui-modal-actions"><Button ref={cancelButton} variant="secondary" disabled={busy} onClick={onClose}>Hủy</Button>
       <Button variant={danger ? 'danger' : 'primary'} busy={busy} onClick={() => void confirm()}>{confirmLabel}</Button></div>

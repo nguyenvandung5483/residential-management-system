@@ -56,10 +56,17 @@ public class SecurityConfig {
                     requests.requestMatchers("/api/health", "/error").permitAll();
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/auth/csrf").permitAll();
                     requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/auth/login").permitAll();
+                    // Own profile stays available to all roles; account management is ADMIN-only.
+                    requests.requestMatchers("/api/users/me").authenticated();
+                    requests.requestMatchers("/api/users", "/api/users/**").hasRole("ADMIN");
+                    requests.requestMatchers("/api/apartments/owner-candidates").hasRole("ADMIN");
+                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/apartments", "/api/apartments/**").hasAnyRole("ADMIN", "STAFF", "OWNER");
+                    requests.requestMatchers("/api/apartments", "/api/apartments/**").hasRole("ADMIN");
                     if (environment.acceptsProfiles(Profiles.of("dev"))) {
                         requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/dev/overview").permitAll();
                     }
-                    requests.anyRequest().authenticated();
+                    requests.requestMatchers("/api/auth/me", "/api/auth/logout", "/api/auth/change-password").authenticated();
+                    requests.anyRequest().hasAnyRole("ADMIN", "STAFF");
                 })
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, exception) -> {

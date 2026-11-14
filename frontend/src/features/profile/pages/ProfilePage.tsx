@@ -9,7 +9,7 @@ import { Button } from '../../../components/ui/Button'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import { ChangePasswordForm } from '../components/ChangePasswordForm'
 
-type Profile = { id: string; username: string; fullName: string; email: string | null; phone: string | null; role: 'ADMIN' | 'STAFF'; createdAt: string; updatedAt: string }
+type Profile = { id: string; username: string; fullName: string; email: string | null; phone: string | null; role: 'ADMIN' | 'STAFF' | 'OWNER'; createdAt: string; updatedAt: string }
 type Draft = { fullName: string; email: string; phone: string }
 const draftOf = (profile: Profile): Draft => ({ fullName: profile.fullName, email: profile.email || '', phone: profile.phone || '' })
 
