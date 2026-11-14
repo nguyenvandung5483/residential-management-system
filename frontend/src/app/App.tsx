@@ -1,7 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { LoginPage } from '../features/auth/pages/LoginPage'
-import { useAuth } from '../features/auth/hooks/AuthProvider'
+import { Link, Route, Routes, useLocation } from 'react-router'
+import { AppLayout } from '../layouts/AppLayout'
+import { DashboardPage } from '../features/dashboard/DashboardPage'
+import { GuestRoute, ProtectedRoute } from './ProtectedRoute'
+import { StatusPage, StatusRoute } from './StatusPage'
+import { UiPreviewPage } from '../features/dev/UiPreviewPage'
 
 type Overview = {
   application: string
@@ -12,41 +17,29 @@ type Overview = {
 }
 
 export function App() {
-  const { user, loading, error, refresh, logout } = useAuth()
-  const [loggingOut, setLoggingOut] = useState(false)
-  const [logoutError, setLogoutError] = useState('')
-  const logoutPending = useRef(false)
-  async function signOut() {
-    if (logoutPending.current) return
-    logoutPending.current = true
-    setLoggingOut(true)
-    setLogoutError('')
-    try { await logout() }
-    catch (cause) { setLogoutError(cause instanceof Error ? cause.message : 'Không đăng xuất được. Vui lòng thử lại.') }
-    finally { logoutPending.current = false; setLoggingOut(false) }
-  }
-  const path = window.location.pathname.replace(/\/$/, '') || '/'
-  const authPage = path === '/login' || path === '/dashboard'
-  const redirect = !loading && !error && authPage
-    ? path === '/login' && user ? '/dashboard' : path === '/dashboard' && !user ? '/login' : null
-    : null
-  useEffect(() => { if (redirect) window.location.replace(redirect) }, [redirect])
-  if (authPage && (loading || redirect)) return <main className="shell"><p role="status">Đang kiểm tra phiên đăng nhập…</p></main>
-  if (authPage && error) return <main className="shell"><div role="alert"><p>{error}</p><button onClick={() => void refresh()}>Thử lại</button></div></main>
-  if (path === '/login') return <LoginPage />
-  if (path === '/dashboard' && user) return (
-    <main className="shell">
-      <header className="brand"><span className="brand-mark">B</span> BlueMoon
-        <button className="logout-button" onClick={() => void signOut()} disabled={loggingOut}>{loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</button>
-      </header>
-      {logoutError && <p className="login-error" role="alert">{logoutError}</p>}
-      <section className="intro"><p className="eyebrow">TỔNG QUAN</p><h1>Xin chào, {user.fullName}.</h1>
-        <p className="description">Bạn đã đăng nhập thành công vào BlueMoon.</p></section>
-      <section className="panel"><h2>Thông tin tài khoản</h2><p>Tên đăng nhập: <strong>{user.username}</strong></p>
-        <p>Vai trò: <strong>{user.role}</strong></p><p className="muted">Các chức năng quản lý sẽ được bổ sung ở những phần tiếp theo.</p></section>
-    </main>
-  )
-  return <FoundationPage />
+  const location = useLocation()
+  useEffect(() => {
+    const path = location.pathname.replace(/\/+$/, '') || '/'
+    document.title = `${path === '/dashboard' ? 'Tổng quan' : path === '/login' ? 'Đăng nhập' : path === '/403' ? 'Không có quyền' : import.meta.env.DEV && path === '/dev/ui' ? 'Mẫu giao diện' : path === '/' ? 'Nền tảng' : 'Không tìm thấy trang'} | BlueMoon`
+    window.scrollTo(0, 0)
+    document.getElementById('main-content')?.focus()
+  }, [location.pathname])
+  return <Routes>
+    <Route path="/" element={<FoundationPage />} />
+    <Route path="/403" element={<StatusRoute code={403} />} />
+    <Route element={<GuestRoute />}><Route path="/login" element={<LoginPage />} /></Route>
+    <Route element={<ProtectedRoute />}>
+      <Route element={<AppLayout />}>
+        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route element={<ProtectedRoute roles={['ADMIN']} />}>
+          {import.meta.env.DEV && <Route path="/dev/ui" element={<UiPreviewPage />} />}
+          {/* Reserve the Phase 5 route; the user-management page is not implemented yet. */}
+          <Route path="/users/*" element={<StatusPage code={404} />} />
+        </Route>
+      </Route>
+    </Route>
+    <Route path="*" element={<StatusRoute code={404} />} />
+  </Routes>
 }
 
 function FoundationPage() {
@@ -72,7 +65,7 @@ function FoundationPage() {
 
   return (
     <main className="shell">
-      <header className="brand"><span className="brand-mark">B</span> BlueMoon <a className="login-link" href="/login">Đăng nhập →</a></header>
+      <header className="brand"><span className="brand-mark">B</span> BlueMoon <Link className="login-link" to="/login">Đăng nhập →</Link></header>
       <section className="intro">
         <p className="eyebrow">QUẢN LÝ CHUNG CƯ</p>
         <h1>Một khởi đầu rõ ràng<br />cho ngôi nhà chung.</h1>

@@ -4,7 +4,8 @@ Website quản lý căn hộ, cư dân và thu phí nội bộ. Công nghệ: Re
 
 ## Trạng thái hiện tại
 
-Đã có nền tảng Phase 1 và xác thực Phase 2: đăng nhập ADMIN/STAFF bằng session cookie + CSRF, giữ phiên khi reload và đăng xuất. Mở `/login` để dùng tài khoản local; `/dashboard` hiện là trang chào và thông tin tài khoản. Layout/menu và nghiệp vụ quản lý thuộc các phase sau. Xem [kết quả Phase 2](./docs/testing/phase-2.md).
+Đã có nền tảng Phase 1, xác thực Phase 2 và layout/router/UI dùng chung Phase 3. Mở `/login` để đăng nhập ADMIN/STAFF bằng session cookie + CSRF; `/dashboard` là trang chào và thông tin tài khoản. Có sidebar/header, giữ phiên khi reload, đăng xuất, bảo vệ route và trang 404/403. Hồ sơ và nghiệp vụ quản lý thuộc các phase sau. Xem [kết quả Phase 2](./docs/testing/phase-2.md) và [Phase 3](./docs/testing/phase-3.md).
+
 
 Tài liệu chính: [Hướng dẫn triển khai và theo dõi dự án](./BlueMoon_Huong_dan_du_an.md). Cập nhật tiến độ, quy tắc và quyết định trong tài liệu này. Hai file phase/thư mục ban đầu được giữ để tham khảo lịch sử.
 
@@ -68,6 +69,7 @@ Các thư mục chưa có mã nguồn được giữ bằng `.gitkeep`. Khi thê
 | Flyway | 11.7.2, theo dependency management của Spring Boot |
 | Node portable / npm | 22.23.5 / 10.9.9 |
 | React / React DOM | 19.3.1 |
+| React Router | 7.18.5 |
 | Vite / React plugin | 8.3.8 / 6.3.0 |
 | TypeScript | 5.9.3 |
 

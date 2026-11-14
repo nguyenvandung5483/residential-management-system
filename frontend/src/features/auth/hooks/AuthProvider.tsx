@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import { api, ApiError } from '../../../lib/api'
 import type { LoginCredentials } from '../components/LoginForm'
 
-type AuthUser = { id: number; username: string; fullName: string; role: 'ADMIN' | 'STAFF' }
+export type AuthRole = 'ADMIN' | 'STAFF'
+type AuthUser = { id: number; username: string; fullName: string; role: AuthRole }
 type AuthContextValue = {
   user: AuthUser | null
   loading: boolean

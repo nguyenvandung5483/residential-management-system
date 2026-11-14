@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../../../lib/api'
+import { Button } from '../../../components/ui/Button'
+import { Input } from '../../../components/ui/Input'
 
 export type LoginCredentials = { username: string; password: string }
 
@@ -46,30 +48,22 @@ export function LoginForm({ onSubmit }: Props) {
 
   return (
     <form className="login-form" onSubmit={submit} noValidate aria-busy={submitting}>
-      <div className="login-field">
-        <label htmlFor="username">Tên đăng nhập</label>
-        <input id="username" name="username" ref={usernameInput} autoComplete="username"
+      <Input label="Tên đăng nhập" fieldClassName="login-field" error={fields.username}
+          id="username" name="username" ref={usernameInput} autoComplete="username"
           autoCapitalize="none" spellCheck={false} required maxLength={64}
           value={username} disabled={submitting} aria-invalid={!!fields.username}
           aria-describedby={fields.username ? 'username-error' : undefined}
           onChange={event => { setUsername(event.target.value); setFields(value => ({ ...value, username: undefined })); setError('') }} />
-        {fields.username && <p id="username-error" className="field-error" role="alert">{fields.username}</p>}
-      </div>
-      <div className="login-field">
-        <label htmlFor="password">Mật khẩu</label>
-        <div className="password-control">
-          <input id="password" name="password" ref={passwordInput} type={visible ? 'text' : 'password'}
+      <Input label="Mật khẩu" fieldClassName="login-field" error={fields.password}
+            id="password" name="password" ref={passwordInput} type={visible ? 'text' : 'password'}
             autoComplete="current-password" required value={password} disabled={submitting}
             aria-invalid={!!fields.password} aria-describedby={fields.password ? 'password-error' : undefined}
-            onChange={event => { setPassword(event.target.value); setFields(value => ({ ...value, password: undefined })); setError('') }} />
-          <button type="button" className="password-toggle" disabled={submitting}
+            onChange={event => { setPassword(event.target.value); setFields(value => ({ ...value, password: undefined })); setError('') }}
+            endAdornment={<button type="button" className="password-toggle" disabled={submitting}
             aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} aria-pressed={visible}
-            aria-controls="password" onClick={() => setVisible(value => !value)}>{visible ? 'Ẩn' : 'Hiện'}</button>
-        </div>
-        {fields.password && <p id="password-error" className="field-error" role="alert">{fields.password}</p>}
-      </div>
+            aria-controls="password" onClick={() => setVisible(value => !value)}>{visible ? 'Ẩn' : 'Hiện'}</button>} />
       {error && <p className="login-error" role="alert">{error}</p>}
-      <button className="login-submit" type="submit" disabled={submitting}>{submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
+      <Button className="login-submit" type="submit" busy={submitting} busyLabel="Đang đăng nhập…">Đăng nhập</Button>
       <p className="login-help">Sử dụng tài khoản do ban quản lý cấp. Liên hệ quản trị viên nếu bạn cần hỗ trợ truy cập.</p>
     </form>
   )
