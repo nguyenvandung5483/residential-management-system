@@ -2,7 +2,7 @@
 
 > Ngày lập: 14/11/2026. Phạm vi: v1.0.
 > Công nghệ: React + Vite + TypeScript, Java Spring Boot, MySQL.
-> Đây là tài liệu chính về phạm vi, nghiệp vụ, tổ chức mã nguồn và tiến độ. Các quyết định bên dưới là quy ước triển khai; checkbox chưa đánh dấu không có nghĩa là chức năng đã được xây dựng.
+> Đây là tài liệu tham chiếu về phạm vi, nghiệp vụ và tổ chức mã nguồn. Theo yêu cầu người dùng, các phase và checklist tiến độ được theo dõi tại [Các phase lập trình theo từng trang](./BlueMoon_Phase_lap_trinh_theo_tung_trang.md). Các quyết định bên dưới là quy ước triển khai; bảng tiến độ trong file này là bản tóm tắt.
 
 ## Mục lục
 
@@ -20,7 +20,7 @@
 
 ## 1. Cách sử dụng tài liệu
 
-- Dùng file này thay cho việc cập nhật song song hai tài liệu phase và thư mục cũ. Hai file cũ được giữ làm tài liệu lịch sử.
+- Theo các phase và cập nhật checklist trong `BlueMoon_Phase_lap_trinh_theo_tung_trang.md` theo yêu cầu người dùng. File này giữ quy tắc nghiệp vụ/kiến trúc và bản tóm tắt tiến độ; tài liệu thư mục ban đầu giữ để tham khảo lịch sử.
 - Trước khi làm một chức năng, đọc quy tắc nghiệp vụ, module phụ trách, API và checklist của phase tương ứng.
 - Mỗi phase thực hiện theo vòng: chốt dữ liệu và API → dựng giao diện → làm backend → kết nối MySQL → kiểm thử → cập nhật tiến độ.
 - Có thể dựng giao diện bằng dữ liệu mẫu. Chỉ hoàn thành phase khi thao tác chính chạy qua API thật và dữ liệu tồn tại đúng sau khi tải lại trang.
@@ -66,7 +66,7 @@
 | Xác nhận thu đủ hóa đơn; ghi nhận đóng góp | Có | Có |
 | Xem phiếu thu, dashboard và thống kê | Có | Có |
 
-Backend kiểm tra quyền ở từng API. Giao diện ẩn nút hoặc bảo vệ route chỉ hỗ trợ trải nghiệm. Tài khoản phần mềm không đồng nghĩa với hồ sơ cư dân; v1.0 không cấp tài khoản đăng nhập cho từng hộ.
+Backend kiểm tra quyền ở từng API. Giao diện ẩn nút hoặc bảo vệ route chỉ hỗ trợ trải nghiệm. Tài khoản phần mềm không đồng nghĩa với hồ sơ cư dân. Theo yêu cầu bổ sung Phase 6, ADMIN cấp tài khoản OWNER trước; tại căn hộ chỉ tìm và chọn tài khoản OWNER đang hoạt động. OWNER xem hồ sơ cá nhân và các căn hộ được gắn với mình.
 
 ## 3. Quy tắc nghiệp vụ
 
@@ -166,7 +166,7 @@ Tổng hóa đơn = tổng tiền các dòng đã làm tròn
 
 | Bảng | Dữ liệu chính | Ràng buộc cần giữ |
 | --- | --- | --- |
-| `users` | Tên đăng nhập, mật khẩu băm, hồ sơ, vai trò, trạng thái, `auth_version` | Tên đăng nhập duy nhất; vai trò `ADMIN`/`STAFF` |
+| `users` | Tên đăng nhập, mật khẩu băm, hồ sơ, vai trò, trạng thái, `auth_version` | Tên đăng nhập duy nhất; vai trò `ADMIN`/`STAFF`/`OWNER` |
 | `apartments` | Mã căn, tầng, diện tích, trạng thái hoạt động, thông tin người chịu phí | Mã duy nhất; diện tích dương; tình trạng ở/trống suy ra từ hộ hiện tại |
 | `households` | Mã hộ, `apartment_id` hiện tại, người đại diện, trạng thái | Mã hộ duy nhất; `apartment_id` hiện tại duy nhất và được để trống khi chuyển đi |
 | `residents` | Hồ sơ cá nhân, `household_id` hiện tại, quan hệ với người đại diện | Không ép trẻ nhỏ có điện thoại; người đã chuyển đi có thể không có hộ hiện tại |
@@ -599,8 +599,8 @@ Frontend tạo UUID cho một lần xác nhận, giữ nguyên UUID khi gửi l�
 | 2 | Đăng nhập, phiên và đăng xuất | `/login` | DONE |
 | 3 | Layout, menu và bảo vệ route | `/dashboard` tạm | DONE |
 | 4 | Hồ sơ và đổi mật khẩu | `/profile` | DONE |
-| 5 | Cấp/quản lý tài khoản | `/users` | TODO |
-| 6 | Căn hộ và người chịu phí | `/apartments`, `/apartments/:id` | TODO |
+| 5 | Cấp/quản lý tài khoản | `/users` | DONE |
+| 6 | Căn hộ và người chịu phí | `/apartments`, `/apartments/:id` | DONE |
 | 7 | Hộ, người đại diện và cư dân | `/households`, `/households/:id`, `/residents` | TODO |
 | 8 | Cư trú và lịch sử biến động | `/temporary-registrations`, `/residence-events` | TODO |
 | 9 | Danh mục phí | `/fee-types` | TODO |
@@ -718,29 +718,33 @@ Chi tiết: [kiểm thử Phase 4](./docs/testing/phase-4.md), [API Phase 4](./d
 
 **Route:** `/users`. **Module:** `users`/`user`. **Quyền:** ADMIN.
 
-- [ ] Làm danh sách có tìm tên/tên đăng nhập, lọc vai trò/trạng thái và phân trang.
-- [ ] Làm form cấp tài khoản; vai trò mặc định STAFF, mật khẩu khởi tạo được băm ở backend.
-- [ ] Chặn trùng tên đăng nhập bằng kiểm tra và ràng buộc database.
-- [ ] Làm sửa hồ sơ tài khoản, đổi vai trò, khóa/mở; xác nhận thao tác quan trọng.
-- [ ] Tăng `auth_version` khi đổi quyền/khóa; kiểm tra tác dụng với phiên đã đăng nhập.
-- [ ] Bảo vệ ADMIN hoạt động cuối cùng trong transaction, bao gồm trường hợp thao tác đồng thời.
-- [ ] Viết kiểm thử STAFF bị từ chối API, trùng tên đăng nhập và bảo vệ ADMIN cuối cùng.
+- [x] Làm danh sách có tìm tên/tên đăng nhập, lọc vai trò/trạng thái và phân trang.
+- [x] Làm form cấp tài khoản; vai trò mặc định STAFF, mật khẩu khởi tạo được băm ở backend.
+- [x] Chặn trùng tên đăng nhập bằng kiểm tra và ràng buộc database.
+- [x] Làm sửa hồ sơ tài khoản, đổi vai trò, khóa/mở; xác nhận thao tác quan trọng.
+- [x] Tăng `auth_version` khi đổi quyền/khóa; kiểm tra tác dụng với phiên đã đăng nhập.
+- [x] Bảo vệ ADMIN hoạt động cuối cùng trong transaction, bao gồm trường hợp thao tác đồng thời.
+- [x] Viết kiểm thử STAFF bị từ chối API, trùng tên đăng nhập và bảo vệ ADMIN cuối cùng.
 
 **Hoàn thành khi:** ADMIN cấp STAFF đăng nhập được; STAFF không quản lý tài khoản; quyền/trạng thái mới được backend áp dụng.
+
+Kết quả ngày 14/11/2026: hoàn thành trên nhánh feat/phase5-user-management. Maven verify/JAR PASS 49 test (16 test quản lý tài khoản mới), frontend build và Chrome PASS. Migration V3 tạo bản ghi khóa cố định để tuần tự hóa thao tác quản lý, kiểm tra lại người thực hiện và bảo vệ ADMIN cuối cùng ngay cả khi thao tác đồng thời. Chưa commit/push; chờ người dùng kiểm tra giao diện. Chi tiết: [API Phase 5](./docs/api/phase-5.md), [kiểm thử Phase 5](./docs/testing/phase-5.md).
 
 ### Phase 6 — Căn hộ và người chịu phí
 
 **Route:** `/apartments`, `/apartments/:id`. **Module:** `apartments`/`apartment`.
 
-- [ ] Migration bảng căn hộ gồm thông tin người chịu phí tại mục 3.3.
-- [ ] Danh sách mã căn, tầng, diện tích, tình trạng; tìm/lọc/phân trang tại backend.
-- [ ] Form thêm/sửa; kiểm tra mã duy nhất, diện tích dương, tầng và giới hạn đầu vào hợp lệ.
-- [ ] Trang chi tiết hiển thị căn hộ/người chịu phí; khu vực hộ và cư dân nối ở Phase 7.
-- [ ] ADMIN thêm/sửa; STAFF xem/tra cứu. Ngừng sử dụng thay cho xóa dữ liệu đã tham chiếu.
-- [ ] Cho lưu căn hộ thiếu người chịu phí trong lúc nhập dữ liệu, nhưng ghi rõ chưa đủ điều kiện phát hành hóa đơn.
-- [ ] Thử căn 70 m², diện tích thập phân, mã trùng, diện tích âm và quyền STAFF.
+- [x] Migration bảng căn hộ gồm thông tin người chịu phí tại mục 3.3.
+- [x] Danh sách mã căn, tầng, diện tích, tình trạng; tìm/lọc/phân trang tại backend.
+- [x] Form thêm/sửa; kiểm tra mã duy nhất, diện tích dương, tầng và giới hạn đầu vào hợp lệ.
+- [x] Trang chi tiết hiển thị căn hộ/người chịu phí; khu vực hộ và cư dân nối ở Phase 7.
+- [x] ADMIN thêm/sửa; STAFF xem/tra cứu. Ngừng sử dụng thay cho xóa dữ liệu đã tham chiếu.
+- [x] Cho lưu căn hộ thiếu người chịu phí trong lúc nhập dữ liệu, nhưng ghi rõ chưa đủ điều kiện phát hành hóa đơn.
+- [x] Thử căn 70 m², diện tích thập phân, mã trùng, diện tích âm và quyền STAFF.
 
 **Hoàn thành khi:** thêm/sửa/tra cứu thật; lưu được thông tin người chịu phí độc lập với hồ sơ cư dân.
+
+Kết quả 14/11/2026: hoàn thành; 64 test backend, frontend build và Chrome PASS. Chi tiết: [kiểm thử Phase 6](./docs/testing/phase-6.md), [API Phase 6](./docs/api/phase-6.md). Tầng hiện hỗ trợ 1–100; diện tích 0,01–100.000 m², tối đa 2 số thập phân; mã căn 1–32 ký tự. Tình trạng có người ở nối theo hộ ở Phase 7. Chưa commit/push.
 
 ### Phase 7 — Hộ gia đình và cư dân
 
@@ -958,7 +962,7 @@ Quy ước Git theo yêu cầu người dùng: sau mỗi phần chức năng ho�
 ### 11.1. Cách cập nhật trạng thái
 
 - `TODO`: chưa bắt đầu. `DOING`: đang làm. `BLOCKED`: thiếu điều kiện cụ thể. `DONE`: đạt checklist và điều kiện hoàn thành.
-- Cập nhật trạng thái ngay tại bảng mục 8.1; không tạo thêm một bảng tiến độ khác với số phase riêng.
+- Cập nhật checklist trong `BlueMoon_Phase_lap_trinh_theo_tung_trang.md`; đồng bộ bản tóm tắt tại mục 8.1 theo kết quả thực tế. Giữ nguyên số phase đã thống nhất.
 - Chỉ đánh dấu checkbox khi đã thực hiện. Không đánh dấu toàn bộ phase chỉ vì giao diện đã dựng xong.
 - Khi xong phase, ghi ngày, người thực hiện, bằng chứng và giới hạn còn lại theo mẫu dưới đây.
 
@@ -995,10 +999,11 @@ Kết quả Phase 1 ngày 14/11/2026: đã chạy React → Vite proxy → Sprin
 | 14/11/2026 | Tính trọn tháng; chưa có nghiệp vụ điều chỉnh chứng từ | Giữ phạm vi v1.0 rõ và không phát sinh trạng thái thanh toán ngoài hai trạng thái đã chọn |
 | 14/11/2026 | Dựng khung thư mục và cấu hình mẫu | Bắt đầu Phase 1 ở phần tổ chức thư mục; Vite/Spring Boot, dependency và migration nghiệp vụ chưa khởi tạo |
 | 14/11/2026 | Hoàn thành nền tảng Phase 1; dùng Node/MySQL portable trong repo local | Không đổi công cụ hệ thống; mật khẩu và data bị Git bỏ qua; database dev/test tách riêng, kết quả nằm trong docs/testing/phase-1.md |
+| 14/11/2026 | Theo các phase và cập nhật checklist trong BlueMoon_Phase_lap_trinh_theo_tung_trang.md theo yêu cầu người dùng | Thay thế quy ước trước đó coi file phase là tài liệu lịch sử; hướng dẫn này tiếp tục chứa quy tắc nghiệp vụ/kiến trúc, docs/testing giữ bằng chứng kiểm thử |
 
 ### 11.4. Tài liệu gốc
 
-- [Kế hoạch phase ban đầu](./BlueMoon_Phase_lap_trinh_theo_tung_trang.md).
+- [Kế hoạch phase và checklist đang sử dụng](./BlueMoon_Phase_lap_trinh_theo_tung_trang.md).
 - [Cấu trúc thư mục ban đầu](./BlueMoon_Cau_truc_thu_muc_du_an.md).
 
-Hai tài liệu gốc là đầu vào để hợp nhất, không phải bằng chứng các chức năng đã hoàn thành. Nếu cần thay đổi phạm vi so với đề gốc hoặc yêu cầu môn học, ghi quyết định mới tại đây trước khi mở rộng triển khai.
+File phase được dùng làm checklist theo yêu cầu người dùng; chỉ đánh dấu khi đã đối chiếu mã nguồn và bằng chứng kiểm thử. File cấu trúc thư mục giữ để tham khảo lịch sử. Nếu cần thay đổi phạm vi so với đề gốc hoặc yêu cầu môn học, ghi quyết định mới tại đây trước khi mở rộng triển khai.

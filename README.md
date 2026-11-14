@@ -8,7 +8,11 @@ Website quản lý căn hộ, cư dân và thu phí nội bộ. Công nghệ: Re
 
 Phase 4 hoàn thành: `/profile` xem/sửa họ tên và thông tin liên hệ với Lưu/Hủy, validation và cập nhật tên header. Username/vai trò chỉ đọc. Đổi mật khẩu kiểm tra mật khẩu hiện tại, tăng `auth_version`, hủy phiên hiện tại và từ chối các phiên cũ ở backend; người dùng phải đăng nhập lại. Xem [kết quả Phase 4](./docs/testing/phase-4.md).
 
-Tài liệu chính: [Hướng dẫn triển khai và theo dõi dự án](./BlueMoon_Huong_dan_du_an.md). Cập nhật tiến độ, quy tắc và quyết định trong tài liệu này. Hai file phase/thư mục ban đầu được giữ để tham khảo lịch sử.
+Phase 5 đã triển khai và kiểm thử: ADMIN mở `/users` để tìm/lọc/phân trang, cấp tài khoản, sửa thông tin, đổi quyền và khóa/mở. Mọi thay đổi quyền/trạng thái thu hồi phiên cũ; bảo vệ ADMIN hoạt động cuối cùng trong transaction và khi thao tác đồng thời. STAFF không truy cập menu/route/API quản lý tài khoản. Xem [kết quả Phase 5](./docs/testing/phase-5.md).
+
+Phase 6 đã triển khai và kiểm thử: `/apartments` và `/apartments/:id` cho hai vai trò xem/tra cứu; ADMIN thêm/sửa và ngừng sử dụng. Tìm mã/lọc tầng/trạng thái/phân trang tại backend, diện tích thập phân và người chịu phí độc lập. Hộ/cư dân nối ở Phase 7. Xem [kết quả Phase 6](./docs/testing/phase-6.md).
+
+Kế hoạch và checklist tiến độ: [Các phase lập trình theo từng trang](./BlueMoon_Phase_lap_trinh_theo_tung_trang.md), theo yêu cầu người dùng. Quy tắc nghiệp vụ, kiến trúc và quyết định kỹ thuật: [Hướng dẫn dự án](./BlueMoon_Huong_dan_du_an.md). File cấu trúc thư mục ban đầu giữ để tham khảo lịch sử.
 
 ## Cấu trúc
 
@@ -150,4 +154,4 @@ Flyway 11.7.2 có cảnh báo mức phiên bản với MySQL 8.4; migration và 
 - Backend quyết định tiền, kiểm tra quyền, ghi phiếu thu và đổi trạng thái trong cùng transaction.
 - Giữ thông tin người chịu phí độc lập với người đang cư trú; chứng từ lưu thông tin tại thời điểm phát hành/thu.
 - Schema chỉ nằm trong `backend/src/main/resources/db/migration/`; không duy trì một bản tạo bảng riêng trong `database/`.
-- Xem chi tiết và checklist Phase 0–16 trong [tài liệu chính](./BlueMoon_Huong_dan_du_an.md).
+- Theo dõi các phase và checklist trong [kế hoạch theo từng trang](./BlueMoon_Phase_lap_trinh_theo_tung_trang.md); quy tắc chi tiết trong [hướng dẫn dự án](./BlueMoon_Huong_dan_du_an.md).

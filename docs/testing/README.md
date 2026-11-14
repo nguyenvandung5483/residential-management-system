@@ -1,6 +1,8 @@
 # Kiểm thử và bằng chứng
 
-Lưu ca kiểm thử, kết quả thực tế và bằng chứng theo phase/module. Đã có [Phase 1](./phase-1.md), [Phase 2](./phase-2.md), [Phase 3](./phase-3.md) và [Phase 4](./phase-4.md); lệnh chạy kiểm thử nằm trong [README gốc](../../README.md).
+[Phase 6 — căn hộ](./phase-6.md): 64 test backend và Chrome ADMIN/STAFF; bao gồm mã trùng đồng thời, diện tích thập phân, bộ lọc/phân trang và responsive.
+
+Lưu ca kiểm thử, kết quả thực tế và bằng chứng theo phase/module. Đã có [Phase 1](./phase-1.md), [Phase 2](./phase-2.md), [Phase 3](./phase-3.md), [Phase 4](./phase-4.md) và [Phase 5](./phase-5.md); lệnh chạy kiểm thử nằm trong [README gốc](../../README.md).
 
 Mẫu ghi nhận:
 

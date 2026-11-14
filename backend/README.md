@@ -34,7 +34,7 @@ Tên biến nằm trong `.env.example`. Setup local ở README gốc tạo `back
 
 `application.yml` tham chiếu biến môi trường; Spring Boot không tự đọc `.env` khi chạy ngoài các script. Initializer chỉ chạy khi profile `dev` và seed bật, tạo ADMIN/STAFF còn thiếu qua `PasswordEncoder`; không ghi đè tài khoản có sẵn.
 
-Đã bật CSRF, cấu hình cookie phiên và JPA `ddl-auto=validate`. Chưa triển khai login/logout hoặc kiểm tra `auth_version` theo request; đây là phần Phase 2. Ngoài health và API mẫu trong profile dev, các API yêu cầu xác thực và trả lỗi JSON thay vì form login mặc định.
+Đã bật CSRF, session login/logout và JPA `ddl-auto=validate`. Mỗi request kiểm tra active/auth_version của tài khoản. `/api/users/me` dành cho hai vai trò; `/api/users` và các API quản lý tài khoản yêu cầu ADMIN. Migration V3 tạo bản ghi khóa cố định để tuần tự hóa thao tác quản lý và bảo vệ ADMIN hoạt động cuối cùng. Ngoài health, CSRF, login và API mẫu trong profile dev, các API yêu cầu xác thực và trả lỗi JSON thay vì form login mặc định. Chi tiết: [API Phase 5](../docs/api/phase-5.md).
 
 Tại gốc repo: `scripts/backend.ps1 -Task dev|test|build`; xem câu lệnh PowerShell đầy đủ trong [README gốc](../README.md). `test` dùng MySQL riêng qua `TEST_DB_*`, bị chặn trước khi khởi tạo nếu tên schema không kết thúc bằng `_test`.
 

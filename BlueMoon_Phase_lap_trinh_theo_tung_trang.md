@@ -1,5 +1,8 @@
 # BlueMoon — Các phase lập trình website theo từng trang
 
+> **Checklist triển khai theo phase được sử dụng theo yêu cầu người dùng.** Cập nhật các đầu việc đã hoàn thành ngay trong file này. Quy tắc nghiệp vụ và kiến trúc tham khảo [Hướng dẫn dự án](./BlueMoon_Huong_dan_du_an.md).
+> Phase 5 đã triển khai và kiểm thử, các mục 5.1–5.3 đã cập nhật bên dưới. Checkbox ở các phase khác cần được đối chiếu riêng với mã nguồn/báo cáo trước khi cập nhật.
+
 > Dùng như danh sách công việc để code lần lượt từng màn hình.
 > Công nghệ: ReactJS + Spring Boot + MySQL. Ngày tạo: 14/11/2026.
 > Quy tắc đã chốt: mỗi hóa đơn được thanh toán đủ 100% trong một lần; chỉ có “Chưa thanh toán” và “Đã thanh toán”; không xây dựng module công nợ.
@@ -157,62 +160,72 @@
 
 ### 5.1. Làm danh sách tài khoản
 
-- [ ] Tạo bảng gồm tên đăng nhập, họ tên, vai trò, trạng thái và thao tác.
-- [ ] Thêm tìm theo tên/tên đăng nhập và lọc vai trò/trạng thái.
-- [ ] Thêm nút “Cấp tài khoản” mở form.
-- [ ] Thêm thao tác sửa thông tin, đổi vai trò và khóa/mở tài khoản theo quyền.
-- [ ] Tạo API danh sách có phân trang và nối với bộ lọc.
+- [x] Tạo bảng gồm tên đăng nhập, họ tên, vai trò, trạng thái và thao tác.
+- [x] Thêm tìm theo tên/tên đăng nhập và lọc vai trò/trạng thái.
+- [x] Thêm nút “Cấp tài khoản” mở form.
+- [x] Thêm thao tác sửa thông tin, đổi vai trò và khóa/mở tài khoản theo quyền.
+- [x] Tạo API danh sách có phân trang và nối với bộ lọc.
 
 ### 5.2. Làm form cấp tài khoản
 
-- [ ] Thêm tên đăng nhập, họ tên, mật khẩu khởi tạo và vai trò.
-- [ ] Mặc định vai trò mới là STAFF, để ADMIN chọn rõ nếu cần quyền cao hơn.
-- [ ] Kiểm tra trường bắt buộc và tên đăng nhập đã tồn tại.
-- [ ] Tạo API cấp tài khoản; lưu mật khẩu qua thành phần xử lý mật khẩu của backend.
-- [ ] Lưu thành công thì đóng form và cập nhật danh sách.
-- [ ] Khi khóa/mở hoặc đổi vai trò, hiển thị hộp xác nhận trước khi gửi.
-- [ ] Ngăn ADMIN tự khóa hoặc tự hạ quyền khiến không còn tài khoản quản trị sử dụng được.
+- [x] Thêm tên đăng nhập, họ tên, mật khẩu khởi tạo và vai trò.
+- [x] Mặc định vai trò mới là STAFF, để ADMIN chọn rõ nếu cần quyền cao hơn.
+- [x] Kiểm tra trường bắt buộc và tên đăng nhập đã tồn tại.
+- [x] Tạo API cấp tài khoản; lưu mật khẩu qua thành phần xử lý mật khẩu của backend.
+- [x] Lưu thành công thì đóng form và cập nhật danh sách.
+- [x] Khi khóa/mở hoặc đổi vai trò, hiển thị hộp xác nhận trước khi gửi.
+- [x] Ngăn ADMIN tự khóa hoặc tự hạ quyền khiến không còn tài khoản quản trị sử dụng được.
 
 ### 5.3. Chạy thử phân quyền
 
-- [ ] Tạo STAFF mới rồi dùng tài khoản đó đăng nhập.
-- [ ] Kiểm tra trùng tên đăng nhập và dữ liệu thiếu.
-- [ ] Kiểm tra STAFF không mở được trang này và backend từ chối API quản lý tài khoản.
-- [ ] Khóa một tài khoản rồi kiểm tra tài khoản đó không tiếp tục sử dụng chức năng được bảo vệ.
+- [x] Tạo STAFF mới rồi dùng tài khoản đó đăng nhập.
+- [x] Kiểm tra trùng tên đăng nhập và dữ liệu thiếu.
+- [x] Kiểm tra STAFF không mở được trang này và backend từ chối API quản lý tài khoản.
+- [x] Khóa một tài khoản rồi kiểm tra tài khoản đó không tiếp tục sử dụng chức năng được bảo vệ.
 
 **Xong phase khi:** ADMIN cấp và quản lý được tài khoản; tài khoản mới sử dụng đúng quyền được cấp.
 
+**Kết quả ngày 14/11/2026:** hoàn thành các mục 5.1–5.3 trên nhánh `feat/phase5-user-management`. Backend có `UserManagementController`/`UserManagementService`; frontend dùng `UsersPage.tsx` và `UserEditor.tsx` cho form tài khoản. Maven verify/JAR: 49 test PASS (16 test quản lý tài khoản mới); frontend TypeScript/Vite build và Chrome PASS. Kiểm thử đã bao gồm ADMIN cuối cùng và thao tác đồng thời. Chưa commit/push. Xem [báo cáo Phase 5](./docs/testing/phase-5.md), [API Phase 5](./docs/api/phase-5.md). Web kiểm tra: http://127.0.0.1:5173/users.
+
 ## Phase 6 — Xây dựng trang quản lý căn hộ
+
+**Yêu cầu bổ sung của người dùng:** sau khi nhập/lưu thông tin căn hộ phải có bước thêm chủ hộ; chủ hộ phải gắn với tài khoản đăng nhập. Đã triển khai: ADMIN cấp tài khoản OWNER trước ở Quản lý tài khoản; sau khi lưu căn hộ, tìm và chọn tài khoản đang hoạt động. Chủ hộ xem hồ sơ và các căn hộ được gắn với mình. Backend verify: 68 tests thành công; frontend build thành công. Chưa kiểm thử trình duyệt cho phần bổ sung này.
+
+- [x] Thêm bước gắn chủ hộ sau khi lưu căn hộ, hiển thị chủ hộ ở trang chi tiết.
+- [x] Bắt buộc chủ hộ có tài khoản; kiểm tra liên kết ở backend.
+- [x] Triển khai quyền OWNER; kiểm thử API ngăn truy cập căn hộ ngoài quyền, quản lý tài khoản và sửa căn hộ.
 
 **Trang:** `/apartments`, `/apartments/:id`. **Component đề xuất:** `ApartmentsPage.tsx`, `ApartmentForm.tsx`, `ApartmentDetailPage.tsx`.
 
 ### 6.1. Làm danh sách và form căn hộ
 
-- [ ] Tạo bảng `apartments` và các lớp backend tương ứng bằng migration.
-- [ ] Dựng bảng gồm mã căn hộ, tầng, diện tích, tình trạng sử dụng và thao tác.
-- [ ] Thêm tìm kiếm mã căn hộ, lọc tầng, lọc tình trạng và phân trang.
-- [ ] Tạo nút “Thêm căn hộ” và form gồm mã căn hộ, tầng, diện tích, tình trạng sử dụng.
-- [ ] Kiểm tra mã không trống, diện tích dương và tầng phù hợp dữ liệu tòa nhà.
-- [ ] Tạo form sửa, điền sẵn dữ liệu căn hộ đã chọn.
-- [ ] Tạo trang chi tiết hiển thị thông tin căn hộ; khu vực hộ/cư dân sẽ nối ở Phase 7.
+- [x] Tạo bảng `apartments` và các lớp backend tương ứng bằng migration.
+- [x] Dựng bảng gồm mã căn hộ, tầng, diện tích, tình trạng sử dụng và thao tác.
+- [x] Thêm tìm kiếm mã căn hộ, lọc tầng, lọc tình trạng và phân trang.
+- [x] Tạo nút “Thêm căn hộ” và form gồm mã căn hộ, tầng, diện tích, tình trạng sử dụng.
+- [x] Kiểm tra mã không trống, diện tích dương và tầng phù hợp dữ liệu tòa nhà.
+- [x] Tạo form sửa, điền sẵn dữ liệu căn hộ đã chọn.
+- [x] Tạo trang chi tiết hiển thị thông tin căn hộ; khu vực hộ/cư dân sẽ nối ở Phase 7.
 
 ### 6.2. Làm API và kết nối
 
-- [ ] Làm `GET /api/apartments` với tìm kiếm, lọc và phân trang ở backend.
-- [ ] Làm `POST /api/apartments`, `GET /api/apartments/{id}` và `PUT /api/apartments/{id}`.
-- [ ] Chặn mã căn hộ trùng bằng kiểm tra nghiệp vụ và ràng buộc database.
-- [ ] Nối form thêm/sửa; thành công thì cập nhật bảng và trang chi tiết.
-- [ ] ADMIN được thêm/sửa; STAFF chỉ có thao tác xem và tra cứu.
-- [ ] Dùng trạng thái ngừng sử dụng để giữ lịch sử khi dữ liệu đã được tham chiếu; không xóa các chứng từ liên quan.
+- [x] Làm `GET /api/apartments` với tìm kiếm, lọc và phân trang ở backend.
+- [x] Làm `POST /api/apartments`, `GET /api/apartments/{id}` và `PUT /api/apartments/{id}`.
+- [x] Chặn mã căn hộ trùng bằng kiểm tra nghiệp vụ và ràng buộc database.
+- [x] Nối form thêm/sửa; thành công thì cập nhật bảng và trang chi tiết.
+- [x] ADMIN được thêm/sửa; STAFF chỉ có thao tác xem và tra cứu.
+- [x] Dùng trạng thái ngừng sử dụng để giữ lịch sử khi dữ liệu đã được tham chiếu; không xóa các chứng từ liên quan.
 
 ### 6.3. Chạy thử
 
-- [ ] Tạo căn hộ 70 m² và kiểm tra lưu/đọc lại đúng.
-- [ ] Thử tạo trùng mã, nhập diện tích âm và sửa thông tin.
-- [ ] Kiểm tra bộ lọc khi có nhiều trang dữ liệu.
-- [ ] Xác nhận quyền STAFF ở cả giao diện và API.
+- [x] Tạo căn hộ 70 m² và kiểm tra lưu/đọc lại đúng.
+- [x] Thử tạo trùng mã, nhập diện tích âm và sửa thông tin.
+- [x] Kiểm tra bộ lọc khi có nhiều trang dữ liệu.
+- [x] Xác nhận quyền STAFF ở cả giao diện và API.
 
 **Xong phase khi:** thêm/sửa/tìm căn hộ bằng dữ liệu thật; mã và diện tích được kiểm tra đúng.
+
+**Kết quả ngày 14/11/2026:** hoàn thành 6.1–6.3; Maven verify/JAR PASS 64 test (15 test căn hộ mới), frontend build và Chrome ADMIN/STAFF PASS trên database test riêng. Nhánh feat/phase6-apartments giữ nguyên thay đổi Phase 5 chưa commit; chưa commit/push. Xem [kiểm thử Phase 6](./docs/testing/phase-6.md) và [API Phase 6](./docs/api/phase-6.md).
 
 ## Phase 7 — Xây dựng trang hộ gia đình và cư dân
 
@@ -607,3 +620,7 @@
 Chi tiết nghiệp vụ được kế thừa từ [kế hoạch BlueMoon đã thống nhất](https://chatgpt.com/library?file_id=libfile_ab3882128610819192dcdb63a421bfd3&account_id=personal), đề gốc và các tài liệu tham khảo trong kế hoạch đó. Các đường dẫn giao diện, tên component và API trong file này là phương án triển khai đề xuất.
 
 Yêu cầu xuyên suốt: **thu đủ một hóa đơn trong một lần; không thanh toán một phần, không trả góp, không có module công nợ.** Khoản tự nguyện được xác định số tiền riêng trước khi xác nhận đã nhận đủ và tạo phiếu thu.
+
+Bổ sung Phase 6: mã căn hộ tự sinh CH-000001, giữ nguyên khi sửa; form không nhập mã.
+
+Điều chỉnh Phase 6: bỏ nhóm người chịu trách nhiệm thanh toán khỏi form; tìm/chọn tài khoản chủ hộ ngay trong form thêm căn hộ, lưu cùng transaction.

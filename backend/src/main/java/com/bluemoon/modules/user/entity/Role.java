@@ -1,5 +1,5 @@
 package com.bluemoon.modules.user.entity;
 
 public enum Role {
-    ADMIN, STAFF
+    ADMIN, STAFF, OWNER
 }

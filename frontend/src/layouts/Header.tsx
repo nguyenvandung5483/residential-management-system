@@ -7,7 +7,8 @@ type Props = { menuOpen: boolean; onToggleMenu: () => void }
 
 export function Header({ menuOpen, onToggleMenu }: Props) {
   const { pathname } = useLocation()
-  const title = pathname.replace(/\/$/, '') === '/dashboard' ? 'Tổng quan' : pathname.replace(/\/$/, '') === '/profile' ? 'Hồ sơ cá nhân' : pathname === '/403' ? 'Không có quyền' : import.meta.env.DEV && pathname.replace(/\/$/, '') === '/dev/ui' ? 'Mẫu giao diện' : 'Không tìm thấy trang'
+  const path = pathname.replace(/\/+$/, '') || '/'
+  const title = path === '/dashboard' ? 'Tổng quan' : path === '/profile' ? 'Hồ sơ cá nhân' : path === '/users' ? 'Quản lý tài khoản' : path === '/apartments' ? 'Căn hộ' : /^\/apartments\/[^/]+$/.test(path) ? 'Chi tiết căn hộ' : path === '/403' ? 'Không có quyền' : import.meta.env.DEV && path === '/dev/ui' ? 'Mẫu giao diện' : 'Không tìm thấy trang'
   const { user, logout } = useAuth()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -32,7 +33,7 @@ export function Header({ menuOpen, onToggleMenu }: Props) {
         <span className="header-title">{title}</span>
         <div className="header-account">
           <span className="account-avatar" aria-hidden="true">{user.fullName.trim().charAt(0).toLocaleUpperCase('vi')}</span>
-          <div className="header-account-text"><strong title={user.fullName}>{user.fullName}</strong><span>{user.role === 'ADMIN' ? 'Quản trị viên' : 'Nhân viên'}</span></div>
+          <div className="header-account-text"><strong title={user.fullName}>{user.fullName}</strong><span>{user.role === 'ADMIN' ? 'Quản trị viên' : user.role === 'OWNER' ? 'Chủ hộ' : 'Nhân viên'}</span></div>
         </div>
         <Button variant="secondary" className="logout-button" onClick={() => void signOut()} busy={pending} busyLabel="Đang đăng xuất…">Đăng xuất</Button>
       </div>

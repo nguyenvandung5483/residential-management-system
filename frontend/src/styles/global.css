@@ -169,6 +169,61 @@ button:disabled { cursor: wait; opacity: .65; }
   .login-card { padding: 28px 24px; }
 }
 .shell { max-width: 1080px; margin: auto; padding: 40px 36px; }
+.owner-search-form { display: grid; gap: 12px; margin: 18px 0; }
+.owner-options { border: 1px solid #dce6ef; border-radius: 12px; padding: 12px; margin: 20px 0; min-width: 0; }
+.owner-option { display: flex; gap: 12px; align-items: center; padding: 12px 4px; cursor: pointer; overflow-wrap: anywhere; }
+.owner-option > span { min-width: 0; }
+.owner-option .muted { display: block; }
+.apartments-intro { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+.apartments-panel { min-width: 0; }
+.apartments-panel .ui-table { min-width: 840px; }
+.apartments-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-bottom: 24px; }
+.apartments-filters > .ui-field { flex: 1 1 150px; }
+.apartments-filters > .ui-field:first-child { flex: 1.5 1 200px; }
+.apartments-scroll-hint { display: none; }
+.apartment-link { color: #173f69; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.apartment-link:focus-visible, .apartment-back-link:focus-visible { outline: 2px solid #286195; outline-offset: 4px; }
+.apartment-row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+.apartments-pagination { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; margin-top: 22px; }
+.apartments-pagination .ui-pagination { flex: 1 1 360px; }
+.apartment-form-fields { display: grid; gap: 18px; margin-top: 20px; }
+.apartment-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.apartment-payer-fields { display: grid; gap: 16px; min-width: 0; margin: 4px 0 0; padding: 18px; border: 1px solid #dce6ef; border-radius: 12px; }
+.apartment-payer-fields legend { font-size: 14px; font-weight: 600; padding: 0 6px; }
+.apartment-payer-fields > .ui-hint { margin: 0; }
+.apartment-back-link { display: inline-block; color: #386383; margin-bottom: 20px; }
+.apartment-readiness { margin-top: 22px; }
+.apartment-household-panel { grid-column: 1 / -1; }
+.apartment-detail-grid dd { overflow-wrap: anywhere; }
+@media (max-width: 650px) {
+  .apartments-intro { flex-direction: column; align-items: flex-start; }
+  .apartments-filters > .ui-field:first-child, .apartments-filters > .ui-button { flex-basis: 100%; }
+  .apartments-scroll-hint { display: block; margin-bottom: 14px; }
+  .apartments-pagination .ui-pagination { min-width: 0; }
+}
+.users-intro { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+.users-panel { min-width: 0; }
+.users-panel .ui-table { min-width: 1000px; }
+.users-scroll-hint { display: none; }
+.users-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-bottom: 24px; }
+.users-filters .ui-field:first-child { flex: 1 1 240px; }
+.users-filters .ui-field { flex: 1 1 150px; }
+.users-filters .ui-field label, .users-pagination label { display: block; margin-bottom: 8px; }
+.user-form-fields { display: grid; gap: 16px; margin: 20px 0; }
+.user-row-actions { display: flex; flex-wrap: wrap; gap: 8px; min-width: 210px; }
+.user-row-actions .ui-button { padding: 8px 10px; }
+.user-own-label { display: inline-block; margin-left: 8px; font-size: 11px; color: #386383; }
+.users-pagination { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; margin-top: 22px; }
+.users-pagination .ui-pagination { flex: 1 1 360px; }
+@media (max-width: 650px) {
+  .users-intro { align-items: flex-start; flex-direction: column; }
+  .users-filters { gap: 12px; }
+  .users-filters .ui-field { min-width: 0; }
+  .users-filters .ui-field:first-child { flex-basis: 100%; }
+  .users-filters > .ui-button { flex-basis: 100%; }
+  .users-scroll-hint { display: block; margin-bottom: 14px; }
+  .users-pagination .ui-pagination { min-width: 0; }
+}
 .brand { display: flex; align-items: center; gap: 12px; font-size: 21px; font-weight: 700; }
 .brand-mark { display: grid; place-items: center; background: #173f69; color: white; width: 40px; height: 40px; border-radius: 12px; }
 .intro { padding: 65px 0 38px; }

@@ -65,4 +65,18 @@ public class UserAccount {
     public long getAuthVersion() { return authVersion; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+
+    public void updateContact(String fullName, String email, String phone) {
+        this.fullName = fullName;
+        this.email = email;
+        this.phone = phone;
+    }
+
+    public void changeRole(Role role) {
+        if (this.role != role) { this.role = role; authVersion++; }
+    }
+
+    public void changeActive(boolean active) {
+        if (this.active != active) { this.active = active; authVersion++; }
+    }
 }

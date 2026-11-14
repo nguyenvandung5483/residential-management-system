@@ -2,6 +2,8 @@
 
 React + Vite + TypeScript đã khởi tạo. `/` giữ trang kiểm tra Phase 1; `/login` đăng nhập thật và `/dashboard` là trang tổng quan tạm có nút đăng xuất. `AuthProvider` tại `features/auth/hooks/` kiểm tra phiên khi tải trang, nối CSRF/login/logout và xử lý phiên không hợp lệ. React Router 7.18.5 dùng BrowserRouter, Routes/Outlet, Link/NavLink và ProtectedRoute theo vai trò; AppLayout chứa sidebar/header cho trang nội bộ. Xem [kết quả Phase 3](../docs/testing/phase-3.md).
 
+`/profile` xem/sửa hồ sơ và đổi mật khẩu (Phase 4). `/users` dành cho ADMIN để tìm/lọc/phân trang, cấp tài khoản, sửa liên hệ, đổi vai trò và khóa/mở bằng hộp xác nhận (Phase 5). STAFF không thấy menu tài khoản; backend cũng kiểm tra quyền. Xem [kiểm thử Phase 5](../docs/testing/phase-5.md).
+
 ## Cách đặt mã nguồn
 
 | Thư mục | Nội dung |

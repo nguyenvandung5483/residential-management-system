@@ -1,8 +1,10 @@
 import { Link, NavLink } from 'react-router'
+import { useAuth } from '../features/auth/hooks/AuthProvider'
 
 type Props = { collapsed: boolean; onCollapse: () => void }
 
 export function Sidebar({ collapsed, onCollapse }: Props) {
+  const { user } = useAuth()
   return (
     <aside id="app-sidebar" className="app-sidebar" aria-label="Thanh điều hướng">
       <Link className="brand sidebar-brand" to="/dashboard" aria-label="BlueMoon — Tổng quan">
@@ -21,6 +23,16 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
             <circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 8 0 0 1 16 0v2" />
           </svg><span className="sidebar-label">Hồ sơ cá nhân</span>
+        </NavLink>
+        {user?.role === 'ADMIN' && <NavLink className="sidebar-link" to="/users" end aria-label="Quản lý tài khoản" title="Quản lý tài khoản">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <circle cx="9" cy="8" r="3" /><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M18 15a5 5 0 0 1 3 5" />
+          </svg><span className="sidebar-label">Quản lý tài khoản</span>
+        </NavLink>}
+        <NavLink className="sidebar-link" to="/apartments" aria-label="Căn hộ" title="Căn hộ">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <rect x="5" y="3" width="14" height="18" rx="1.5" /><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-6h4v6" />
+          </svg><span className="sidebar-label">Căn hộ</span>
         </NavLink>
       </nav>
       <div className="sidebar-bottom">
