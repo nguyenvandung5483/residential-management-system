@@ -7,7 +7,7 @@ type Props = { menuOpen: boolean; onToggleMenu: () => void }
 
 export function Header({ menuOpen, onToggleMenu }: Props) {
   const { pathname } = useLocation()
-  const title = pathname.replace(/\/$/, '') === '/dashboard' ? 'Tổng quan' : pathname === '/403' ? 'Không có quyền' : import.meta.env.DEV && pathname.replace(/\/$/, '') === '/dev/ui' ? 'Mẫu giao diện' : 'Không tìm thấy trang'
+  const title = pathname.replace(/\/$/, '') === '/dashboard' ? 'Tổng quan' : pathname.replace(/\/$/, '') === '/profile' ? 'Hồ sơ cá nhân' : pathname === '/403' ? 'Không có quyền' : import.meta.env.DEV && pathname.replace(/\/$/, '') === '/dev/ui' ? 'Mẫu giao diện' : 'Không tìm thấy trang'
   const { user, logout } = useAuth()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')

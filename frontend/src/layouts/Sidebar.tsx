@@ -17,6 +17,11 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
           </svg>
           <span className="sidebar-label">Tổng quan</span>
         </NavLink>
+        <NavLink className="sidebar-link" to="/profile" end aria-label="Hồ sơ cá nhân" title="Hồ sơ cá nhân">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+          </svg><span className="sidebar-label">Hồ sơ cá nhân</span>
+        </NavLink>
       </nav>
       <div className="sidebar-bottom">
         <p className="sidebar-label">BlueMoon<br /><span>Hệ thống quản lý nội bộ</span></p>

@@ -598,7 +598,7 @@ Frontend tạo UUID cho một lần xác nhận, giữ nguyên UUID khi gửi l�
 | 1 | Chạy frontend/backend/MySQL và migration | Nền tảng | DONE |
 | 2 | Đăng nhập, phiên và đăng xuất | `/login` | DONE |
 | 3 | Layout, menu và bảo vệ route | `/dashboard` tạm | DONE |
-| 4 | Hồ sơ và đổi mật khẩu | `/profile` | TODO |
+| 4 | Hồ sơ và đổi mật khẩu | `/profile` | DOING |
 | 5 | Cấp/quản lý tài khoản | `/users` | TODO |
 | 6 | Căn hộ và người chịu phí | `/apartments`, `/apartments/:id` | TODO |
 | 7 | Hộ, người đại diện và cư dân | `/households`, `/households/:id`, `/residents` | TODO |
@@ -696,15 +696,23 @@ Bằng chứng và hướng dẫn kiểm tra: [Phase 3](./docs/testing/phase-3.m
 
 **Route:** `/profile`. **Module:** frontend `profile`, backend `user`/`auth`.
 
-- [ ] Hiển thị tên đăng nhập, họ tên, liên hệ và vai trò; khóa chỉnh sửa tên đăng nhập/vai trò.
-- [ ] Làm form sửa hồ sơ với lưu/hủy; cập nhật tên ở header sau khi lưu.
+- [x] Hiển thị tên đăng nhập, họ tên, liên hệ và vai trò; khóa chỉnh sửa tên đăng nhập/vai trò.
+- [x] Làm form sửa hồ sơ với lưu/hủy; cập nhật tên ở header sau khi lưu.
 - [ ] Làm form mật khẩu hiện tại, mật khẩu mới và xác nhận; backend kiểm tra mật khẩu hiện tại.
-- [ ] Không cho request hồ sơ tự đổi role, active hoặc passwordHash.
+- [x] Không cho request hồ sơ tự đổi role, active hoặc passwordHash.
 - [ ] Đổi mật khẩu thành công tăng `auth_version`, hủy phiên hiện tại và yêu cầu đăng nhập lại.
 - [ ] Kiểm tra phiên cũ ở trình duyệt khác bị từ chối; không chỉ chuyển trang ở frontend.
 - [ ] Thử mật khẩu hiện tại sai, xác nhận không khớp và cập nhật hồ sơ hợp lệ.
 
 **Hoàn thành khi:** sửa được thông tin cho phép, đổi mật khẩu thật và mọi phiên cũ mất hiệu lực đúng quy tắc.
+
+Chia nhỏ Phase 4, dừng sau mỗi phần để người dùng kiểm tra:
+
+1. Xem hồ sơ thật tại /profile: người dùng đã kiểm tra và cho tiếp tục.
+2. Sửa họ tên/liên hệ, lưu/hủy, validation và cập nhật tên header: đã triển khai PUT /api/users/me; frontend/backend build PASS, 24 test MySQL và Chrome ADMIN/STAFF PASS; chờ người dùng kiểm tra. Username/vai trò vẫn chỉ đọc; JSON có trường ngoài phạm vi bị từ chối.
+3. Đổi mật khẩu, hủy mọi phiên cũ và kiểm thử toàn Phase 4: chưa triển khai.
+
+Chi tiết: [kiểm thử Phase 4](./docs/testing/phase-4.md), [API Phase 4](./docs/api/phase-4.md).
 
 ### Phase 5 — Cấp và quản lý tài khoản
 

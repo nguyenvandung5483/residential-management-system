@@ -12,6 +12,7 @@ type AuthContextValue = {
   refresh: () => Promise<void>
   login: (credentials: LoginCredentials) => Promise<void>
   logout: () => Promise<void>
+  updateOwnName: (id: string, fullName: string) => void
 }
 const AuthContext = createContext<AuthContextValue | null>(null)
 
@@ -64,7 +65,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await api('/auth/csrf').catch(() => {})
   }
 
-  return <AuthContext.Provider value={{ user, loading, error, refresh, login, logout }}>{children}</AuthContext.Provider>
+  function updateOwnName(id: string, fullName: string) {
+    setUser(current => current && String(current.id) === id ? { ...current, fullName } : current)
+  }
+
+  return <AuthContext.Provider value={{ user, loading, error, refresh, login, logout, updateOwnName }}>{children}</AuthContext.Provider>
 }
 
 export function useAuth() {

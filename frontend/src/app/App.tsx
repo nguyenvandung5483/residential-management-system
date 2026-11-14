@@ -7,6 +7,7 @@ import { DashboardPage } from '../features/dashboard/DashboardPage'
 import { GuestRoute, ProtectedRoute } from './ProtectedRoute'
 import { StatusPage, StatusRoute } from './StatusPage'
 import { UiPreviewPage } from '../features/dev/UiPreviewPage'
+import { ProfilePage } from '../features/profile/pages/ProfilePage'
 
 type Overview = {
   application: string
@@ -20,7 +21,7 @@ export function App() {
   const location = useLocation()
   useEffect(() => {
     const path = location.pathname.replace(/\/+$/, '') || '/'
-    document.title = `${path === '/dashboard' ? 'Tổng quan' : path === '/login' ? 'Đăng nhập' : path === '/403' ? 'Không có quyền' : import.meta.env.DEV && path === '/dev/ui' ? 'Mẫu giao diện' : path === '/' ? 'Nền tảng' : 'Không tìm thấy trang'} | BlueMoon`
+    document.title = `${path === '/dashboard' ? 'Tổng quan' : path === '/profile' ? 'Hồ sơ cá nhân' : path === '/login' ? 'Đăng nhập' : path === '/403' ? 'Không có quyền' : import.meta.env.DEV && path === '/dev/ui' ? 'Mẫu giao diện' : path === '/' ? 'Nền tảng' : 'Không tìm thấy trang'} | BlueMoon`
     window.scrollTo(0, 0)
     document.getElementById('main-content')?.focus()
   }, [location.pathname])
@@ -31,6 +32,7 @@ export function App() {
     <Route element={<ProtectedRoute />}>
       <Route element={<AppLayout />}>
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
         <Route element={<ProtectedRoute roles={['ADMIN']} />}>
           {import.meta.env.DEV && <Route path="/dev/ui" element={<UiPreviewPage />} />}
           {/* Reserve the Phase 5 route; the user-management page is not implemented yet. */}
