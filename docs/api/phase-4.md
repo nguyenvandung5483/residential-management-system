@@ -46,4 +46,34 @@ Thành công trả 200 với ProfileResponse giống GET, chứa dữ liệu sau
 
 Service dùng transaction và câu UPDATE chỉ có ba trường cá nhân cùng updatedAt; điều kiện ID, active và auth_version được kiểm tra ngay lúc ghi để tránh request hồ sơ cũ ghi đè trạng thái bảo mật mới. Cập nhật không còn hợp lệ trả 401. DTO ghi log che dữ liệu cá nhân trong toString.
 
-POST /api/auth/change-password thuộc phần 3, chưa triển khai.
+## Phần 3: POST /api/auth/change-password
+
+ADMIN/STAFF có phiên hợp lệ và CSRF lấy từ GET /api/auth/csrf. Body chỉ nhận ba trường:
+
+```json
+{
+  "currentPassword": "Current-Password-Example",
+  "newPassword": "New-Password-Example",
+  "confirmPassword": "New-Password-Example"
+}
+```
+
+- Mật khẩu hiện tại bắt buộc, tối đa 72 byte UTF-8; phải khớp BCrypt hash đang lưu.
+- Mật khẩu mới bắt buộc, ít nhất 12 ký tự, tối đa 72 byte UTF-8; phải khác mật khẩu hiện tại. Giới hạn ký tự dùng độ dài UTF-16 của Java/JavaScript. Không trim/cắt mật khẩu; khoảng trắng đầu/cuối là một phần mật khẩu.
+- Xác nhận bắt buộc, khớp chính xác mật khẩu mới. Không nhận ID/username/role hay trường JSON bổ sung.
+- Không trả hoặc ghi log mật khẩu từ DTO (`toString` che thông tin).
+
+Thành công trả `204 No Content`, xóa cookie JSESSIONID, hủy phiên hiện tại và CSRF token. Trong một transaction, UPDATE chỉ thay password_hash, auth_version (+1), updated_at, với điều kiện ID/active/auth_version/hash cũ vẫn khớp ngay lúc ghi. Hai yêu cầu đổi đồng thời từ cùng phiên bản chỉ có một yêu cầu thành công. Không thay hồ sơ, quyền hoặc tài khoản khác; không có migration mới.
+
+Mỗi request tiếp theo từ phiên cũ được AccountSessionFilter đối chiếu với auth_version trong MySQL: phiên sai phiên bản bị hủy và không được truy cập API bảo vệ. GET trả `401 UNAUTHENTICATED`; request ghi dùng CSRF cũ nhận `403 CSRF_INVALID` do phiên chứa token đã bị hủy. Phiên của tài khoản khác vẫn hoạt động. Mật khẩu cũ không đăng nhập được; đăng nhập bằng mật khẩu mới tạo phiên hợp lệ.
+
+| Trường hợp | Phản hồi |
+| --- | --- |
+| Mật khẩu hiện tại sai | 400 CURRENT_PASSWORD_INVALID, fieldErrors.currentPassword |
+| Thiếu trường, quá ngắn/dài, quá 72 byte, mật khẩu mới trùng cũ, xác nhận lệch | 400 VALIDATION_ERROR, fieldErrors |
+| Trường JSON ngoài phạm vi | 400 INVALID_REQUEST |
+| Thiếu/sai CSRF | 403 CSRF_INVALID |
+| Chưa đăng nhập, CSRF hợp lệ | 401 UNAUTHENTICATED |
+| Quyền/phiên bản thay đổi trước khi ghi hoặc thua yêu cầu đổi đồng thời | 401 UNAUTHENTICATED |
+
+Frontend khóa gửi lặp, cho hiện/ẩn mật khẩu và Hủy xóa các ô. Form hồ sơ và đổi mật khẩu không ghi đồng thời. Lỗi giữ dữ liệu để sửa/thử lại. Thành công xóa dữ liệu mật khẩu, xóa trạng thái đăng nhập và route bảo vệ chuyển về login; thông báo thành công nằm trong AuthProvider để không bị mất khi điều hướng. Thông báo được xóa sau lần đăng nhập thành công tiếp theo.

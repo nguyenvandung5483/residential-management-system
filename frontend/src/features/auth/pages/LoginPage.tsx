@@ -3,7 +3,7 @@ import { useAuth } from '../hooks/AuthProvider'
 import { Link } from 'react-router'
 
 export function LoginPage() {
-  const { login } = useAuth()
+  const { login, sessionNotice } = useAuth()
   return (
     <main className="login-shell">
       <section className="login-intro" aria-labelledby="welcome-title">
@@ -19,6 +19,7 @@ export function LoginPage() {
         <p className="eyebrow">CỔNG NỘI BỘ BLUEMOON</p>
         <h2 id="login-title">Đăng nhập</h2>
         <p className="description">Nhập thông tin tài khoản để tiếp tục.</p>
+        {sessionNotice && <p className="profile-success" role="status">{sessionNotice}</p>}
         <LoginForm onSubmit={login} />
       </section>
     </main>

@@ -3,6 +3,7 @@ package com.bluemoon.modules.auth.controller;
 import com.bluemoon.common.dto.ApiErrorResponse;
 import com.bluemoon.modules.auth.service.AuthService;
 import com.bluemoon.security.SessionUser;
+import com.bluemoon.security.SessionTerminator;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -28,11 +29,13 @@ public class AuthController {
     private final AuthService auth;
     private final SecurityContextRepository contexts;
     private final CsrfTokenRepository tokens;
+    private final SessionTerminator sessions;
 
-    public AuthController(AuthService auth, SecurityContextRepository contexts, CsrfTokenRepository tokens) {
+    public AuthController(AuthService auth, SecurityContextRepository contexts, CsrfTokenRepository tokens, SessionTerminator sessions) {
         this.auth = auth;
         this.contexts = contexts;
         this.tokens = tokens;
+        this.sessions = sessions;
     }
 
     @GetMapping("/csrf")
@@ -57,13 +60,7 @@ public class AuthController {
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
-        var authentication = SecurityContextHolder.getContext().getAuthentication();
-        new org.springframework.security.web.csrf.CsrfLogoutHandler(tokens).logout(request, response, authentication);
-        var handler = new org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler();
-        handler.setSecurityContextRepository(contexts);
-        handler.logout(request, response, authentication);
-        new org.springframework.security.web.authentication.logout.CookieClearingLogoutHandler("JSESSIONID")
-                .logout(request, response, authentication);
+        sessions.terminate(request, response);
         return ResponseEntity.noContent().build();
     }
 

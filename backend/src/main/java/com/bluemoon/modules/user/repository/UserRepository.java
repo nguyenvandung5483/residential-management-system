@@ -21,6 +21,12 @@ public interface UserRepository extends JpaRepository<UserAccount, Long> {
             @Param("fullName") String fullName, @Param("email") String email, @Param("phone") String phone,
             @Param("updatedAt") Instant updatedAt);
 
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update UserAccount u set u.passwordHash=:newHash, u.authVersion=u.authVersion+1, u.updatedAt=:updatedAt "
+            + "where u.id=:id and u.active=true and u.authVersion=:authVersion and u.passwordHash=:oldHash")
+    int changeOwnPassword(@Param("id") Long id, @Param("authVersion") long authVersion,
+            @Param("oldHash") String oldHash, @Param("newHash") String newHash, @Param("updatedAt") Instant updatedAt);
+
     @Query("select u.role as role, count(u) as count from UserAccount u group by u.role order by u.role")
     List<RoleCount> countByRole();
 
