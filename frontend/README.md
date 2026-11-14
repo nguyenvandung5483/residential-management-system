@@ -1,6 +1,6 @@
 # Frontend BlueMoon
 
-React + Vite + TypeScript đã khởi tạo. `/` giữ trang kiểm tra Phase 1; `/login` đăng nhập thật và `/dashboard` là trang tổng quan tạm có nút đăng xuất. `AuthProvider` tại `features/auth/hooks/` kiểm tra phiên khi tải trang, nối CSRF/login/logout và xử lý phiên không hợp lệ. Điều hướng hiện dùng URL trực tiếp; router/layout đầy đủ thuộc Phase 3.
+React + Vite + TypeScript đã khởi tạo. `/` giữ trang kiểm tra Phase 1; `/login` đăng nhập thật và `/dashboard` là trang tổng quan tạm có nút đăng xuất. `AuthProvider` tại `features/auth/hooks/` kiểm tra phiên khi tải trang, nối CSRF/login/logout và xử lý phiên không hợp lệ. React Router 7.18.5 dùng BrowserRouter, Routes/Outlet, Link/NavLink và ProtectedRoute theo vai trò; AppLayout chứa sidebar/header cho trang nội bộ. Xem [kết quả Phase 3](../docs/testing/phase-3.md).
 
 ## Cách đặt mã nguồn
 
@@ -21,6 +21,8 @@ Các feature đã có chỗ đặt: `auth`, `profile`, `users`, `apartments`, `h
 Khi triển khai một feature, tạo dần `pages/`, `components/`, `api/`, `hooks/`, `types/` theo nhu cầu. Khung `auth/` và `apartments/` đã có các thư mục mẫu để bắt đầu.
 
 API của feature gọi qua `src/lib/api.ts`, đã hỗ trợ cookie, lỗi HTTP/mạng, hủy request và response không có body. Lỗi `UNAUTHENTICATED` thông báo cho AuthProvider xóa trạng thái phiên. Không lưu mật khẩu hoặc cookie phiên trong localStorage.
+
+Bộ UI dùng chung tại `src/components/ui/`: Button, Input, Badge, Table, Pagination, Modal/ConfirmDialog và PageState. Tiền/ngày/diện tích dùng `src/lib/format.ts`; test bằng `scripts/frontend.ps1 -Task test:format` từ gốc repo. Trang mẫu `/dev/ui` chỉ có khi chạy Vite dev, yêu cầu ADMIN và không thay đổi dữ liệu thật; không đưa vào menu nghiệp vụ hoặc production build.
 
 ## Cấu hình môi trường
 

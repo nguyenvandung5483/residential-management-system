@@ -1,6 +1,6 @@
 # Kiểm thử và bằng chứng
 
-Lưu ca kiểm thử, kết quả thực tế và bằng chứng theo phase/module. Đã có [kết quả Phase 1](./phase-1.md) và [Phase 2](./phase-2.md); lệnh chạy kiểm thử nằm trong [README gốc](../../README.md).
+Lưu ca kiểm thử, kết quả thực tế và bằng chứng theo phase/module. Đã có [Phase 1](./phase-1.md), [Phase 2](./phase-2.md), [Phase 3](./phase-3.md) và [Phase 4](./phase-4.md); lệnh chạy kiểm thử nằm trong [README gốc](../../README.md).
 
 Mẫu ghi nhận:
 

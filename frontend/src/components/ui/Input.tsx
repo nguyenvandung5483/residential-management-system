@@ -1,0 +1,20 @@
+import { useId } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
+
+type Props = ComponentProps<'input'> & { label: string; error?: string; hint?: string; endAdornment?: ReactNode; fieldClassName?: string }
+
+export function Input({ label, error, hint, endAdornment, fieldClassName = '', id, className = '', 'aria-describedby': describedBy, ...props }: Props) {
+  const generatedId = useId()
+  const inputId = id || generatedId
+  const description = [describedBy, hint && `${inputId}-hint`, error && `${inputId}-error`].filter(Boolean).join(' ') || undefined
+  return <div className={`ui-field ${fieldClassName}`}>
+    <label htmlFor={inputId}>{label}</label>
+    <div className="ui-input-control">
+      <input {...props} id={inputId} className={`ui-input ${endAdornment ? 'ui-input--adorned' : ''} ${className}`}
+        aria-invalid={error ? true : props['aria-invalid']} aria-describedby={description} />
+      {endAdornment}
+    </div>
+    {hint && <p id={`${inputId}-hint`} className="ui-hint">{hint}</p>}
+    {error && <p id={`${inputId}-error`} className="field-error" role="alert">{error}</p>}
+  </div>
+}

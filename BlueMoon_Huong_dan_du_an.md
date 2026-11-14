@@ -597,8 +597,8 @@ Frontend tạo UUID cho một lần xác nhận, giữ nguyên UUID khi gửi l�
 | 0 | Chốt phạm vi, dữ liệu và hợp đồng lõi | Chưa có giao diện | TODO |
 | 1 | Chạy frontend/backend/MySQL và migration | Nền tảng | DONE |
 | 2 | Đăng nhập, phiên và đăng xuất | `/login` | DONE |
-| 3 | Layout, menu và bảo vệ route | `/dashboard` tạm | TODO |
-| 4 | Hồ sơ và đổi mật khẩu | `/profile` | TODO |
+| 3 | Layout, menu và bảo vệ route | `/dashboard` tạm | DONE |
+| 4 | Hồ sơ và đổi mật khẩu | `/profile` | DOING |
 | 5 | Cấp/quản lý tài khoản | `/users` | TODO |
 | 6 | Căn hộ và người chịu phí | `/apartments`, `/apartments/:id` | TODO |
 | 7 | Hộ, người đại diện và cư dân | `/households`, `/households/:id`, `/residents` | TODO |
@@ -674,29 +674,45 @@ Chi tiết kiểm tra từng phần: [Phase 2](./docs/testing/phase-2.md).
 
 **Component:** `AppLayout`, `Sidebar`, `Header`, `ProtectedRoute`.
 
-- [ ] Dựng sidebar, header, vùng nội dung, tên người dùng/vai trò và đăng xuất.
-- [ ] Khai báo route và phân quyền theo mục 2.3; có trang không tìm thấy/không có quyền.
-- [ ] Thêm menu cho chức năng đã triển khai. Chức năng chưa làm chưa tạo link thao tác như thể đã sử dụng được.
-- [ ] Hiển thị menu đang chọn, thu gọn sidebar và hỗ trợ màn hình nhỏ.
-- [ ] Tạo UI dùng chung tối thiểu: Button, Input, Table, Modal/Confirm, badge và Pagination.
-- [ ] Tạo trạng thái loading, empty, error và cách hiển thị ngày/tiền/diện tích.
-- [ ] Kiểm tra mở trực tiếp route nội bộ, reload, thiếu phiên và sai vai trò.
+- [x] Dựng sidebar, header, vùng nội dung, tên người dùng/vai trò và đăng xuất.
+- [x] Khai báo route và phân quyền theo mục 2.3; có trang không tìm thấy/không có quyền.
+- [x] Thêm menu cho chức năng đã triển khai. Chức năng chưa làm chưa tạo link thao tác như thể đã sử dụng được.
+- [x] Hiển thị menu đang chọn, thu gọn sidebar và hỗ trợ màn hình nhỏ.
+- [x] Tạo UI dùng chung tối thiểu: Button, Input, Table, Modal/Confirm, badge và Pagination.
+- [x] Tạo trạng thái loading, empty, error và cách hiển thị ngày/tiền/diện tích.
+- [x] Kiểm tra mở trực tiếp route nội bộ, reload, thiếu phiên và sai vai trò.
 
 **Hoàn thành khi:** login → dashboard tạm → điều hướng các trang đã có → logout chạy đúng; chưa yêu cầu trang hồ sơ hoàn thiện trước Phase 4.
+
+Chia nhỏ Phase 3, dừng sau mỗi phần để người dùng kiểm tra:
+
+1. AppLayout, Sidebar, Header và dashboard tạm: đã triển khai, frontend build và Chrome PASS; người dùng đã kiểm tra và cho tiếp tục.
+2. Router, ProtectedRoute, phân quyền và trang không tìm thấy/không có quyền: người dùng đã kiểm tra và cho tiếp tục sau khi sửa 403 không tự chuyển login. Route /users dành cho ADMIN được giữ cho Phase 5: ADMIN hiện thấy 404 vì trang chưa triển khai, STAFF bị chặn bằng 403. Chưa có link menu cho chức năng này.
+3. UI dùng chung, trạng thái trang, định dạng dữ liệu và kiểm thử toàn Phase 3: hoàn thành triển khai; frontend/backend build PASS, 6 test định dạng và 14 test tích hợp PASS, Chrome kiểm tra toàn luồng PASS. Trang mẫu /dev/ui chỉ có ở Vite dev và yêu cầu ADMIN; chờ người dùng kiểm tra phần cuối trước Phase 4.
+
+Bằng chứng và hướng dẫn kiểm tra: [Phase 3](./docs/testing/phase-3.md).
 
 ### Phase 4 — Hồ sơ và đổi mật khẩu
 
 **Route:** `/profile`. **Module:** frontend `profile`, backend `user`/`auth`.
 
-- [ ] Hiển thị tên đăng nhập, họ tên, liên hệ và vai trò; khóa chỉnh sửa tên đăng nhập/vai trò.
-- [ ] Làm form sửa hồ sơ với lưu/hủy; cập nhật tên ở header sau khi lưu.
+- [x] Hiển thị tên đăng nhập, họ tên, liên hệ và vai trò; khóa chỉnh sửa tên đăng nhập/vai trò.
+- [x] Làm form sửa hồ sơ với lưu/hủy; cập nhật tên ở header sau khi lưu.
 - [ ] Làm form mật khẩu hiện tại, mật khẩu mới và xác nhận; backend kiểm tra mật khẩu hiện tại.
-- [ ] Không cho request hồ sơ tự đổi role, active hoặc passwordHash.
+- [x] Không cho request hồ sơ tự đổi role, active hoặc passwordHash.
 - [ ] Đổi mật khẩu thành công tăng `auth_version`, hủy phiên hiện tại và yêu cầu đăng nhập lại.
 - [ ] Kiểm tra phiên cũ ở trình duyệt khác bị từ chối; không chỉ chuyển trang ở frontend.
 - [ ] Thử mật khẩu hiện tại sai, xác nhận không khớp và cập nhật hồ sơ hợp lệ.
 
 **Hoàn thành khi:** sửa được thông tin cho phép, đổi mật khẩu thật và mọi phiên cũ mất hiệu lực đúng quy tắc.
+
+Chia nhỏ Phase 4, dừng sau mỗi phần để người dùng kiểm tra:
+
+1. Xem hồ sơ thật tại /profile: người dùng đã kiểm tra và cho tiếp tục.
+2. Sửa họ tên/liên hệ, lưu/hủy, validation và cập nhật tên header: đã triển khai PUT /api/users/me; frontend/backend build PASS, 24 test MySQL và Chrome ADMIN/STAFF PASS; chờ người dùng kiểm tra. Username/vai trò vẫn chỉ đọc; JSON có trường ngoài phạm vi bị từ chối.
+3. Đổi mật khẩu, hủy mọi phiên cũ và kiểm thử toàn Phase 4: chưa triển khai.
+
+Chi tiết: [kiểm thử Phase 4](./docs/testing/phase-4.md), [API Phase 4](./docs/api/phase-4.md).
 
 ### Phase 5 — Cấp và quản lý tài khoản
 
@@ -936,6 +952,8 @@ Kiểm thử đơn vị phù hợp với công thức/quy tắc thuần. Kiểm 
 Lệnh trong README phải được chạy thử trên dự án thực tế, không ghi lệnh cho công cụ chưa được cài hoặc script chưa tồn tại.
 
 ## 11. Theo dõi tiến độ và thay đổi
+
+Quy ước Git theo yêu cầu người dùng: sau mỗi phần chức năng hoàn chỉnh và đã kiểm thử, nhắc người dùng đây là thời điểm phù hợp để commit/push, kèm phạm vi thay đổi và tên commit gợi ý. Những lần sau người dùng tự đẩy; chỉ thực hiện commit/push khi có yêu cầu rõ ràng. Làm trên branch riêng và đưa vào main qua PR sau khi kiểm tra; không tự merge.
 
 ### 11.1. Cách cập nhật trạng thái
 

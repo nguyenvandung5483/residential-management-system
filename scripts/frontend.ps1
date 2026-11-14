@@ -1,4 +1,4 @@
-param([ValidateSet('install', 'dev', 'build', 'typecheck', 'preview')][string]$Task = 'dev')
+param([ValidateSet('install', 'dev', 'build', 'typecheck', 'preview', 'test:format')][string]$Task = 'dev')
 . "$PSScriptRoot/common.ps1"
 Initialize-ProjectTools
 Push-Location (Join-Path $ProjectRoot 'frontend')

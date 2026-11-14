@@ -1,12 +1,13 @@
 import { LoginForm } from '../components/LoginForm'
 import { useAuth } from '../hooks/AuthProvider'
+import { Link } from 'react-router'
 
 export function LoginPage() {
   const { login } = useAuth()
   return (
     <main className="login-shell">
       <section className="login-intro" aria-labelledby="welcome-title">
-        <a className="brand" href="/" aria-label="BlueMoon — trang chủ"><span className="brand-mark">B</span> BlueMoon</a>
+        <Link className="brand" to="/" aria-label="BlueMoon — trang chủ"><span className="brand-mark">B</span> BlueMoon</Link>
         <div className="login-welcome">
           <p className="eyebrow">QUẢN LÝ CHUNG CƯ</p>
           <h1 id="welcome-title">Chào mừng<br />bạn trở lại.</h1>

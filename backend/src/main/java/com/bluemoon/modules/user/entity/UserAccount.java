@@ -21,6 +21,12 @@ public class UserAccount {
     @Column(name = "full_name", nullable = false, length = 120)
     private String fullName;
 
+    @Column(length = 254)
+    private String email;
+
+    @Column(length = 20)
+    private String phone;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;
@@ -52,7 +58,11 @@ public class UserAccount {
     public String getUsername() { return username; }
     public String getPasswordHash() { return passwordHash; }
     public String getFullName() { return fullName; }
+    public String getEmail() { return email; }
+    public String getPhone() { return phone; }
     public Role getRole() { return role; }
     public boolean isActive() { return active; }
     public long getAuthVersion() { return authVersion; }
+    public Instant getCreatedAt() { return createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
 }
