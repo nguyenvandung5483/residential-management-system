@@ -4,9 +4,9 @@ Website quản lý căn hộ, cư dân và thu phí nội bộ. Công nghệ: Re
 
 ## Trạng thái hiện tại
 
-Đã có nền tảng Phase 1, xác thực Phase 2 và layout/router/UI dùng chung Phase 3. Mở `/login` để đăng nhập ADMIN/STAFF bằng session cookie + CSRF; `/dashboard` là trang chào và thông tin tài khoản. Có sidebar/header, giữ phiên khi reload, đăng xuất, bảo vệ route và trang 404/403. Hồ sơ và nghiệp vụ quản lý thuộc các phase sau. Xem [kết quả Phase 2](./docs/testing/phase-2.md) và [Phase 3](./docs/testing/phase-3.md).
+Đã có nền tảng Phase 1, xác thực Phase 2 và layout/router/UI dùng chung Phase 3. Mở `/login` để đăng nhập ADMIN/STAFF bằng session cookie + CSRF; `/dashboard` là trang chào và thông tin tài khoản. Có sidebar/header, giữ phiên khi reload, đăng xuất, bảo vệ route và trang 404/403. Nghiệp vụ quản lý thuộc các phase sau. Xem [kết quả Phase 2](./docs/testing/phase-2.md) và [Phase 3](./docs/testing/phase-3.md).
 
-Phase 4 đang triển khai: `/profile` đã xem/sửa họ tên và thông tin liên hệ với Lưu/Hủy, validation và cập nhật tên header. Username/vai trò chỉ đọc; đổi mật khẩu thuộc phần tiếp theo. Xem [kết quả Phase 4](./docs/testing/phase-4.md).
+Phase 4 hoàn thành: `/profile` xem/sửa họ tên và thông tin liên hệ với Lưu/Hủy, validation và cập nhật tên header. Username/vai trò chỉ đọc. Đổi mật khẩu kiểm tra mật khẩu hiện tại, tăng `auth_version`, hủy phiên hiện tại và từ chối các phiên cũ ở backend; người dùng phải đăng nhập lại. Xem [kết quả Phase 4](./docs/testing/phase-4.md).
 
 Tài liệu chính: [Hướng dẫn triển khai và theo dõi dự án](./BlueMoon_Huong_dan_du_an.md). Cập nhật tiến độ, quy tắc và quyết định trong tài liệu này. Hai file phase/thư mục ban đầu được giữ để tham khảo lịch sử.
 

@@ -7,6 +7,7 @@ import { Input } from '../../../components/ui/Input'
 import { PageState } from '../../../components/ui/PageState'
 import { Button } from '../../../components/ui/Button'
 import { useAuth } from '../../auth/hooks/AuthProvider'
+import { ChangePasswordForm } from '../components/ChangePasswordForm'
 
 type Profile = { id: string; username: string; fullName: string; email: string | null; phone: string | null; role: 'ADMIN' | 'STAFF'; createdAt: string; updatedAt: string }
 type Draft = { fullName: string; email: string; phone: string }
@@ -22,6 +23,7 @@ export function ProfilePage() {
   const [draft, setDraft] = useState<Draft>({ fullName: '', email: '', phone: '' })
   const [fields, setFields] = useState<Partial<Record<keyof Draft, string>>>({})
   const [saving, setSaving] = useState(false)
+  const [changingPassword, setChangingPassword] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [success, setSuccess] = useState('')
   const pending = useRef(false)
@@ -105,14 +107,15 @@ export function ProfilePage() {
           <div className="profile-actions">{editing ? <>
             <Button variant="secondary" disabled={saving} onClick={cancel}>Hủy</Button>
             <Button type="submit" busy={saving} busyLabel="Đang lưu…">Lưu thay đổi</Button>
-          </> : <Button ref={editButton} onClick={() => { setDraft(draftOf(profile)); setFields({}); setSaveError(''); setSuccess(''); setEditing(true) }}>Chỉnh sửa hồ sơ</Button>}</div>
+          </> : <Button ref={editButton} disabled={changingPassword} onClick={() => { setDraft(draftOf(profile)); setFields({}); setSaveError(''); setSuccess(''); setEditing(true) }}>Chỉnh sửa hồ sơ</Button>}</div>
           </form>
         </section>
-        <section className="panel" aria-labelledby="profile-account-title"><h2 id="profile-account-title">Thông tin tài khoản</h2>
+        <div className="profile-side-column"><section className="panel" aria-labelledby="profile-account-title"><h2 id="profile-account-title">Thông tin tài khoản</h2>
           <dl className="account-details"><div><dt>Ngày tạo</dt><dd>{formatDateTime(profile.createdAt)}</dd></div>
             <div><dt>Cập nhật gần nhất</dt><dd>{formatDateTime(profile.updatedAt)}</dd></div></dl>
           <p className="footnote">Thời gian hiển thị theo giờ Việt Nam. Khi chưa có thông tin liên hệ, trường tương ứng sẽ hiện “Chưa cập nhật”.</p>
         </section>
+        <ChangePasswordForm disabled={editing || saving} onBusyChange={setChangingPassword} /></div>
       </div>}
   </>
 }

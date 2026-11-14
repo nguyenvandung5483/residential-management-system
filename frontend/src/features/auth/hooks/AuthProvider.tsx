@@ -9,10 +9,12 @@ type AuthContextValue = {
   user: AuthUser | null
   loading: boolean
   error: string
+  sessionNotice: string
   refresh: () => Promise<void>
   login: (credentials: LoginCredentials) => Promise<void>
   logout: () => Promise<void>
   updateOwnName: (id: string, fullName: string) => void
+  clearSession: (notice?: string) => void
 }
 const AuthContext = createContext<AuthContextValue | null>(null)
 
@@ -20,6 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [sessionNotice, setSessionNotice] = useState('')
 
   async function refresh() {
     setLoading(true)
@@ -51,6 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: 'POST', headers: { [csrf.headerName]: csrf.token }, body: JSON.stringify(credentials),
     })
     setError('')
+    setSessionNotice('')
     setUser(account)
     // The pre-login token is no longer valid after session rotation.
     await api('/auth/csrf')
@@ -69,7 +73,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(current => current && String(current.id) === id ? { ...current, fullName } : current)
   }
 
-  return <AuthContext.Provider value={{ user, loading, error, refresh, login, logout, updateOwnName }}>{children}</AuthContext.Provider>
+  function clearSession(notice = '') { setUser(null); setError(''); setSessionNotice(notice) }
+
+  return <AuthContext.Provider value={{ user, loading, error, sessionNotice, refresh, login, logout, updateOwnName, clearSession }}>{children}</AuthContext.Provider>
 }
 
 export function useAuth() {

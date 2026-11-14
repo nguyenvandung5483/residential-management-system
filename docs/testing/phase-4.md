@@ -80,3 +80,39 @@ Người dùng kiểm tra:
 5. Reload và kiểm tra thông tin vừa lưu còn đúng. Username và vai trò vẫn không chỉnh sửa được.
 
 Dừng chờ người dùng kiểm tra trước phần 3: đổi mật khẩu, hủy các phiên cũ và kiểm thử toàn Phase 4.
+
+## Phần 3: Đổi mật khẩu và vô hiệu hóa phiên cũ — hoàn thành
+
+Ngày 14/11/2026, người dùng yêu cầu hoàn thiện phần còn lại. Phase 4 DONE; chưa commit/push. Các trạng thái chờ kiểm tra ở phần 1–2 phía trên là nhật ký tại thời điểm triển khai.
+
+Đã nối form mật khẩu hiện tại/mới/xác nhận với POST /api/auth/change-password. Backend kiểm tra BCrypt, độ dài UTF-8, xác nhận và mật khẩu mới khác mật khẩu cũ; UPDATE nguyên tử hash/auth_version/updated_at, hủy phiên hiện tại và cookie/CSRF. Phiên khác bị backend từ chối ngay ở request tiếp theo; tài khoản khác không bị ảnh hưởng. Không thay schema hoặc mật khẩu tài khoản dev.
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| Maven verify, đóng gói JAR, MySQL test riêng | PASS: 33 test, 0 failure/error/skip |
+| Frontend TypeScript và Vite production build | PASS |
+| 6 test định dạng dùng chung | PASS; chạy ngoài sandbox do Node test runner bị spawn EPERM trong sandbox |
+| ADMIN/STAFF đổi mật khẩu, chỉ hash/version/thời điểm đổi; phiên hiện tại bị hủy, cookie bị xóa | PASS |
+| Phiên độc lập cũ đọc hồ sơ nhận 401; request ghi dùng CSRF cũ bị chặn 403, không đổi dữ liệu | PASS |
+| Mật khẩu cũ bị từ chối; mật khẩu mới đăng nhập được, giữ chính xác khoảng trắng | PASS |
+| Sai mật khẩu hiện tại, xác nhận lệch, trùng mật khẩu cũ, trống, ngắn/dài, quá 72 byte UTF-8 | PASS; không ghi thay đổi một phần |
+| Đúng biên 72 byte UTF-8 đăng nhập/đổi được | PASS |
+| Thiếu CSRF, chưa đăng nhập, JSON có trường bảo mật/ID/username ngoài phạm vi | PASS; không đổi tài khoản khác |
+| auth_version đổi trước khi ghi; hai yêu cầu đồng thời từ cùng phiên bản | PASS; phiên cũ không ghi được, đúng một yêu cầu đồng thời thành công |
+| Chrome ADMIN/STAFF: validation, hiện/ẩn, Hủy xóa ô và khôi phục kiểu password | PASS |
+| Chrome ADMIN/STAFF: lỗi mạng cho thử lại, gửi lặp chỉ 1 POST, khóa form/nút sửa hồ sơ khi đang đổi | PASS |
+| Chrome: về login có thông báo thành công, phiên độc lập nhận 401, mật khẩu cũ sai/mật khẩu mới đúng, reload giữ phiên mới | PASS |
+| Chrome viewport 375px | PASS; không tràn ngang |
+
+9 test mới trong `backend/src/test/java/com/bluemoon/PasswordIntegrationTest.java` tạo tài khoản riêng theo UUID trên database `_test` và xóa trong AfterEach; 24 test cũ tiếp tục PASS. Chrome dùng instance backend tạm ở 8081 và Vite 5174, cấu hình chỉ tới database test. Mật khẩu test_admin/test_staff được khôi phục qua API trong finally; auth_version và updated_at tăng đúng theo các lần đổi. Không chạy đổi mật khẩu trên tài khoản dev.
+
+Đã phát hiện và sửa lỗi mất thông báo thành công do điều hướng login cạnh tranh với ProtectedRoute. Thông báo nay được giữ ở AuthProvider; ProtectedRoute chuyển trang sau khi xóa trạng thái phiên. Chrome chạy lại cả hai vai trò PASS.
+
+Bằng chứng local: `.local/phase4-part3-build.log`, `.local/phase4-part3-browser.log`, `.local/check-password-flow.mjs`, `.local/phase4-password-admin-mobile.png`, `.local/phase4-password-staff-mobile.png`. Các artifact local không đưa vào Git.
+
+Kiểm tra thủ công trên ứng dụng dev sau khi khởi động lại backend để nạp mã mới:
+
+1. Đăng nhập cùng tài khoản ở hai trình duyệt/phiên độc lập, mở Hồ sơ cá nhân.
+2. Thử mật khẩu hiện tại sai và xác nhận lệch: hiển thị lỗi, không đổi mật khẩu.
+3. Nhập mật khẩu mới hợp lệ rồi đổi: về login với thông báo thành công; mật khẩu cũ không đăng nhập được.
+4. Ở phiên còn lại, reload hồ sơ: phiên bị từ chối và về login. Đăng nhập bằng mật khẩu mới hoạt động.

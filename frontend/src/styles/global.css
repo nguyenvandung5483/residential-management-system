@@ -50,6 +50,9 @@ button:disabled { cursor: wait; opacity: .65; }
 .ui-preview-section { margin-top: 24px; }
 .ui-preview-panel { min-width: 0; }
 .profile-fields { display: grid; gap: 24px; }
+.profile-side-column { display: grid; align-content: start; gap: 24px; min-width: 0; }
+.password-panel h2 { font-size: 20px; }
+.password-panel form { margin-top: 24px; }
 .profile-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; margin-top: 28px; }
 .profile-success { padding: 12px 16px; color: #26734a; background: #eaf6ef; border-radius: 8px; font-size: 14px; line-height: 1.7; }
 .profile-fields .ui-input[readonly] { background: #f8fafd; }
