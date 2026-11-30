@@ -6,7 +6,7 @@ import { Input } from '../../../components/ui/Input'
 import { Button } from '../../../components/ui/Button'
 import type { ManagedUser } from '../types'
 
-type Draft = { username: string; fullName: string; email: string; phone: string; password: string; role: 'ADMIN' | 'STAFF' | 'OWNER' }
+type Draft = { username: string; fullName: string; email: string; phone: string; password: string; role: 'ADMIN' | 'STAFF' | 'OWNER' | 'RESIDENT' }
 type Props = { account: ManagedUser | null; onClose: () => void; onSaved: (account: ManagedUser) => void }
 
 export function UserEditor({ account, onClose, onSaved }: Props) {
@@ -75,7 +75,7 @@ export function UserEditor({ account, onClose, onSaved }: Props) {
             error={fields.phone} onChange={event => change('phone', event.target.value)} />
         </> : <>
           <div className="ui-field"><label htmlFor="managed-role">Vai trò</label><select id="managed-role" className="ui-input" value={draft.role}
-            disabled={busy} onChange={event => change('role', event.target.value)}><option value="STAFF">STAFF — Nhân viên</option><option value="ADMIN">ADMIN — Quản trị viên</option><option value="OWNER">OWNER — Chủ hộ</option></select>
+            disabled={busy} onChange={event => change('role', event.target.value)}><option value="STAFF">STAFF — Nhân viên</option><option value="ADMIN">ADMIN — Quản trị viên</option><option value="OWNER">OWNER — Chủ hộ</option><option value="RESIDENT">RESIDENT — Cư dân</option></select>
             <p className="ui-hint">Quản trị viên có quyền cấp, khóa và đổi quyền các tài khoản.</p></div>
           <Input id="managed-password" label="Mật khẩu khởi tạo" autoComplete="new-password" type={visible ? 'text' : 'password'}
             value={draft.password} required maxLength={72} disabled={busy} error={fields.password} hint="Ít nhất 12 ký tự, tối đa 72 byte UTF-8."

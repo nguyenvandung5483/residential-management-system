@@ -624,3 +624,11 @@ Yêu cầu xuyên suốt: **thu đủ một hóa đơn trong một lần; không
 Bổ sung Phase 6: mã căn hộ tự sinh CH-000001, giữ nguyên khi sửa; form không nhập mã.
 
 Điều chỉnh Phase 6: bỏ nhóm người chịu trách nhiệm thanh toán khỏi form; tìm/chọn tài khoản chủ hộ ngay trong form thêm căn hộ, lưu cùng transaction.
+
+Tiến độ Phase 7: đã có migration hộ/cư dân, API tạo hộ cùng đại diện theo transaction; thêm/sửa thành viên, đổi đại diện; danh sách hộ/cư dân có tìm kiếm và phân trang; route ADMIN/STAFF. Chưa hoàn tất bộ lọc UI, liên kết chi tiết căn hộ và browser test; chưa đánh dấu hoàn thành Phase 7.
+
+Cập nhật Phase 7: đã thêm bộ lọc ID căn hộ/hộ và trạng thái cư trú; liên kết từ chi tiết căn hộ sang hộ của căn. Backend 67 tests pass; frontend build pass. Chưa chạy kiểm thử trình duyệt Phase 7, checklist chưa đánh dấu hoàn tất.
+
+Điều chỉnh theo yêu cầu: tạo hộ nhập tên hộ và chọn tài khoản chủ hộ có sẵn, không nhập hồ sơ người đại diện khi tạo hộ. Thành viên bổ sung sau.
+
+Bổ sung quyền Phase 7: thêm vai trò RESIDENT cho cư dân thông thường. OWNER được tạo hộ cho căn hộ đã gắn với mình và quản lý thành viên trong hộ mình; dữ liệu hộ của OWNER khác không hiển thị và trả 404 khi truy cập trực tiếp.

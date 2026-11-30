@@ -71,7 +71,7 @@ export function ApartmentDetailPage() {
             : <p className="description">Chưa thêm chủ hộ cho căn hộ này.{user?.role === 'ADMIN' && ' Tạo tài khoản Chủ hộ ở trang Quản lý tài khoản, sau đó tìm và chọn tại đây.'}</p>}
         </section>
         <section className="panel apartment-household-panel" aria-labelledby="apartment-household-title"><h2 id="apartment-household-title">Hộ gia đình và cư dân</h2>
-          <p className="description">Chưa có thông tin hộ gia đình và cư dân để hiển thị.</p></section>
+          {user?.role !== 'OWNER' && <Link to={'/households?apartmentId=' + data.id}>Xem hộ gia đình và thành viên của căn hộ</Link>}</section>
       </div>
       {editing && <ApartmentForm apartment={data} onClose={() => setEditing(false)} onSaved={updated => { setData(updated); setEditing(false); setNotice('Đã cập nhật căn hộ.'); }} />}
       {addingOwner && <AssignOwnerDialog apartment={data} onClose={() => setAddingOwner(false)} onSaved={updated => { setData(updated); setAddingOwner(false); setNotice('Đã thêm chủ hộ.'); }} />}

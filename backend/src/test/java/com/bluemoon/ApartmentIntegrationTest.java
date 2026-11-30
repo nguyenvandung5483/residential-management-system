@@ -52,6 +52,9 @@ class ApartmentIntegrationTest {
     }
     @AfterEach
     void cleanup() {
+        jdbc.update("update households h join apartments a on a.id=h.apartment_id set h.representative_id=null where left(a.code,?)=?", prefix.length(), prefix);
+        jdbc.update("delete r from residents r join households h on h.id=r.household_id join apartments a on a.id=h.apartment_id where left(a.code,?)=?", prefix.length(), prefix);
+        jdbc.update("delete h from households h join apartments a on a.id=h.apartment_id where left(a.code,?)=?", prefix.length(), prefix);
         jdbc.update("delete from apartments where left(code,?)=?", prefix.length(), prefix);
         jdbc.update("delete from users where left(username,?)=?", prefix.length(), prefix);
     }
@@ -216,6 +219,58 @@ class ApartmentIntegrationTest {
                 .hasRootCauseInstanceOf(java.sql.SQLException.class).hasMessageContaining("ck_apartments_floor");
     }
 
+    @Test
+    void householdCreationMembershipAndPermissionsAreConsistent() throws Exception {
+        var member = Map.of("fullName", "Test Resident", "birthDate", "2015-01-01", "gender", "OTHER", "relationship", "Con");
+        Long head = owner("head");
+        var body = Map.of("apartmentId", id("A"), "name", "Test household", "ownerUserId", head);
+        write(staff, post("/api/households"), body).andExpect(status().isForbidden());
+        write(admin, post("/api/households"), Map.of("apartmentId", id("B"), "name", "Test household", "ownerUserId", head)).andExpect(status().isBadRequest());
+        var created = write(admin, post("/api/households"), body).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.memberCount").value(0)).andReturn();
+        String householdId = mapper.readTree(created.getResponse().getContentAsString()).get("id").asText();
+        write(admin, post("/api/households"), body).andExpect(status().isConflict());
+        write(admin, post("/api/households/" + householdId + "/members"), member)
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.memberCount").value(1));
+        mvc.perform(get("/api/households/" + householdId).session(staff)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.members.length()").value(1));
+        mvc.perform(get("/api/residents").session(staff).param("householdId", householdId))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        write(admin, put("/api/households/" + householdId + "/representative"), Map.of("residentId", Long.MAX_VALUE))
+                .andExpect(status().isBadRequest());
+        var ownerSession = ownerLogin("head");
+        mvc.perform(get("/api/households").session(ownerSession)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
+        write(ownerSession, post("/api/households/" + householdId + "/members"), member)
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.memberCount").value(2));
+        owner("otherOwner");
+        var otherOwner = ownerLogin("otherOwner");
+        mvc.perform(get("/api/households").session(otherOwner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get("/api/households/" + householdId).session(otherOwner)).andExpect(status().isNotFound());
+        write(otherOwner, post("/api/households/" + householdId + "/members"), member).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void ownerCreatesHouseholdForAssignedApartmentAndResidentHasPersonalAccessOnly() throws Exception {
+        Long ownerId = owner("creator");
+        write(admin, put("/api/apartments/" + id("A") + "/owner"), Map.of("userId", ownerId)).andExpect(status().isOk());
+        var ownerSession = ownerLogin("creator");
+        var household = Map.of("apartmentId", id("A"), "name", "Hộ của chủ hộ", "ownerUserId", Long.MAX_VALUE);
+        write(ownerSession, post("/api/households"), household).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.ownerUserId").value(ownerId.toString()));
+
+        var created = write(admin, post("/api/users"), Map.of("username", prefix + "resident",
+                "password", "Resident-Test-2026", "fullName", "Test Resident", "role", "RESIDENT"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.role").value("RESIDENT"));
+        assertThat(created).isNotNull();
+        var residentSession = loginAccount(prefix + "resident", "Resident-Test-2026", "RESIDENT");
+        mvc.perform(get("/api/users/me").session(residentSession)).andExpect(status().isOk());
+        mvc.perform(get("/api/households").session(residentSession)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/apartments").session(residentSession)).andExpect(status().isForbidden());
+        write(residentSession, post("/api/households"), household).andExpect(status().isForbidden());
+    }
+
     private Long owner(String suffix) throws Exception {
         var response = write(admin, post("/api/users"), Map.of("username", prefix + suffix,
                 "password", "Owner-Test-Only-2026", "fullName", prefix + suffix, "role", "OWNER"))
@@ -223,10 +278,13 @@ class ApartmentIntegrationTest {
         return mapper.readTree(response.getResponse().getContentAsString()).get("id").asLong();
     }
     private MockHttpSession ownerLogin(String suffix) throws Exception {
+        return loginAccount(prefix + suffix, "Owner-Test-Only-2026", "OWNER");
+    }
+    private MockHttpSession loginAccount(String username, String password, String role) throws Exception {
         var result = mvc.perform(get("/api/auth/csrf")).andReturn();
         var session = (MockHttpSession) result.getRequest().getSession();
-        write(session, post("/api/auth/login"), Map.of("username", prefix + suffix, "password", "Owner-Test-Only-2026"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("OWNER"));
+        write(session, post("/api/auth/login"), Map.of("username", username, "password", password))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value(role));
         return session;
     }
     @Test

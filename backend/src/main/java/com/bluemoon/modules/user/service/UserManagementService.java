@@ -34,7 +34,7 @@ public class UserManagementService {
         Role filterRole = null;
         if (!role.isEmpty()) {
             try { filterRole = Role.valueOf(role); }
-            catch (IllegalArgumentException error) { throw invalid("role", "Vai trò phải là ADMIN, STAFF hoặc OWNER"); }
+            catch (IllegalArgumentException error) { throw invalid("role", "Vai trò phải là ADMIN, STAFF, OWNER hoặc RESIDENT"); }
         }
         Boolean active = switch (status) {
             case "" -> null;

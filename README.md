@@ -36,7 +36,7 @@ BlueMoon/
 │       │   │   ├── security/
 │       │   │   ├── common/
 │       │   │   └── modules/
-│       │   └── resources/db/migration/
+│       │   └── resources/
 │       └── test/
 │           ├── java/com/bluemoon/
 │           └── resources/
@@ -153,5 +153,15 @@ Flyway 11.7.2 có cảnh báo mức phiên bản với MySQL 8.4; migration và 
 - Hóa đơn chỉ có `UNPAID`/`PAID`, thu đủ một lần; không có thanh toán một phần hoặc module công nợ.
 - Backend quyết định tiền, kiểm tra quyền, ghi phiếu thu và đổi trạng thái trong cùng transaction.
 - Giữ thông tin người chịu phí độc lập với người đang cư trú; chứng từ lưu thông tin tại thời điểm phát hành/thu.
-- Schema chỉ nằm trong `backend/src/main/resources/db/migration/`; không duy trì một bản tạo bảng riêng trong `database/`.
+- Schema duy nhất nằm trong `database/database.sql`; ERD nằm trong `database/ERD.md`.
 - Theo dõi các phase và checklist trong [kế hoạch theo từng trang](./BlueMoon_Phase_lap_trinh_theo_tung_trang.md); quy tắc chi tiết trong [hướng dẫn dự án](./BlueMoon_Huong_dan_du_an.md).
+
+### Chạy backend và frontend trên Windows
+Nhấp đúp Chay-BlueMoon.bat tại thư mục gốc. Script tự khởi động MySQL local, chờ backend sẵn sàng, chạy frontend và mở trình duyệt. Nếu cổng mặc định bận thì tự chọn cổng trống. Cần đã setup local và cài dependencies. Log: .local/start-backend.log, .local/start-frontend.log và các file *-error.log. Chạy scripts/start-all.ps1 -NoBrowser nếu không muốn mở trình duyệt.
+# Database hiện tại
+
+Toàn bộ DDL nằm trong [database/database.sql](database/database.sql).
+Sơ đồ quan hệ: [database/ERD.md](database/ERD.md).
+Backend dùng Spring SQL initialization để nạp file SQL duy nhất này; không dùng Flyway.
+Các mô tả Flyway trong ghi chú tiến độ cũ là lịch sử triển khai.
+Database local được tạo bởi setup-local.ps1; nếu chạy SQL thủ công, chọn database trước khi import.

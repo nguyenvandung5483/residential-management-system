@@ -16,7 +16,7 @@ export function DashboardPage() {
           <div className="panel-heading"><h2 id="account-title">Thông tin tài khoản</h2><Badge>{user.role}</Badge></div>
           <dl className="account-details"><div><dt>Họ và tên</dt><dd>{user.fullName}</dd></div>
             <div><dt>Tên đăng nhập</dt><dd>{user.username}</dd></div>
-            <div><dt>Vai trò</dt><dd>{user.role === 'ADMIN' ? 'Quản trị viên' : user.role === 'OWNER' ? 'Chủ hộ' : 'Nhân viên'}</dd></div></dl>
+            <div><dt>Vai trò</dt><dd>{user.role === 'ADMIN' ? 'Quản trị viên' : user.role === 'OWNER' ? 'Chủ hộ' : user.role === 'RESIDENT' ? 'Cư dân' : 'Nhân viên'}</dd></div></dl>
         </section>
         <section className="workspace-note" aria-labelledby="workspace-title">
           <span className="workspace-symbol" aria-hidden="true">B</span>

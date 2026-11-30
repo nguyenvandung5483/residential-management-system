@@ -12,7 +12,6 @@ import java.util.Optional;
 public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
     boolean existsByOwnerId(Long ownerId);
     boolean existsByCode(String code);
-    boolean existsByCodeAndIdNot(String code, Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Apartment a where a.id=:id")

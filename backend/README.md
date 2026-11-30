@@ -12,7 +12,7 @@ Spring Boot 3.5.16, target Java 17, Maven Wrapper 3.3.4/Maven 3.9.12. Đã có c
 | `common/exception/` | Ngoại lệ và xử lý lỗi chung |
 | `common/dto/` | DTO chung, ví dụ kết quả phân trang |
 | `modules/` | Module nghiệp vụ |
-| `src/main/resources/db/migration/` | Nơi duy nhất quản lý schema bằng Flyway |
+| `../database/database.sql` | File SQL duy nhất quản lý cấu trúc database |
 | `src/test/java/com/bluemoon/` | Kiểm thử theo package/module |
 | `src/test/resources/` | Cấu hình và dữ liệu dành riêng cho test |
 
