@@ -4,6 +4,11 @@ import com.bluemoon.common.dto.PageResponse;
 import com.bluemoon.modules.apartment.dto.*;
 import com.bluemoon.modules.apartment.entity.*;
 import com.bluemoon.modules.apartment.repository.ApartmentRepository;
+import com.bluemoon.modules.household.entity.Household;
+import com.bluemoon.modules.household.entity.HouseholdStatus;
+import com.bluemoon.modules.household.repository.HouseholdRepository;
+import com.bluemoon.modules.resident.entity.Resident;
+import com.bluemoon.modules.resident.repository.ResidentRepository;
 import com.bluemoon.modules.user.entity.Role;
 import com.bluemoon.modules.user.repository.UserRepository;
 import com.bluemoon.security.SessionUser;
@@ -12,6 +17,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -20,8 +27,19 @@ import java.util.Set;
 public class ApartmentService {
     private final ApartmentRepository apartments;
     private final UserRepository users;
+    private final HouseholdRepository households;
+    private final ResidentRepository residents;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
-    public ApartmentService(ApartmentRepository apartments, UserRepository users, org.springframework.jdbc.core.JdbcTemplate jdbc) { this.apartments = apartments; this.users = users; this.jdbc = jdbc; }
+
+    public ApartmentService(ApartmentRepository apartments, UserRepository users,
+            HouseholdRepository households, ResidentRepository residents,
+            org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.apartments = apartments;
+        this.users = users;
+        this.households = households;
+        this.residents = residents;
+        this.jdbc = jdbc;
+    }
 
     @Transactional(readOnly = true)
     public PageResponse<ApartmentResponse> list(SessionUser actor, String q, Integer floor, String status, int page, int size, String sort) {
@@ -39,15 +57,37 @@ public class ApartmentService {
         String query = q.strip().toUpperCase(Locale.ROOT);
         String pattern = query.isEmpty() ? null : "%" + query.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
         var sorting = Sort.by(Sort.Direction.fromString(order[1]), order[0]).and(Sort.by("id"));
-        return PageResponse.from(apartments.search(pattern, floor, filter, actor.role() == Role.OWNER ? actor.id() : null,
-                PageRequest.of(page, size, sorting)).map(ApartmentResponse::from));
+        var apartmentPage = apartments.search(pattern, floor, filter, actor.role() == Role.OWNER ? actor.id() : null,
+                PageRequest.of(page, size, sorting));
+        List<Long> apartmentIds = apartmentPage.getContent().stream().map(Apartment::getId).toList();
+        Map<Long, Household> householdByApartment = new HashMap<>();
+        Map<Long, Long> memberCounts = new HashMap<>();
+        if (!apartmentIds.isEmpty()) {
+            var foundHouseholds = households.findDetailedByApartmentIdIn(apartmentIds);
+            for (Household h : foundHouseholds) {
+                if (h.getApartment() != null) {
+                    householdByApartment.put(h.getApartment().getId(), h);
+                }
+            }
+            var householdIds = foundHouseholds.stream().map(Household::getId).toList();
+            if (!householdIds.isEmpty()) {
+                for (Object[] row : residents.countActiveByHouseholdIds(householdIds)) {
+                    memberCounts.put((Long) row[0], (Long) row[1]);
+                }
+            }
+        }
+        return PageResponse.from(apartmentPage.map(apt -> {
+            Household h = householdByApartment.get(apt.getId());
+            long count = h == null ? 0L : memberCounts.getOrDefault(h.getId(), 0L);
+            return ApartmentResponse.from(apt, h, count);
+        }));
     }
 
     @Transactional(readOnly = true)
-    public ApartmentResponse detail(SessionUser actor, Long id) {
+    public ApartmentDetailResponse detail(SessionUser actor, Long id) {
         var apartment = apartments.findById(id).orElseThrow(ApartmentService::notFound);
         if (actor.role() == Role.OWNER && (apartment.getOwner() == null || !apartment.getOwner().getId().equals(actor.id()))) throw notFound();
-        return ApartmentResponse.from(apartment);
+        return toDetail(apartment);
     }
 
     @Transactional(readOnly = true)
@@ -69,11 +109,26 @@ public class ApartmentService {
         var apartment = apartments.findLockedById(id).orElseThrow(ApartmentService::notFound);
         if (apartment.getStatus() != ApartmentStatus.ACTIVE) throw invalid("userId", "Căn hộ đã ngừng sử dụng");
         if (apartment.getOwner() != null) {
-            if (apartment.getOwner().getId().equals(userId)) return ApartmentResponse.from(apartment);
+            if (apartment.getOwner().getId().equals(userId)) return toSummary(apartment);
             throw new ApartmentException(HttpStatus.CONFLICT, "OWNER_ALREADY_ASSIGNED", "Căn hộ đã có chủ hộ. Vui lòng tải lại thông tin", Map.of());
         }
         apartment.assignOwner(owner);
-        return ApartmentResponse.from(apartments.saveAndFlush(apartment));
+        return toSummary(apartments.saveAndFlush(apartment));
+    }
+
+    @Transactional
+    public ApartmentDetailResponse copyRepresentativeToPayer(SessionUser actor, Long id) {
+        authorizeWrite(actor);
+        var apartment = apartments.findLockedById(id).orElseThrow(ApartmentService::notFound);
+        var household = households.findDetailedByApartmentId(id).orElse(null);
+        if (household == null || household.getStatus() != HouseholdStatus.ACTIVE || household.getRepresentative() == null) {
+            throw new ApartmentException(HttpStatus.UNPROCESSABLE_ENTITY, "HOUSEHOLD_REPRESENTATIVE_MISSING",
+                    "Căn hộ chưa có hộ gia đình hoặc người đại diện để sao chép", Map.of());
+        }
+        Resident rep = household.getRepresentative();
+        apartment.update(apartment.getCode(), apartment.getFloor(), apartment.getArea(), apartment.getStatus(),
+                rep.getFullName(), rep.getPhone(), apartment.getPayerAddress());
+        return toDetail(apartments.saveAndFlush(apartment));
     }
 
     @Transactional
@@ -99,7 +154,19 @@ public class ApartmentService {
         authorizeWrite(actor);
         var apartment = apartments.findLockedById(id).orElseThrow(ApartmentService::notFound);
         apply(apartment, body);
-        return ApartmentResponse.from(apartments.saveAndFlush(apartment));
+        return toSummary(apartments.saveAndFlush(apartment));
+    }
+
+    private ApartmentResponse toSummary(Apartment apartment) {
+        var household = households.findDetailedByApartmentId(apartment.getId()).orElse(null);
+        long count = household == null ? 0L : residents.countActiveByHouseholdId(household.getId());
+        return ApartmentResponse.from(apartment, household, count);
+    }
+
+    private ApartmentDetailResponse toDetail(Apartment apartment) {
+        var household = households.findDetailedByApartmentId(apartment.getId()).orElse(null);
+        List<Resident> members = household == null ? List.of() : residents.findCurrentMembersByHouseholdId(household.getId());
+        return ApartmentDetailResponse.from(apartment, household, members);
     }
 
     private void apply(Apartment apartment, ApartmentRequest body) {

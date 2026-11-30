@@ -21,6 +21,12 @@ import java.util.Map;
 public class ApiExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
+    @ExceptionHandler(BusinessException.class)
+    ResponseEntity<ApiErrorResponse> business(BusinessException error) {
+        return ResponseEntity.status(error.status())
+                .body(new ApiErrorResponse(error.code(), error.getMessage(), error.fields(), Map.of(), Instant.now()));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ApiErrorResponse> validation(MethodArgumentNotValidException error) {
         Map<String, String> fields = new LinkedHashMap<>();

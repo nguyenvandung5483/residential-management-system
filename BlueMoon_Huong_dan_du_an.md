@@ -601,7 +601,7 @@ Frontend tạo UUID cho một lần xác nhận, giữ nguyên UUID khi gửi l�
 | 4 | Hồ sơ và đổi mật khẩu | `/profile` | DONE |
 | 5 | Cấp/quản lý tài khoản | `/users` | DONE |
 | 6 | Căn hộ và người chịu phí | `/apartments`, `/apartments/:id` | DONE |
-| 7 | Hộ, người đại diện và cư dân | `/households`, `/households/:id`, `/residents` | TODO |
+| 7 | Hộ, người đại diện và cư dân | `/households`, `/households/:id`, `/residents` | DONE |
 | 8 | Cư trú và lịch sử biến động | `/temporary-registrations`, `/residence-events` | TODO |
 | 9 | Danh mục phí | `/fee-types` | TODO |
 | 10 | Kỳ thu và bộ đơn giá | `/fee-periods`, `/fee-periods/:id` | TODO |
@@ -750,17 +750,19 @@ Kết quả 14/11/2026: hoàn thành; 64 test backend, frontend build và Chrome
 
 **Route:** `/households`, `/households/:id`, `/residents`. **Module:** `households`, `residents`.
 
-- [ ] Migration hộ/cư dân/quan hệ; bảo vệ căn hộ hiện tại khỏi bị gán hai hộ.
-- [ ] Danh sách hộ có mã, căn hộ, người đại diện, liên hệ và số thành viên hiện tại.
-- [ ] Form tạo hộ cùng người đại diện trong một transaction; lỗi thì rollback toàn bộ.
-- [ ] Chi tiết hộ có danh sách thành viên, thêm/sửa hồ sơ và đổi người đại diện.
-- [ ] Kiểm tra người đại diện thuộc hộ; không bắt buộc trẻ nhỏ có điện thoại riêng.
-- [ ] Danh sách cư dân có tìm tên, lọc căn/hộ/trạng thái và phân trang.
-- [ ] Nối dữ liệu hộ/cư dân sang chi tiết căn hộ và thao tác sao chép người đại diện thành người chịu phí.
-- [ ] Không cho sửa liên kết cư trú trực tiếp trong form hồ sơ; bổ sung nghiệp vụ chuyển ở Phase 8.
-- [ ] Thử tạo hộ ba người, tạo hộ trùng căn, đổi đại diện và lỗi giữa chừng khi tạo hộ.
+- [x] Migration hộ/cư dân/quan hệ; bảo vệ căn hộ hiện tại khỏi bị gán hai hộ.
+- [x] Danh sách hộ có mã, căn hộ, người đại diện, liên hệ và số thành viên hiện tại.
+- [x] Form tạo hộ cùng người đại diện trong một transaction; lỗi thì rollback toàn bộ.
+- [x] Chi tiết hộ có danh sách thành viên, thêm/sửa hồ sơ và đổi người đại diện.
+- [x] Kiểm tra người đại diện thuộc hộ; không bắt buộc trẻ nhỏ có điện thoại riêng.
+- [x] Danh sách cư dân có tìm tên, lọc căn/hộ/trạng thái và phân trang.
+- [x] Nối dữ liệu hộ/cư dân sang chi tiết căn hộ và thao tác sao chép người đại diện thành người chịu phí.
+- [x] Không cho sửa liên kết cư trú trực tiếp trong form hồ sơ; bổ sung nghiệp vụ chuyển ở Phase 8.
+- [x] Thử tạo hộ ba người, tạo hộ trùng căn, đổi đại diện và lỗi giữa chừng khi tạo hộ.
 
 **Hoàn thành khi:** danh sách hộ, chi tiết căn và cư dân khớp nhau; không tạo dữ liệu dở dang hoặc hộ có đại diện không hợp lệ.
+
+Kết quả 30/11/2026: hoàn thành; 72 test backend (`mvn verify`) và frontend (`typecheck`, `vite build`, 6 `test:format`) PASS. Chi tiết: [API Phase 7](./docs/api/phase-7.md), [kiểm thử Phase 7](./docs/testing/phase-7.md). Chưa chạy kiểm thử trình duyệt tự động; chưa commit/push.
 
 ### Phase 8 — Tạm trú/tạm vắng và biến động
 

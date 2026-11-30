@@ -234,40 +234,42 @@
 
 ### 7.1. Làm trang danh sách hộ gia đình
 
-- [ ] Tạo bảng hộ, cư dân và quan hệ với căn hộ theo mô hình đã chọn.
-- [ ] Dựng bảng gồm mã hộ, căn hộ, người đại diện, số liên hệ, số thành viên hiện tại và trạng thái.
-- [ ] Thêm tìm theo người đại diện/mã hộ/căn hộ, bộ lọc và phân trang.
-- [ ] Thêm nút “Tạo hộ gia đình”.
-- [ ] Trong form tạo hộ, cho chọn căn hộ và nhập thông tin người đại diện.
-- [ ] Kiểm tra căn hộ/hộ hiện tại theo quy tắc đã chọn, tránh gán trùng hai hộ đang hoạt động vào cùng căn hộ.
-- [ ] Lưu hộ, người đại diện và liên kết bằng một nghiệp vụ thống nhất; nếu lỗi thì không lưu dở dang.
+- [x] Tạo bảng hộ, cư dân và quan hệ với căn hộ theo mô hình đã chọn.
+- [x] Dựng bảng gồm mã hộ, căn hộ, người đại diện, số liên hệ, số thành viên hiện tại và trạng thái.
+- [x] Thêm tìm theo người đại diện/mã hộ/căn hộ, bộ lọc và phân trang.
+- [x] Thêm nút “Tạo hộ gia đình”.
+- [x] Trong form tạo hộ, cho chọn căn hộ và nhập thông tin người đại diện.
+- [x] Kiểm tra căn hộ/hộ hiện tại theo quy tắc đã chọn, tránh gán trùng hai hộ đang hoạt động vào cùng căn hộ.
+- [x] Lưu hộ, người đại diện và liên kết bằng một nghiệp vụ thống nhất; nếu lỗi thì không lưu dở dang.
 
 ### 7.2. Làm trang chi tiết hộ và quản lý thành viên
 
-- [ ] Hiển thị thông tin hộ, căn hộ, người đại diện và danh sách thành viên.
-- [ ] Thêm nút “Thêm thành viên”.
-- [ ] Tạo form gồm họ tên, ngày sinh, giới tính, quan hệ với người đại diện và các trường liên hệ/định danh cần dùng.
-- [ ] Kiểm tra trường bắt buộc; không ép cư dân nhỏ tuổi phải có số điện thoại riêng.
-- [ ] Tạo thao tác sửa thành viên và đổi người đại diện theo quyền ADMIN.
-- [ ] Tính số thành viên hiện tại từ dữ liệu cư trú phù hợp, không cộng người đã chuyển đi.
-- [ ] Nối khu vực hộ/cư dân trong trang chi tiết căn hộ của Phase 6.
+- [x] Hiển thị thông tin hộ, căn hộ, người đại diện và danh sách thành viên.
+- [x] Thêm nút “Thêm thành viên”.
+- [x] Tạo form gồm họ tên, ngày sinh, giới tính, quan hệ với người đại diện và các trường liên hệ/định danh cần dùng.
+- [x] Kiểm tra trường bắt buộc; không ép cư dân nhỏ tuổi phải có số điện thoại riêng.
+- [x] Tạo thao tác sửa thành viên và đổi người đại diện theo quyền ADMIN.
+- [x] Tính số thành viên hiện tại từ dữ liệu cư trú phù hợp, không cộng người đã chuyển đi.
+- [x] Nối khu vực hộ/cư dân trong trang chi tiết căn hộ của Phase 6.
 
 ### 7.3. Làm trang danh sách cư dân
 
-- [ ] Dựng bảng gồm họ tên, căn hộ, hộ, quan hệ và trạng thái cư trú.
-- [ ] Tạo tìm theo tên, lọc căn hộ/hộ/trạng thái và phân trang.
-- [ ] Làm API `/api/households` và `/api/residents` cho các thao tác đã thiết kế.
-- [ ] Nối các form với API và cập nhật dữ liệu liên quan sau khi lưu.
-- [ ] STAFF được xem/tra cứu; các thao tác thay đổi dữ liệu yêu cầu ADMIN.
+- [x] Dựng bảng gồm họ tên, căn hộ, hộ, quan hệ và trạng thái cư trú.
+- [x] Tạo tìm theo tên, lọc căn hộ/hộ/trạng thái và phân trang.
+- [x] Làm API `/api/households` và `/api/residents` cho các thao tác đã thiết kế.
+- [x] Nối các form với API và cập nhật dữ liệu liên quan sau khi lưu.
+- [x] STAFF được xem/tra cứu; các thao tác thay đổi dữ liệu yêu cầu ADMIN.
 
 ### 7.4. Chạy thử
 
-- [ ] Tạo một hộ cùng người đại diện, sau đó thêm hai thành viên.
-- [ ] Kiểm tra danh sách hộ, chi tiết căn hộ và danh sách cư dân khớp nhau.
-- [ ] Thử đổi người đại diện và sửa thông tin thành viên.
-- [ ] Thử dữ liệu thiếu, căn hộ không hợp lệ và các thao tác không có quyền.
+- [x] Tạo một hộ cùng người đại diện, sau đó thêm hai thành viên.
+- [x] Kiểm tra danh sách hộ, chi tiết căn hộ và danh sách cư dân khớp nhau.
+- [x] Thử đổi người đại diện và sửa thông tin thành viên.
+- [x] Thử dữ liệu thiếu, căn hộ không hợp lệ và các thao tác không có quyền.
 
 **Xong phase khi:** từ một căn hộ xem được hộ và thành viên; thêm/sửa/tra cứu chạy được qua database.
+
+**Kết quả ngày 30/11/2026:** hoàn thành 7.1–7.4. Migration `V7__create_households_and_residents.sql` tạo bảng `household_code_sequence`, `households`, `residents` với unique `apartment_id`, unique `national_id` và composite FK bảo vệ người đại diện thuộc chính hộ. Backend bổ sung module `household` (`HouseholdController`/`HouseholdService`), module `resident` (`ResidentController`/`ResidentService`), nối hộ/cư dân vào `GET /api/apartments` & `GET /api/apartments/{id}` và phân quyền `ADMIN`/`STAFF`/`OWNER`. Frontend bổ sung `/households`, `/households/:id`, `/residents`, gợi ý thông tin từ tài khoản `OWNER` khi lập hộ và cập nhật `ApartmentDetailPage.tsx`. Kiểm thử backend `mvn verify` PASS 72 test (gồm 6 test mới trong `HouseholdResidentIntegrationTest` trên `bluemoon_test`); frontend `typecheck`, `vite build` và 6 `test:format` PASS. Chưa chạy kiểm thử trình duyệt tự động; chưa commit/push. Xem [API Phase 7](./docs/api/phase-7.md) và [kiểm thử Phase 7](./docs/testing/phase-7.md).
 
 ## Phase 8 — Xây dựng trang tạm trú/tạm vắng và lịch sử biến động
 

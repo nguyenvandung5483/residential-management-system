@@ -11,6 +11,9 @@ import { ProfilePage } from '../features/profile/pages/ProfilePage'
 import { UsersPage } from '../features/users/pages/UsersPage'
 import { ApartmentsPage } from '../features/apartments/pages/ApartmentsPage'
 import { ApartmentDetailPage } from '../features/apartments/pages/ApartmentDetailPage'
+import { HouseholdsPage } from '../features/households/pages/HouseholdsPage'
+import { HouseholdDetailPage } from '../features/households/pages/HouseholdDetailPage'
+import { ResidentsPage } from '../features/residents/pages/ResidentsPage'
 
 type Overview = {
   application: string
@@ -24,7 +27,7 @@ export function App() {
   const location = useLocation()
   useEffect(() => {
     const path = location.pathname.replace(/\/+$/, '') || '/'
-    document.title = `${path === '/dashboard' ? 'Tổng quan' : path === '/profile' ? 'Hồ sơ cá nhân' : path === '/users' ? 'Quản lý tài khoản' : path === '/apartments' ? 'Căn hộ' : /^\/apartments\/[^/]+$/.test(path) ? 'Chi tiết căn hộ' : path === '/login' ? 'Đăng nhập' : path === '/403' ? 'Không có quyền' : import.meta.env.DEV && path === '/dev/ui' ? 'Mẫu giao diện' : path === '/' ? 'Nền tảng' : 'Không tìm thấy trang'} | BlueMoon`
+    document.title = `${path === '/dashboard' ? 'Tổng quan' : path === '/profile' ? 'Hồ sơ cá nhân' : path === '/users' ? 'Quản lý tài khoản' : path === '/apartments' ? 'Căn hộ' : /^\/apartments\/[^/]+$/.test(path) ? 'Chi tiết căn hộ' : path === '/households' ? 'Hộ gia đình' : /^\/households\/[^/]+$/.test(path) ? 'Chi tiết hộ gia đình' : path === '/residents' ? 'Cư dân' : path === '/login' ? 'Đăng nhập' : path === '/403' ? 'Không có quyền' : import.meta.env.DEV && path === '/dev/ui' ? 'Mẫu giao diện' : path === '/' ? 'Nền tảng' : 'Không tìm thấy trang'} | BlueMoon`
     window.scrollTo(0, 0)
     document.getElementById('main-content')?.focus()
   }, [location.pathname])
@@ -38,6 +41,9 @@ export function App() {
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/apartments" element={<ApartmentsPage />} />
         <Route path="/apartments/:id" element={<ApartmentDetailPage />} />
+        <Route path="/households" element={<HouseholdsPage />} />
+        <Route path="/households/:id" element={<HouseholdDetailPage />} />
+        <Route path="/residents" element={<ResidentsPage />} />
         <Route element={<ProtectedRoute roles={['ADMIN']} />}>
           {import.meta.env.DEV && <Route path="/dev/ui" element={<UiPreviewPage />} />}
           <Route path="/users" element={<UsersPage />} />

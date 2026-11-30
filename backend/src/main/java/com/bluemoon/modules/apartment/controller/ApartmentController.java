@@ -25,7 +25,11 @@ public class ApartmentController {
         return apartments.list(actor, q, floor, status, page, size, sort);
     }
     @GetMapping("/{id}")
-    public ApartmentResponse detail(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id) { return apartments.detail(actor, id); }
+    public ApartmentDetailResponse detail(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id) { return apartments.detail(actor, id); }
+    @PostMapping("/{id}/copy-representative-payer")
+    public ApartmentDetailResponse copyRepresentativeToPayer(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id) {
+        return apartments.copyRepresentativeToPayer(actor, id);
+    }
     @GetMapping("/owner-candidates")
     public PageResponse<ApartmentResponse.OwnerResponse> candidates(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "0") int page) {
         return apartments.ownerCandidates(q, page);

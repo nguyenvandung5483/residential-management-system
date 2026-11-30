@@ -97,6 +97,16 @@ export function ApartmentsPage() {
           { key: 'floor', title: 'Tầng', render: apartment => apartment.floor },
           { key: 'area', title: 'Diện tích', render: apartment => formatArea(apartment.area) },
           { key: 'status', title: 'Trạng thái', render: apartment => <Badge tone={apartment.status === 'ACTIVE' ? 'success' : 'neutral'}>{apartment.status === 'ACTIVE' ? 'Đang hoạt động' : 'Ngừng sử dụng'}</Badge> },
+          {
+            key: 'occupied',
+            title: 'Cư trú',
+            render: apartment => apartment.occupied && apartment.household
+              ? <>
+                <Badge tone="success">Có hộ đang ở</Badge>
+                <div className="muted"><Link className="apartment-link" to={'/households/' + apartment.household.id}>{apartment.household.code}</Link> ({apartment.household.memberCount} người)</div>
+              </>
+              : <Badge tone="neutral">Còn trống</Badge>,
+          },
           { key: 'payer', title: 'Người chịu phí', render: apartment => <><div>{apartment.payerName || 'Chưa cập nhật'}</div><div className="muted">{apartment.payerPhone || 'Chưa có số điện thoại'}</div></> },
           { key: 'owner', title: 'Chủ hộ', render: apartment => apartment.owner ? <><strong>{apartment.owner.fullName}</strong><div className="muted">{apartment.owner.username}</div></> : 'Chưa thêm chủ hộ' },
           { key: 'actions', title: 'Thao tác', render: apartment => <div className="apartment-row-actions"><Link className="apartment-link" to={'/apartments/' + apartment.id}>Chi tiết</Link>

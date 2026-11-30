@@ -1,0 +1,72 @@
+package com.bluemoon.modules.household.dto;
+
+import com.bluemoon.common.QueryUtils;
+import com.bluemoon.modules.resident.entity.Gender;
+import com.bluemoon.modules.resident.entity.ResidentStatus;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.time.LocalDate;
+import java.util.Locale;
+
+public record CreateHouseholdRequest(
+        @Size(max = 32, message = "Mã hộ tối đa 32 ký tự")
+        @Pattern(regexp = "[A-Za-z0-9][A-Za-z0-9._-]{0,31}", message = "Mã hộ gồm 1–32 chữ/số hoặc dấu . _ -; bắt đầu bằng chữ/số")
+        String code,
+        @NotNull(message = "Vui lòng chọn căn hộ")
+        @Positive(message = "Căn hộ chưa hợp lệ")
+        Long apartmentId,
+        LocalDate moveInDate,
+        @Size(max = 255, message = "Ghi chú tối đa 255 ký tự")
+        String note,
+        @Valid
+        @NotNull(message = "Vui lòng nhập thông tin người đại diện")
+        RepresentativeInput representative) {
+
+    public CreateHouseholdRequest {
+        code = code == null || code.isBlank() ? null : code.strip().toUpperCase(Locale.ROOT);
+        note = QueryUtils.optional(note);
+    }
+
+    @JsonAnySetter
+    public void rejectUnknown(String field, Object value) {
+        throw new IllegalArgumentException("Unsupported household field: " + field);
+    }
+
+    @Override
+    public String toString() { return "CreateHouseholdRequest[details=REDACTED]"; }
+
+    public record RepresentativeInput(
+            @NotBlank(message = "Vui lòng nhập họ tên người đại diện")
+            @Size(max = 120, message = "Họ và tên tối đa 120 ký tự")
+            String fullName,
+            LocalDate dateOfBirth,
+            Gender gender,
+            @Pattern(regexp = "\\+?[0-9]{7,15}", message = "Số điện thoại gồm 7–15 chữ số, có thể bắt đầu bằng +")
+            String phone,
+            @Pattern(regexp = "[A-Za-z0-9]{8,20}", message = "Số CCCD/định danh gồm 8–20 ký tự chữ hoặc số")
+            String nationalId,
+            @Email(message = "Email chưa hợp lệ")
+            @Size(max = 254, message = "Email tối đa 254 ký tự")
+            String email,
+            ResidentStatus status,
+            @Size(max = 255, message = "Ghi chú tối đa 255 ký tự")
+            String note) {
+
+        public RepresentativeInput {
+            fullName = QueryUtils.optional(fullName);
+            phone = QueryUtils.optional(phone);
+            nationalId = nationalId == null || nationalId.isBlank() ? null : nationalId.strip().toUpperCase(Locale.ROOT);
+            email = QueryUtils.optional(email);
+            note = QueryUtils.optional(note);
+        }
+
+        @JsonAnySetter
+        public void rejectUnknown(String field, Object value) {
+            throw new IllegalArgumentException("Unsupported representative field: " + field);
+        }
+
+        @Override
+        public String toString() { return "RepresentativeInput[details=REDACTED]"; }
+    }
+}

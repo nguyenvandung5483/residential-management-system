@@ -195,6 +195,8 @@ button:disabled { cursor: wait; opacity: .65; }
 .apartment-readiness { margin-top: 22px; }
 .apartment-household-panel { grid-column: 1 / -1; }
 .apartment-detail-grid dd { overflow-wrap: anywhere; }
+.household-owner-hint { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px 14px; background: #edf3fa; border-radius: 8px; }
+.household-owner-hint .ui-hint { margin: 0; color: #183048; }
 @media (max-width: 650px) {
   .apartments-intro { flex-direction: column; align-items: flex-start; }
   .apartments-filters > .ui-field:first-child, .apartments-filters > .ui-button { flex-basis: 100%; }

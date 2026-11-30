@@ -4,6 +4,8 @@
 
 [Phase 6 — căn hộ](./phase-6.md): danh sách/chi tiết, thêm/sửa, trạng thái và người chịu phí.
 
+[Phase 7 — hộ gia đình và cư dân](./phase-7.md): danh sách/chi tiết hộ, tạo hộ kèm người đại diện trong transaction, đổi đại diện, cư dân và nối căn hộ.
+
 Đặt đặc tả endpoint theo module tại đây khi triển khai. Quy ước ban đầu nằm trong [mục API của hướng dẫn dự án](../../BlueMoon_Huong_dan_du_an.md#7-quy-ước-api-và-dữ-liệu).
 
 Mỗi đặc tả ghi:
