@@ -9,7 +9,7 @@ import { Button } from '../../../components/ui/Button'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import { ChangePasswordForm } from '../components/ChangePasswordForm'
 
-type Profile = { id: string; username: string; fullName: string; email: string | null; phone: string | null; role: 'ADMIN' | 'STAFF' | 'OWNER'; createdAt: string; updatedAt: string }
+type Profile = { id: string; username: string; fullName: string; email: string | null; phone: string | null; role: 'ADMIN' | 'STAFF' | 'OWNER' | 'RESIDENT'; createdAt: string; updatedAt: string }
 type Draft = { fullName: string; email: string; phone: string }
 const draftOf = (profile: Profile): Draft => ({ fullName: profile.fullName, email: profile.email || '', phone: profile.phone || '' })
 
@@ -100,7 +100,7 @@ export function ProfilePage() {
               maxLength={254} error={fields.email} onChange={event => change('email', event.target.value)} />
             <Input id="profile-phone" label="Số điện thoại" type="tel" autoComplete="tel" value={draft.phone} placeholder="Chưa cập nhật" readOnly={!editing} disabled={saving}
               maxLength={20} error={fields.phone} hint={editing ? '7–15 chữ số, có thể bắt đầu bằng +. Có thể để trống.' : undefined} onChange={event => change('phone', event.target.value)} />
-            <Input id="profile-role" label="Vai trò" value={profile.role === 'ADMIN' ? 'Quản trị viên' : 'Nhân viên'} readOnly hint="Vai trò do quản trị viên cấp và quản lý." />
+              <Input id="profile-role" label="Vai trò" value={profile.role === 'ADMIN' ? 'Quản trị viên' : profile.role === 'OWNER' ? 'Chủ hộ' : profile.role === 'RESIDENT' ? 'Cư dân' : 'Nhân viên'} readOnly hint="Vai trò do quản trị viên cấp và quản lý." />
           </div>
           {saveError && <p className="login-error" role="alert">{saveError}</p>}
           {success && <p className="profile-success" role="status">{success}</p>}

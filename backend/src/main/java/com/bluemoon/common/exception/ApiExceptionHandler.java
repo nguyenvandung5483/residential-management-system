@@ -66,6 +66,12 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(503).body(ApiErrorResponse.of("DATABASE_UNAVAILABLE", "Database chưa sẵn sàng. Vui lòng thử lại."));
     }
 
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    ResponseEntity<ApiErrorResponse> businessStatus(org.springframework.web.server.ResponseStatusException error) {
+        return ResponseEntity.status(error.getStatusCode()).body(ApiErrorResponse.of("REQUEST_REJECTED",
+                error.getReason() == null ? "Yêu cầu không hợp lệ hoặc không có quyền" : error.getReason()));
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiErrorResponse> unexpected(Exception error) {
         log.error("Unexpected API failure", error);

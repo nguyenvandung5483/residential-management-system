@@ -39,11 +39,13 @@ export function App() {
       <Route element={<AppLayout />}>
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/apartments" element={<ApartmentsPage />} />
-        <Route path="/apartments/:id" element={<ApartmentDetailPage />} />
-        <Route path="/households" element={<HouseholdsPage />} />
-        <Route path="/households/:id" element={<HouseholdDetailPage />} />
-        <Route path="/residents" element={<ResidentsPage />} />
+        <Route element={<ProtectedRoute roles={['ADMIN', 'STAFF', 'OWNER']} />}>
+          <Route path="/apartments" element={<ApartmentsPage />} />
+          <Route path="/apartments/:id" element={<ApartmentDetailPage />} />
+          <Route path="/households" element={<HouseholdsPage />} />
+          <Route path="/households/:id" element={<HouseholdDetailPage />} />
+          <Route path="/residents" element={<ResidentsPage />} />
+        </Route>
         <Route element={<ProtectedRoute roles={['ADMIN']} />}>
           {import.meta.env.DEV && <Route path="/dev/ui" element={<UiPreviewPage />} />}
           <Route path="/users" element={<UsersPage />} />

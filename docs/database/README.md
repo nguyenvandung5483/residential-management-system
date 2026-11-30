@@ -4,4 +4,4 @@
 
 ERD cần phân biệt liên kết cư trú hiện tại với lịch sử; người chịu phí với cư dân; hóa đơn với phiếu thu. Thể hiện rõ unique căn hộ–kỳ, unique phiếu thu theo hóa đơn và nguồn phiếu đóng góp.
 
-Schema thực thi chỉ nằm trong migration backend. Thư mục này không chứa một bản tạo bảng khác phải cập nhật song song.
+Schema thực thi duy nhất: [database.sql](../../database/database.sql). Sơ đồ hiện tại: [ERD](../../database/ERD.md).

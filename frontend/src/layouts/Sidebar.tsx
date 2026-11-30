@@ -29,21 +29,23 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
             <circle cx="9" cy="8" r="3" /><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M18 15a5 5 0 0 1 3 5" />
           </svg><span className="sidebar-label">Quản lý tài khoản</span>
         </NavLink>}
-        <NavLink className="sidebar-link" to="/apartments" aria-label="Căn hộ" title="Căn hộ">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-            <rect x="5" y="3" width="14" height="18" rx="1.5" /><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-6h4v6" />
-          </svg><span className="sidebar-label">Căn hộ</span>
-        </NavLink>
-        <NavLink className="sidebar-link" to="/households" aria-label="Hộ gia đình" title="Hộ gia đình">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-            <path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" /><path d="M9.5 21v-6h5v6" />
-          </svg><span className="sidebar-label">Hộ gia đình</span>
-        </NavLink>
-        <NavLink className="sidebar-link" to="/residents" aria-label="Cư dân" title="Cư dân">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-            <circle cx="9" cy="8" r="3" /><path d="M3 20v-2a5 5 0 0 1 10 0v2" /><circle cx="17" cy="9" r="2.5" /><path d="M16 14.5a4.5 4.5 0 0 1 5 4.5v1" />
-          </svg><span className="sidebar-label">Cư dân</span>
-        </NavLink>
+        {user?.role !== 'RESIDENT' && <>
+          <NavLink className="sidebar-link" to="/apartments" aria-label="Căn hộ" title="Căn hộ">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              <rect x="5" y="3" width="14" height="18" rx="1.5" /><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-6h4v6" />
+            </svg><span className="sidebar-label">Căn hộ</span>
+          </NavLink>
+          <NavLink className="sidebar-link" to="/households" aria-label="Hộ gia đình" title="Hộ gia đình">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              <path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" /><path d="M9.5 21v-6h5v6" />
+            </svg><span className="sidebar-label">Hộ gia đình</span>
+          </NavLink>
+          <NavLink className="sidebar-link" to="/residents" aria-label="Cư dân" title="Cư dân">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              <circle cx="9" cy="8" r="3" /><path d="M3 20v-2a5 5 0 0 1 10 0v2" /><circle cx="17" cy="9" r="2.5" /><path d="M16 14.5a4.5 4.5 0 0 1 5 4.5v1" />
+            </svg><span className="sidebar-label">Cư dân</span>
+          </NavLink>
+        </>}
       </nav>
       <div className="sidebar-bottom">
         <p className="sidebar-label">BlueMoon<br /><span>Hệ thống quản lý nội bộ</span></p>

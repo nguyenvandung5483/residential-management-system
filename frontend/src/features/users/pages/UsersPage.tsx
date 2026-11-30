@@ -80,7 +80,7 @@ export function UsersPage() {
           onChange={event => setSearch(event.target.value)} />
         <Button type="submit" variant="secondary">Tìm kiếm</Button>
         <div className="ui-field"><label htmlFor="users-role">Vai trò</label><select id="users-role" className="ui-input" value={role}
-          onChange={event => { setRole(event.target.value); setPage(0) }}><option value="">Tất cả vai trò</option><option value="ADMIN">ADMIN</option><option value="STAFF">STAFF</option><option value="OWNER">Chủ hộ</option></select></div>
+          onChange={event => { setRole(event.target.value); setPage(0) }}><option value="">Tất cả vai trò</option><option value="ADMIN">ADMIN</option><option value="STAFF">STAFF</option><option value="OWNER">Chủ hộ</option><option value="RESIDENT">Cư dân</option></select></div>
         <div className="ui-field"><label htmlFor="users-status">Trạng thái</label><select id="users-status" className="ui-input" value={status}
           onChange={event => { setStatus(event.target.value); setPage(0) }}><option value="">Tất cả trạng thái</option><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Đã khóa</option></select></div>
         <div className="ui-field"><label htmlFor="users-sort">Sắp xếp</label><select id="users-sort" className="ui-input" value={sort}
@@ -113,7 +113,7 @@ export function UsersPage() {
         : `${action.account.active ? 'Khóa' : 'Mở khóa'} tài khoản ${action.account.username}?`) + ' Các phiên đăng nhập cũ sẽ mất hiệu lực.' + (ownAction ? ' Bạn sẽ cần đăng nhập lại.' : '') : ''}
       confirmLabel="Xác nhận" danger={action?.kind === 'status' && action.account.active} onClose={() => setAction(null)} onConfirm={confirmAction}>
       {action?.kind === 'role' && <div className="ui-field"><label htmlFor="user-new-role">Vai trò mới</label><select id="user-new-role" className="ui-input" value={targetRole} onChange={event => setTargetRole(event.target.value as ManagedUser['role'])}>
-        <option value="ADMIN">Quản trị viên</option><option value="STAFF">Nhân viên</option><option value="OWNER">Chủ hộ</option></select></div>}
+        <option value="ADMIN">Quản trị viên</option><option value="STAFF">Nhân viên</option><option value="OWNER">Chủ hộ</option><option value="RESIDENT">Cư dân</option></select></div>}
     </ConfirmDialog>
   </>
 }

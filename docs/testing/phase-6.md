@@ -42,7 +42,7 @@ Chạy backend 8081/Vite 5174, chỉ dùng database `bluemoon_test`; script ki�
 | Màn hình 375px, bảng cuộn trong vùng riêng và form không gây tràn trang | PASS |
 | STAFF menu/danh sách/chi tiết xem được, ẩn thêm/sửa, POST/PUT API bị 403 | PASS |
 
-Bằng chứng local: `.local/phase6-build.log`, `.local/phase6-browser.log`, `.local/check-apartments.mjs`, `.local/phase6-apartments-desktop.png`, `.local/phase6-apartments-mobile.png`. Những file này không đưa vào Git.
+Bằng chứng local của lần kiểm thử ban đầu không đưa vào Git. Các log, ảnh và script trình duyệt cũ đã được dọn; script cũ dùng form nhập mã/người chịu phí không còn phù hợp giao diện hiện tại. Kiểm thử backend được lưu trong `backend/src/test/java/com/bluemoon/ApartmentIntegrationTest.java`.
 
 Sau kiểm thử đã dừng backend/Vite test 8081/5174 và khởi động web dev 8080/5173 để kiểm tra thủ công. Migration V4 trên database dev đã xác nhận success=1, health trả MySQL UP. Không nạp dữ liệu căn hộ thử vào dev.
 
