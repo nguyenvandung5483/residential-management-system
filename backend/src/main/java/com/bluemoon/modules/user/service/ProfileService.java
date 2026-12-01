@@ -35,7 +35,7 @@ public class ProfileService {
 
     private ProfileResponse response(UserAccount account) {
         if (account.getRole() != Role.RESIDENT) return ProfileResponse.from(account);
-        var head = households.findByUserId(account.getId()).map(contacts::head).orElse(null);
+        var head = households.findActiveByUserId(account.getId()).map(contacts::head).orElse(null);
         return new ProfileResponse(account.getId().toString(), account.getUsername(),
                 head == null ? account.getFullName() : head.getFullName(), account.getEmail(),
                 head == null ? null : head.getPhone(), account.getRole().name(), account.getCreatedAt(),
@@ -53,7 +53,7 @@ public class ProfileService {
                 throw new BusinessException(HttpStatus.FORBIDDEN, "RESIDENT_APPROVAL_REQUIRED",
                         "Thay đổi họ tên cần được Ban quản trị xét duyệt", Map.of("fullName", "Không được sửa trực tiếp họ tên"));
             }
-            head.changePhone(body.phone());
+            head.updatePhone(body.phone());
             account.updateContact(account.getFullName(), body.email(), null);
             users.flush();
             return Optional.of(response(account));

@@ -4,8 +4,11 @@ import com.bluemoon.common.dto.PageResponse;
 import com.bluemoon.modules.apartment.dto.*;
 import com.bluemoon.modules.apartment.entity.Apartment;
 import com.bluemoon.modules.apartment.repository.ApartmentRepository;
+import com.bluemoon.modules.household.dto.ResidenceEventResponse;
 import com.bluemoon.modules.household.entity.Household;
 import com.bluemoon.modules.household.repository.HouseholdRepository;
+import com.bluemoon.modules.household.service.ResidenceEventService;
+import com.bluemoon.modules.resident.dto.ResidentResponse;
 import com.bluemoon.modules.resident.entity.Resident;
 import com.bluemoon.modules.resident.repository.ResidentRepository;
 import com.bluemoon.modules.user.entity.Role;
@@ -16,11 +19,13 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class ApartmentService {
@@ -44,21 +49,54 @@ public class ApartmentService {
     public List<ResidenceHistory> history(SessionUser actor, Long id) {
         authorizeManagementRead(actor);
         if (!apartments.existsById(id)) throw notFound();
-        return households.findResidenceHistory(id).stream().map(h -> new ResidenceHistory(
-                h.getId().toString(), h.getRepresentative() == null ? null : h.getRepresentative().getFullName(),
-                h.getMoveInDate(), null, ApartmentResponse.isCurrentOccupancy(h))).toList();
+        List<Household> history = households.findHistoryByApartmentId(id);
+        if (history.isEmpty()) return List.of();
+        Map<Long, List<Resident>> byHousehold = residents.findByHouseholdIdInOrderByIdAsc(
+                history.stream().map(Household::getId).toList())
+                .stream().collect(Collectors.groupingBy(r -> r.getHousehold().getId()));
+        return history.stream().map(h -> {
+            List<Resident> members = byHousehold.getOrDefault(h.getId(), List.of());
+            Resident head = resolveHead(h, members);
+            return new ResidenceHistory(
+                    h.getId().toString(),
+                    head == null ? null : head.getFullName(),
+                    h.getMoveInDate(),
+                    h.getMoveOutDate(),
+                    h.isResiding());
+        }).toList();
     }
+
+    @Transactional(readOnly = true)
+    public List<ResidenceEventResponse> events(SessionUser actor, Long id) {
+        authorizeManagementRead(actor);
+        if (!apartments.existsById(id)) throw notFound();
+        return residenceEvents.listByApartment(id);
+    }
+
+    private static Resident resolveHead(Household household, List<Resident> members) {
+        if (household.isResiding()) {
+            return members.stream().filter(r -> r.isActive() && r.isHead()).findFirst().orElse(null);
+        }
+        return members.stream()
+                .filter(Resident::isHead)
+                .max(Comparator.comparing(Resident::getUpdatedAt).thenComparing(Resident::getId))
+                .orElse(members.isEmpty() ? null : members.get(0));
+    }
+
     private final ApartmentRepository apartments;
     private final UserRepository users;
     private final HouseholdRepository households;
     private final ResidentRepository residents;
+    private final ResidenceEventService residenceEvents;
 
     public ApartmentService(ApartmentRepository apartments, UserRepository users,
-            HouseholdRepository households, ResidentRepository residents) {
+            HouseholdRepository households, ResidentRepository residents,
+            ResidenceEventService residenceEvents) {
         this.apartments = apartments;
         this.users = users;
         this.households = households;
         this.residents = residents;
+        this.residenceEvents = residenceEvents;
     }
 
     @Transactional(readOnly = true)
@@ -83,25 +121,31 @@ public class ApartmentService {
                 PageRequest.of(page, size, sorting));
         List<Long> apartmentIds = apartmentPage.getContent().stream().map(Apartment::getId).toList();
         Map<Long, Household> householdByApartment = new HashMap<>();
-        Map<Long, Long> memberCounts = new HashMap<>();
+        Map<Long, List<Resident>> activeMembersByHousehold = new HashMap<>();
         if (!apartmentIds.isEmpty()) {
-            var foundHouseholds = households.findActiveDetailedByApartmentIdIn(apartmentIds);
+            var foundHouseholds = households.findActiveByApartmentIds(apartmentIds);
             for (Household h : foundHouseholds) {
-                if (h.getApartment() != null && ApartmentResponse.isCurrentOccupancy(h)) {
+                if (h.getApartment() != null && h.isResiding()) {
                     householdByApartment.put(h.getApartment().getId(), h);
                 }
             }
             var householdIds = householdByApartment.values().stream().map(Household::getId).toList();
             if (!householdIds.isEmpty()) {
-                for (Object[] row : residents.countActiveByHouseholdIds(householdIds)) {
-                    memberCounts.put((Long) row[0], (Long) row[1]);
+                for (Resident member : residents.findByHouseholdIdInOrderByIdAsc(householdIds)) {
+                    if (member.isActive()) {
+                        activeMembersByHousehold.computeIfAbsent(member.getHousehold().getId(), key -> new java.util.ArrayList<>()).add(member);
+                    }
                 }
             }
         }
         return PageResponse.from(apartmentPage.map(apt -> {
             Household h = householdByApartment.get(apt.getId());
-            long count = h == null ? 0L : memberCounts.getOrDefault(h.getId(), 0L);
-            return ApartmentResponse.from(apt, h, count);
+            if (h == null) {
+                return ApartmentResponse.from(apt, null, null, 0);
+            }
+            List<Resident> activeMembers = activeMembersByHousehold.getOrDefault(h.getId(), List.of());
+            Resident rep = activeMembers.stream().filter(Resident::isHead).findFirst().orElse(null);
+            return ApartmentResponse.from(apt, h, rep, activeMembers.size());
         }));
     }
 
@@ -126,7 +170,7 @@ public class ApartmentService {
         }
         var apartment = new Apartment();
         apply(apartment, body);
-        return ApartmentResponse.from(apartments.saveAndFlush(apartment));
+        return ApartmentResponse.from(apartments.saveAndFlush(apartment), null, null, 0);
     }
 
     @Transactional
@@ -141,15 +185,24 @@ public class ApartmentService {
     }
 
     private ApartmentResponse toSummary(Apartment apartment) {
-        var household = households.findActiveDetailedByApartmentId(apartment.getId()).orElse(null);
-        long count = !ApartmentResponse.isCurrentOccupancy(household) ? 0L : residents.countActiveByHouseholdId(household.getId());
-        return ApartmentResponse.from(apartment, household, count);
+        var household = households.findActiveByApartmentId(apartment.getId()).orElse(null);
+        if (!ApartmentResponse.isResiding(household)) {
+            return ApartmentResponse.from(apartment, null, null, 0);
+        }
+        var members = residents.findByHouseholdIdAndActiveTrueOrderByIdAsc(household.getId());
+        var rep = members.stream().filter(Resident::isHead).findFirst().orElse(null);
+        return ApartmentResponse.from(apartment, household, rep, members.size());
     }
 
     private ApartmentDetailResponse toDetail(Apartment apartment) {
-        var household = households.findActiveDetailedByApartmentId(apartment.getId()).orElse(null);
-        List<Resident> members = !ApartmentResponse.isCurrentOccupancy(household) ? List.of() : residents.findCurrentMembersByHouseholdId(household.getId());
-        return ApartmentDetailResponse.from(apartment, household, members);
+        var household = households.findActiveByApartmentId(apartment.getId()).orElse(null);
+        if (!ApartmentResponse.isResiding(household)) {
+            return ApartmentDetailResponse.from(apartment, null, null, List.of());
+        }
+        var activeMembers = residents.findByHouseholdIdAndActiveTrueOrderByIdAsc(household.getId());
+        var rep = activeMembers.stream().filter(Resident::isHead).findFirst().orElse(null);
+        var members = activeMembers.stream().map(ResidentResponse::from).toList();
+        return ApartmentDetailResponse.from(apartment, household, rep, members);
     }
 
     private void apply(Apartment apartment, ApartmentRequest body) {

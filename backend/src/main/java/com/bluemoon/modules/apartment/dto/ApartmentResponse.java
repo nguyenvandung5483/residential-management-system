@@ -2,7 +2,7 @@ package com.bluemoon.modules.apartment.dto;
 
 import com.bluemoon.modules.apartment.entity.Apartment;
 import com.bluemoon.modules.household.entity.Household;
-import com.bluemoon.modules.household.entity.HouseholdStatus;
+import com.bluemoon.modules.resident.entity.Resident;
 import java.time.Instant;
 import java.time.LocalDate;
 
@@ -19,37 +19,17 @@ public record ApartmentResponse(
 
     public record HouseholdSummary(
             String id,
-            String code,
-            String status,
+            boolean active,
             LocalDate moveInDate,
-            long memberCount,
+            LocalDate moveOutDate,
+            int memberCount,
             RepresentativeSummary representative) {}
 
-    public record RepresentativeSummary(String id, String fullName, String phone, String nationalId) {}
+    public record RepresentativeSummary(String id, String fullName, String phone, String identityNumber) {}
 
-    public static ApartmentResponse from(Apartment apartment) {
-        return from(apartment, null, 0L);
-    }
-
-    public static boolean isCurrentOccupancy(Household household) {
-        return household != null && household.getStatus() == HouseholdStatus.ACTIVE;
-    }
-
-    public static ApartmentResponse from(Apartment apartment, Household household, long memberCount) {
-        boolean isOccupied = isCurrentOccupancy(household);
-        HouseholdSummary householdSummary = !isOccupied ? null : new HouseholdSummary(
-                household.getId().toString(),
-                household.getCode(),
-                household.getStatus().name(),
-                household.getMoveInDate(),
-                memberCount,
-                household.getRepresentative() == null ? null : new RepresentativeSummary(
-                        household.getRepresentative().getId().toString(),
-                        household.getRepresentative().getFullName(),
-                        household.getRepresentative().getPhone(),
-                        household.getRepresentative().getNationalId()
-                )
-        );
+    public static ApartmentResponse from(Apartment apartment, Household household, Resident representative, int memberCount) {
+        HouseholdSummary summary = toHouseholdSummary(household, representative, memberCount);
+        boolean isOccupied = summary != null;
         return new ApartmentResponse(
                 apartment.getId().toString(),
                 apartment.getCode(),
@@ -57,9 +37,32 @@ public record ApartmentResponse(
                 apartment.getArea().toPlainString(),
                 isOccupied,
                 isOccupied ? "OCCUPIED" : "VACANT",
-                householdSummary,
+                summary,
                 apartment.getCreatedAt(),
                 apartment.getUpdatedAt()
+        );
+    }
+
+    public static boolean isResiding(Household household) {
+        return household != null && household.isResiding();
+    }
+
+    private static HouseholdSummary toHouseholdSummary(Household household, Resident representative, int memberCount) {
+        if (!isResiding(household)) {
+            return null;
+        }
+        return new HouseholdSummary(
+                household.getId().toString(),
+                true,
+                household.getMoveInDate(),
+                household.getMoveOutDate(),
+                memberCount,
+                representative == null ? null : new RepresentativeSummary(
+                        representative.getId().toString(),
+                        representative.getFullName(),
+                        representative.getPhone(),
+                        representative.getIdentityNumber()
+                )
         );
     }
 }

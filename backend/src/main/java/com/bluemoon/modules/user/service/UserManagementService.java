@@ -109,12 +109,9 @@ public class UserManagementService {
         var user = target(id);
         requireTargetScope(manager, user);
         if (!active) protectLastAdmin(user);
-        if (!active && user.getRole() == Role.RESIDENT) {
-            var household = households.findLockedByUserId(id).orElse(null);
-            if (household != null && household.getStatus() == com.bluemoon.modules.household.entity.HouseholdStatus.ACTIVE) {
-                throw new UserManagementException(HttpStatus.CONFLICT, "HOUSEHOLD_STILL_RESIDING",
-                        "Chỉ được khóa tài khoản cư dân sau khi hộ gia đình đã chuyển đi", Map.of());
-            }
+        if (!active && user.getRole() == Role.RESIDENT && households.findLockedActiveByUserId(id).isPresent()) {
+            throw new UserManagementException(HttpStatus.CONFLICT, "HOUSEHOLD_STILL_RESIDING",
+                    "Chỉ được khóa tài khoản cư dân sau khi hộ gia đình đã chuyển đi", Map.of());
         }
         user.changeActive(active);
         return ManagedUserResponse.from(users.saveAndFlush(user));

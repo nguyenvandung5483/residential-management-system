@@ -1,63 +1,74 @@
 package com.bluemoon.modules.household.entity;
 
 import com.bluemoon.modules.apartment.entity.Apartment;
-import com.bluemoon.modules.resident.entity.Resident;
-import jakarta.persistence.*;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
+import com.bluemoon.modules.user.entity.UserAccount;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
 
 @Entity
 @Table(name = "households")
 public class Household {
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", unique = true)
-    private com.bluemoon.modules.user.entity.UserAccount user;
-
-    public com.bluemoon.modules.user.entity.UserAccount getUser() { return user; }
-    public void assignUser(com.bluemoon.modules.user.entity.UserAccount user) { this.user = user; }
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 32)
-    private String code;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "apartment_id", unique = true)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "apartment_id", nullable = false)
     private Apartment apartment;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "representative_resident_id", unique = true)
-    private Resident representative;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false, unique = true)
+    private UserAccount user;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private HouseholdStatus status = HouseholdStatus.ACTIVE;
-
-    @Column(name = "move_in_date")
+    @Column(name = "move_in_date", nullable = false)
     private LocalDate moveInDate;
+
+    @Column(name = "move_out_date")
+    private LocalDate moveOutDate;
 
     @Column(length = 255)
     private String note;
 
-    @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    public Household() {}
+    protected Household() {}
 
-    public Household(String code, Apartment apartment, HouseholdStatus status, LocalDate moveInDate, String note) {
-        this.code = code;
+    public Household(Apartment apartment, UserAccount user, LocalDate moveInDate, String note) {
         this.apartment = apartment;
-        this.status = status;
+        this.user = user;
         this.moveInDate = moveInDate;
         this.note = note;
+    }
+
+    @PrePersist
+    void prePersist() {
+        Instant now = Instant.now();
+        this.createdAt = now;
+        this.updatedAt = now;
+    }
+
+    @PreUpdate
+    void preUpdate() {
+        this.updatedAt = Instant.now();
+    }
+
+    public boolean isResiding() {
+        return moveOutDate == null;
     }
 
     public void updateDetails(LocalDate moveInDate, String note) {
@@ -65,16 +76,19 @@ public class Household {
         this.note = note;
     }
 
-    public void assignRepresentative(Resident representative) {
-        this.representative = representative;
+    public void assignUser(UserAccount user) {
+        this.user = user;
+    }
+
+    public void markMovedOut(LocalDate moveOutDate) {
+        this.moveOutDate = moveOutDate;
     }
 
     public Long getId() { return id; }
-    public String getCode() { return code; }
     public Apartment getApartment() { return apartment; }
-    public Resident getRepresentative() { return representative; }
-    public HouseholdStatus getStatus() { return status; }
+    public UserAccount getUser() { return user; }
     public LocalDate getMoveInDate() { return moveInDate; }
+    public LocalDate getMoveOutDate() { return moveOutDate; }
     public String getNote() { return note; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

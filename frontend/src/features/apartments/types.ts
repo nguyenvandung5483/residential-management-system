@@ -2,15 +2,15 @@ import type { Resident } from '../residents/types'
 
 export type ApartmentHouseholdSummary = {
   id: string
-  code: string
-  status: 'ACTIVE' | 'INACTIVE'
-  moveInDate: string | null
+  active: boolean
+  moveInDate: string
+  moveOutDate: string | null
   memberCount: number
   representative: {
     id: string
     fullName: string
     phone: string | null
-    nationalId: string | null
+    identityNumber: string | null
   } | null
 }
 

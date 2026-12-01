@@ -1,11 +1,11 @@
 package com.bluemoon.modules.household.service;
 
 import com.bluemoon.common.exception.BusinessException;
+import com.bluemoon.modules.household.dto.HouseholdDetailResponse;
 import com.bluemoon.modules.household.entity.Household;
-import com.bluemoon.modules.household.entity.HouseholdStatus;
 import com.bluemoon.modules.household.repository.HouseholdRepository;
+import com.bluemoon.modules.resident.dto.ResidentResponse;
 import com.bluemoon.modules.resident.entity.Resident;
-import com.bluemoon.modules.resident.entity.ResidentStatus;
 import com.bluemoon.modules.resident.repository.ResidentRepository;
 import com.bluemoon.modules.user.entity.Role;
 import com.bluemoon.modules.user.repository.UserRepository;
@@ -35,39 +35,41 @@ public class HouseholdContactService {
             throw new BusinessException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "Vui lòng đăng nhập lại", Map.of());
         }
         if (account.getRole() != Role.RESIDENT) throw notFound();
-        var household = households.findLockedByUserId(actor.id()).orElseThrow(HouseholdContactService::notFound);
-        if (household.getStatus() != HouseholdStatus.ACTIVE) throw notFound();
+        var household = households.findLockedActiveByUserId(actor.id()).orElseThrow(HouseholdContactService::notFound);
+        if (!household.isResiding()) throw notFound();
         head(household);
         return household;
     }
 
     public Resident head(Household household) {
-        return residents.findHeadByHouseholdId(household.getId()).orElseThrow(() ->
-            new BusinessException(HttpStatus.CONFLICT, "HOUSEHOLD_HEAD_REQUIRED", "Hộ chưa có chủ hộ hợp lệ", Map.of()));
+        return residents.findFirstByHouseholdIdAndRelationshipAndActiveTrueOrderByIdAsc(
+                household.getId(), Resident.HEAD_RELATIONSHIP).orElseThrow(() ->
+                new BusinessException(HttpStatus.CONFLICT, "HOUSEHOLD_HEAD_REQUIRED", "Hộ chưa có chủ hộ hợp lệ", Map.of()));
     }
 
     @Transactional(readOnly = true)
     public List<MemberContact> readOwn(SessionUser actor) {
-        var household = households.findByUserId(actor.id()).orElseThrow(HouseholdContactService::notFound);
-        if (actor.role() != Role.RESIDENT || household.getStatus() != HouseholdStatus.ACTIVE) throw notFound();
+        var household = households.findActiveByUserId(actor.id()).orElseThrow(HouseholdContactService::notFound);
+        if (actor.role() != Role.RESIDENT || !household.isResiding()) throw notFound();
         head(household);
-        return residents.findCurrentMembersByHouseholdId(household.getId()).stream().map(MemberContact::from).toList();
+        return residents.findByHouseholdIdAndActiveTrueOrderByIdAsc(household.getId())
+                .stream().map(MemberContact::from).toList();
     }
 
     @Transactional
-    public com.bluemoon.modules.household.dto.HouseholdDetailResponse readOwnHousehold(SessionUser actor) {
+    public HouseholdDetailResponse readOwnHousehold(SessionUser actor) {
         var household = lockOwnHousehold(actor);
-        return com.bluemoon.modules.household.dto.HouseholdDetailResponse.from(household,
-                residents.findCurrentMembersByHouseholdId(household.getId()));
+        var activeMembers = residents.findByHouseholdIdAndActiveTrueOrderByIdAsc(household.getId());
+        var rep = activeMembers.stream().filter(Resident::isHead).findFirst().orElseGet(() -> head(household));
+        return HouseholdDetailResponse.from(household, rep, activeMembers.stream().map(ResidentResponse::from).toList());
     }
 
     @Transactional
     public MemberContact updatePhone(SessionUser actor, Long residentId, String phone) {
         var household = lockOwnHousehold(actor);
-        var member = residents.findLockedById(residentId).orElseThrow(HouseholdContactService::notFound);
-        if (member.getHousehold() == null || !member.getHousehold().getId().equals(household.getId())
-                || member.getStatus() == ResidentStatus.MOVED_OUT) throw notFound();
-        member.changePhone(phone);
+        var member = residents.findByIdForUpdate(residentId).orElseThrow(HouseholdContactService::notFound);
+        if (!member.getHousehold().getId().equals(household.getId()) || !member.isActive()) throw notFound();
+        member.updatePhone(phone);
         return MemberContact.from(residents.saveAndFlush(member));
     }
 

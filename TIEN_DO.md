@@ -1,20 +1,16 @@
 # Tiến độ và phân chia công việc BlueMoon v1.0
 
-Cập nhật: **01/12/2026**. Đây là **file duy nhất theo dõi tiến độ, phase và phân công**. Nghiệp vụ theo [spec](BlueMoon_v1.0_Codex_Spec.md); API theo [docs/API.md](docs/API.md); bằng chứng kiểm thử theo [docs/TESTING.md](docs/TESTING.md). Không tạo lại checklist phase trong các file đó.
+Cập nhật: **02/12/2026**. Đây là **file duy nhất theo dõi tiến độ, phase và phân công**. Nghiệp vụ theo [spec](BlueMoon_v1.0_Codex_Spec.md); API theo [docs/API.md](docs/API.md); bằng chứng kiểm thử theo [docs/TESTING.md](docs/TESTING.md). Không tạo lại checklist phase trong các file đó.
 
 ## 1. Hiện đang ở đâu?
 
-**Hiện tại — giao diện RESIDENT mới (01/12/2026):** hai trang `/my-household` (Hộ gia đình) và `/my-requests` (Yêu cầu của tôi), sidebar tách riêng; trang hồ sơ chỉ quản lý tài khoản. Hộ gia đình hiển thị căn hộ/chủ hộ/ngày đến/số nhân khẩu/yêu cầu chờ duyệt, bảng thành viên với Chi tiết/Chỉnh sửa, Thêm thành viên bằng modal, riêng danh sách ADD_RESIDENT chờ duyệt. Chỉ đếm residents chính thức; phone sửa trực tiếp, hồ sơ phải duyệt. Modal bổ sung ngày bắt đầu và ghi chú vào request_data; khi duyệt ghi residents.note và residence_events.effective_date, không thêm cột ngày vào residents. V14 tạo residence_events theo spec; giữ nguyên B12/B13 lịch sử, schema mã nguồn đóng gói B14. Yêu cầu của tôi có thống kê toàn bộ dữ liệu của tài khoản/hộ, lọc/pagination, modal chi tiết/lý do từ chối, xác nhận hủy PENDING và trạng thái CANCELLED. Không chỉnh đăng ký thường trú/tạm trú/tạm vắng qua form hồ sơ. Đã sao lưu và khởi động lại backend local; V13/V14 áp dụng thành công, health UP, số tài khoản/hộ/nhân khẩu/yêu cầu giữ nguyên. Bảng sự kiện legacy rỗng đã được bảo toàn bằng đổi tên để xử lý xung đột; chi tiết ở docs/TESTING.md. Dừng chờ kiểm tra phần này, không làm tiếp vòng đời hộ.
+**Hiện tại — hoàn tất triển khai Phase 7 (`P07.01` → `P07.13`, 02/12/2026):** toàn bộ Database (`V15__household_residency_lifecycle.sql` + `database/database.sql` / `B15`), Backend và Frontend cho vòng đời cư trú đã đồng bộ và build/test đạt:
+- **Database (`V15` / `B15`):** `households` là các đợt cư trú có `move_in_date NOT NULL`, `move_out_date`, `user_id NOT NULL UNIQUE`, cột sinh `current_apartment_id` unique (chỉ 1 hộ đang ở mỗi căn tại một thời điểm, vẫn lưu các đợt lịch sử), bỏ `code`/`status`/`representative_resident_id` và `household_code_sequence`. `residents` chuẩn hóa `birth_date`, `gender`, `identity_number`, `active`, hai cột sinh `active_head_household_id` unique và `active_identity_number` unique (giải phóng CCCD khi `active = false`). Trạng thái căn hộ `VACANT`/`OCCUPIED` và bảo vệ khóa tài khoản `RESIDENT` dựa trên `move_out_date IS NULL`.
+- **Backend (`ADMIN`/`STAFF` & `RESIDENT`):** hoàn tất `ResidenceEventService`, tiếp nhận đợt cư trú mới (`POST /api/household-intake`, `/api/households`), đổi chủ hộ nguyên tử + khóa/thu hồi phiên chủ hộ cũ (`PUT /api/households/{id}/representative`), ghi nhận thành viên rời hộ/qua đời không xóa bản ghi (`POST /api/residents/{id}/move-out`), xác nhận cả hộ chuyển đi giải phóng căn hộ + chặn ngày tương lai (`POST /api/households/{id}/move-out`), cổng `RESIDENT` (`GET /api/households/me`) và các endpoint đọc biến động cư trú (`/households/{id}/events`, `/residents/{id}/events`, `/apartments/{id}/events`).
+- **Frontend (`frontend/src/`):** đồng bộ trường V15 (`birthDate`, `identityNumber`, `active`, `moveOutDate`), bỏ `code`/`status`/`ResidentStatus`; hoàn thiện màn hình `Hộ gia đình`, `Chi tiết hộ gia đình` (gồm modal Đổi chủ hộ, Ghi nhận rời hộ, Xác nhận cả hộ chuyển đi, Lịch sử biến động & đối chiếu snapshot), `Nhân khẩu`, `Chi tiết căn hộ` (lịch sử đợt cư trú + sự kiện) và cổng `RESIDENT` (`/my-household`, `/my-requests`).
+- **Kiểm chứng tự động:** Frontend `test:format` **6/6 PASS**, Frontend `build` (`tsc -b && vite build`) **PASS** (67 modules), Backend `build` **113/113 test thực chạy PASS** (114 tổng, skip 1 `ContactMigrationTest` khi không bật biến môi trường). **Dừng chờ chủ dự án khởi động lại backend (để áp `V15` lên DB `bluemoon`) và kiểm thử tay trên trình duyệt cho 3 role.**
 
-**Cách kiểm tra giao diện RESIDENT mới:**
-
-1. Backend local hiện đã chạy V13/V14; tải lại frontend và đăng nhập tài khoản RESIDENT có hộ ACTIVE. Sidebar có Hộ gia đình và Yêu cầu của tôi.
-2. Hộ gia đình: kiểm tra thông tin tổng quan, mở Chi tiết/Chỉnh sửa từng người. Sửa điện thoại rồi Lưu số điện thoại: cập nhật trực tiếp. Đổi họ tên/CCCD/ngày sinh/giới tính/quan hệ và nhập lý do → Gửi yêu cầu: dữ liệu chính thức chưa đổi.
-3. Thêm thành viên: kiểm tra căn/chủ hộ gán sẵn; không có lựa chọn hộ/căn/HEAD. Nhập đủ ngày sinh, giới tính, quan hệ, ngày bắt đầu (không trước ngày hộ đến/ngày sinh và không ở tương lai), lý do; CCCD/phone/ghi chú tùy chọn. Gửi: người mới xuất hiện trong khu yêu cầu thêm chờ duyệt, không tăng nhân khẩu.
-4. Yêu cầu của tôi: lọc Chờ duyệt/Đã duyệt/Từ chối/Đã hủy, mở chi tiết. Hủy PENDING và xác nhận: chuyển CANCELLED, không thêm người. ADMIN/STAFF duyệt yêu cầu khác ở màn hình quản trị: chỉ tạo một thành viên + một sự kiện, không tạo tài khoản. Từ chối phải có lý do và cư dân xem được.
-5. Thử mobile; tài khoản không có hộ ACTIVE phải hiển thị trạng thái chưa có hộ, không được thao tác với hộ khác. Yêu cầu thêm cũ thiếu ngày bắt đầu không được tự suy diễn; cần hủy rồi gửi lại với ngày xác nhận.
-
-Các ghi nhận bên dưới là lịch sử các đợt trước; đường dẫn/thao tác đã được thay thế theo mục hiện tại ở trên.
+Các ghi nhận bên dưới là lịch sử các đợt trước; đường dẫn/thao tác đã được cập nhật theo Phase 7 ở trên và mục Phase 7 bên dưới.
 
 **Thêm thành viên cho tài khoản cư dân (01/12/2026 — P08.02a):** Hồ sơ cá nhân → Thành viên trong hộ gia đình → Thêm thành viên; cũng có nút tại Yêu cầu nhân khẩu. Gửi ADD_RESIDENT theo hộ ACTIVE của tài khoản, không nhận householdId do client gửi. Chỉ sau ADMIN/STAFF duyệt mới tạo nhân khẩu thường, không tạo tài khoản; hỗ trợ từ chối/hủy, chặn HEAD và duyệt lặp/hộ đã thay đổi. Migration V13 chỉ mở rộng loại yêu cầu và cho resident_id null trước duyệt; giữ B12 lịch sử, schema hiện tại đóng gói B13. Đã kiểm chứng trên database test, chưa áp V13 lên database ứng dụng. Dừng để kiểm tra: khởi động lại backend (Flyway V13), tải lại frontend, đăng nhập RESIDENT có hộ ACTIVE, thêm người, xác nhận chưa có trong danh sách trước duyệt; ADMIN/STAFF mở Yêu cầu nhân khẩu duyệt, quay lại hồ sơ cư dân kiểm tra người mới. Không triển khai REMOVE_RESIDENT hoặc migration vòng đời Phase 7 trong đợt này.
 
@@ -30,9 +26,9 @@ Các ghi nhận bên dưới là lịch sử các đợt trước; đường d�
 
 Đánh giá dựa trên mã nguồn và schema hiện tại, không dựa vào số thứ tự migration hoặc số test:
 
-- Đã có: đăng nhập/session/CSRF, hồ sơ/đổi mật khẩu, quản trị tài khoản 3 role, **căn hộ độc lập** (`V12`, 6 cột, tầng `1..30`, diện tích `DECIMAL(10,2)`, mã phòng nhập tay, trạng thái `VACANT`/`OCCUPIED` động, `ADMIN`/`STAFF` quản lý, `RESIDENT` chỉ xem căn hộ của hộ ACTIVE mình), tiếp nhận `RESIDENT`–hộ–`HEAD`, danh sách/chi tiết hộ & nhân khẩu, liên hệ thành viên và xét duyệt sửa hồ sơ (`UPDATE_RESIDENT`).
-- Phần còn lại cho Phase 7–15: hộ vẫn còn `code`/`status`/`representative_resident_id`, chưa có `move_out_date` và chưa lưu nhiều đợt cư trú (`P07.02`–`P07.13`); `residence_requests` chưa có các loại yêu cầu bổ sung của Phase 8; chưa có bảng/API phí, kỳ thu, hóa đơn, thanh toán và đóng góp (Phase 9–15).
-- Schema mã nguồn hiện có **9 bảng** (6 bảng nghiệp vụ gồm residence_events mới ở V14 và 3 bảng kỹ thuật `account_management_lock`, `household_code_sequence`, `legacy_contact_archive`; đã bỏ `apartment_code_sequence` ở `V12`). Database local đã nâng lên V14; các bảng legacy ngoài mô hình hiện tại được giữ nguyên để bảo toàn dữ liệu.
+- Đã có: đăng nhập/session/CSRF, hồ sơ/đổi mật khẩu, quản trị tài khoản 3 role, **căn hộ độc lập** (`V12`, 6 cột, tầng `1..30`, diện tích `DECIMAL(10,2)`, mã phòng nhập tay, trạng thái `VACANT`/`OCCUPIED` động theo `move_out_date IS NULL`), tiếp nhận `RESIDENT`–hộ–`HEAD` nhiều đợt cư trú (`V15`), đổi chủ hộ + thu hồi phiên cũ, thành viên rời hộ (`active = false`), hộ chuyển đi + giải phóng căn, lịch sử `residence_events`, danh sách/chi tiết hộ & nhân khẩu, cổng `/my-household` & `/my-requests` và xét duyệt `ADD_RESIDENT`/`UPDATE_RESIDENT`.
+- Phần còn lại cho Phase 8–15: `residence_registrations` (thường trú/tạm trú/tạm vắng) và các loại yêu cầu bổ sung của Phase 8 (`REMOVE_RESIDENT`, `CHANGE_REPRESENTATIVE`, `MOVE_OUT_HOUSEHOLD`); bảng/API phí, kỳ thu, hóa đơn, thanh toán và đóng góp (Phase 9–15).
+- Schema mã nguồn hiện có **8 bảng** (6 bảng nghiệp vụ gồm `users`, `apartments`, `households`, `residents`, `residence_requests`, `residence_events` và 2 bảng kỹ thuật `account_management_lock`, `legacy_contact_archive`; đã bỏ `household_code_sequence` ở `V15`). Database local cần khởi động lại backend để nâng từ `V14` lên `V15`.
 - Kiểm chứng Phase 6 gần nhất: `backend verify` đạt 105 test chạy / 104 pass (gồm 11 test `ApartmentIntegrationTest` mới) và 1 test skip khi không bật `CONTACT_MIGRATION_TEST_DB_URL`; chạy riêng `ContactMigrationTest` trên schema rỗng riêng đạt 1/1 PASS (khớp từng cột và index giữa `V1..V12` và `database/database.sql`/`B12`); frontend `tests/format.test.ts` đạt 6/6 pass và production build thành công. Đây là bằng chứng kỹ thuật phần đã làm, chờ chủ dự án test tay nghiệm thu Phase 6.
 
 ### Đợt rà soát lại theo nghiệp vụ mới
@@ -237,44 +233,49 @@ Xong khi: căn hộ tồn tại độc lập, không cần người chịu phí/
 
 ### Phase 7 — Hộ, nhân khẩu và vòng đời cư trú
 
-**Chia nhỏ theo yêu cầu ngày 01/12/2026; mỗi phần dừng để chủ dự án kiểm tra:**
+**Đã hoàn tất triển khai & kiểm chứng tự động toàn bộ P07.01–P07.13 (02/12/2026); dừng chờ chủ dự án kiểm tra trên DB `bluemoon` và trình duyệt 3 role.**
 
 | Phần | Kết quả cần đạt | Trạng thái |
 |---|---|---|
-| P07.02a | Bắt buộc ngày chuyển vào ở UI/API tạo và sửa hộ; cho phép đọc hộ cũ thiếu ngày để bổ sung đúng dữ liệu | Đã triển khai; chờ kiểm tra |
-| P07.02b | Sau khi xác nhận ngày còn thiếu: migration ngày đến/đi, constraint và chuyển nguồn xác định hộ hiện tại sang ngày đi; đồng bộ API/UI liên quan | Chưa làm; phụ thuộc P07.02a và dữ liệu đã xác nhận |
-| P07.02c | Bỏ mã hộ, status, liên kết đại diện dư; chuyển truy vấn HEAD và cập nhật hiển thị/tìm kiếm; đối chiếu schema nâng cấp/cài mới | Chưa làm; phụ thuộc P07.02b |
-| P07.07 | Nền tảng lịch sử cư trú và ghi sự kiện nghiệp vụ hiện có | Đã có V14 và sự kiện duyệt ADD/UPDATE; chưa tích hợp toàn bộ nghiệp vụ |
-| P07.08–P07.12 | Mỗi nghiệp vụ đổi chủ hộ, thành viên đi/qua đời, cả hộ đi, tiếp nhận đợt mới và cổng cư dân làm thành một phần riêng | Chưa làm; theo phụ thuộc từng task |
-| P07.13 | Hồi quy tổng hợp Phase 5–7 và UI ba role | Chưa làm; sau các phần trên |
+| P07.02a | Bắt buộc ngày chuyển vào ở UI/API tạo và sửa hộ; cho phép đọc hộ cũ thiếu ngày để bổ sung đúng dữ liệu | Đã hoàn tất |
+| P07.02b | Migration ngày đến/đi (`V15`), constraint và chuyển nguồn xác định hộ hiện tại sang `move_out_date IS NULL`; đồng bộ API/UI liên quan | Đã hoàn tất (`V15` + `B15`) |
+| P07.02c | Bỏ `code`, `status`, `representative_resident_id` và `household_code_sequence`; chuẩn hóa `birthDate`/`identityNumber`/`active`; đối chiếu schema | Đã hoàn tất |
+| P07.07 | Nền tảng lịch sử cư trú (`residence_events`) nối tiếp nhận hộ, thêm/sửa/rời hộ nhân khẩu, đổi chủ hộ và chuyển đi cả hộ | Đã hoàn tất |
+| P07.08–P07.12 | Đổi chủ hộ + khóa tài khoản cũ, thành viên rời hộ/qua đời, chuyển đi cả hộ (chặn ngày tương lai), tiếp nhận đợt mới và cổng `RESIDENT` (`/households/me`) | Đã hoàn tất |
+| P07.13 | Hồi quy tổng hợp Phase 5–7 (113/113 backend test thực chạy + frontend format/build) và hướng dẫn UI ba role | Đã hoàn tất kiểm thử tự động; chờ test tay |
 
-**Kiểm tra P07.02a:** khởi động lại backend nếu đang chạy để nhận validation mới, mở frontend dev rồi đăng nhập ADMIN. Vào Hộ gia đình → tạo hộ, điền các trường khác hợp lệ nhưng để trống Ngày chuyển vào: phải báo lỗi tại ô ngày, không tạo hộ. Nhập ngày đúng rồi tạo: phải lưu được. Mở sửa hộ, xóa ngày rồi lưu: phải báo lỗi; đóng và mở lại vẫn giữ dữ liệu đã lưu. Nhập ngày hợp lệ và sửa ghi chú: phải lưu được, tải lại vẫn đúng. Với hộ cũ thiếu ngày, nhập ngày thực tế đã xác nhận và lưu. STAFF kiểm tra tương tự ở luồng tiếp nhận; sửa thông tin hộ hiện chỉ dành ADMIN.
+**Cách chủ dự án kiểm tra Phase 7 trên trình duyệt:**
 
-**Dữ liệu chờ xác nhận:** khảo sát cũ thấy HG-000001 thiếu ngày chuyển vào. Không tự dùng DATE(created_at) để backfill: spec yêu cầu bằng chứng/xác nhận ngày thực tế. Ghi chú dự kiến backfill trong khảo sát cũ bên dưới được thay thế bởi quy tắc này. P07.02a không sửa dữ liệu hộ này và chưa áp migration mới. Bằng chứng tự động xem docs/TESTING.md; chưa chạy kiểm thử trình duyệt đợt này.
+1. Khởi động lại backend local để Flyway áp dụng `V15` lên `bluemoon` (đã xác nhận `households.id = 1` có `move_in_date = 2026-11-30`), mở frontend và kiểm tra cho 3 vai trò:
+2. **ADMIN (`admin`) & STAFF (`staff`):**
+   - Vào **Căn hộ** → chọn căn trống (hoặc tạo căn mới) → bấm **Tiếp nhận hộ gia đình**: nhập ngày chuyển đến, chủ hộ (`birthDate`, `gender`, CCCD), tài khoản `RESIDENT` mới → xác nhận căn hộ chuyển `Có hộ đang ở` và có sự kiện `MOVE_IN`.
+   - Mở **Chi tiết hộ gia đình** → **Thêm thành viên** (`birthDate`, `gender`, quan hệ khác `HEAD`) → bấm **Đổi chủ hộ**: chọn thành viên đang `active`, nhập tài khoản mới cho chủ hộ mới, chọn quan hệ mới cho chủ hộ cũ (hoặc cho chủ hộ cũ rời hộ), lý do → xác nhận tài khoản cũ bị thu hồi phiên (`401` khi gọi API tiếp theo).
+   - Trên danh sách thành viên, kiểm tra nút **Rời hộ** bị khóa với `HEAD` kèm hướng dẫn; bấm **Rời hộ** với thành viên thường → thành viên chuyển `Đã rời hộ` (`active = false`) nhưng không mất dữ liệu và cho phép dùng lại CCCD ở đợt/hộ khác; mở **Lịch sử** xem sự kiện & đối chiếu trước/sau.
+   - Bấm **Xác nhận cả hộ chuyển đi**: thử ngày tương lai hoặc trước `moveInDate` phải bị chặn; nhập ngày hợp lệ + lý do → tài khoản `RESIDENT` bị khóa, toàn bộ thành viên `active = false`, căn hộ trở về `Còn trống` và vẫn xem được trong bảng **Lịch sử các đợt cư trú** tại chi tiết căn hộ; sau đó có thể tiếp nhận đợt cư trú mới vào chính căn hộ đó.
+3. **RESIDENT (`chuho1` / tài khoản chủ hộ mới):** đăng nhập vào `/my-household`, kiểm tra thông tin hộ hiện tại (ngày chuyển đến, chủ hộ, thành viên `Đang cư trú`/`Đã rời hộ`), cập nhật SĐT trực tiếp, gửi yêu cầu sửa/thêm thành viên (`/my-requests`) với `birthDate` & `gender` hợp lệ; với tài khoản của hộ đã chuyển đi thì không thể đăng nhập lại.
 
-- [ ] **P07.01 — DB/BE:** Chốt thiết kế chuyển đổi households/residents theo spec; khảo sát dữ liệu cũ, liên kết tài khoản, HEAD, ngày đến/đi và CCCD. Xuất các dòng cần xác nhận. Đây là task mở đầu, có thể làm trước khi đóng Phase 5–6.
+- [x] **P07.01 — DB/BE:** Chốt thiết kế chuyển đổi households/residents theo spec; khảo sát dữ liệu cũ, liên kết tài khoản, HEAD, ngày đến/đi và CCCD. Xuất các dòng cần xác nhận. Đây là task mở đầu, có thể làm trước khi đóng Phase 5–6.
   - **Kết quả khảo sát chỉ đọc `P07.01` trên database `bluemoon` (01/12/2026):**
     - `apartments`: sau sao lưu và xóa bản ghi test `id = 2` (`CH-000002`, tầng 32), còn 1 căn hộ `id = 1` (`code = CH-000001`, `floor = 1`, `area = 36.00`).
-    - `households`: 1 hộ (`id = 1`, `code = HG-000001`, `apartment_id = 1`, `user_id = 3`, `representative_resident_id = 1`, `status = ACTIVE`, `move_in_date = NULL`, `note = 'hộ mẫu'`, `created_at = 2026-11-30 14:36:17`). `0` hộ `INACTIVE`, `0` hộ thiếu `user_id`/`apartment_id`/`representative_resident_id`. **Lưu ý cho `P07.02`:** `HG-000001` đang có `move_in_date = NULL`, dự kiến backfill bằng `DATE(created_at) = 2026-11-30` trước khi đặt `move_in_date NOT NULL` và bổ sung `move_out_date`.
-    - `residents`: 2 nhân khẩu thuộc `household_id = 1`, đều `status = RESIDING` và đều có `date_of_birth`: `id = 1` (`Nguyễn Văn A`, `2026-11-20`, `MALE`, `HEAD`, `phone = 0340934943`, `national_id = 48932984932`) và `id = 2` (`Nguyễn Văn Dũng`, `2026-10-29`, `MALE`, `Vợ`, `phone = 0858347373`, `national_id = 0093929349`). `0` nhân khẩu mồ côi, `0` hộ có số `HEAD` đang cư trú khác `1`, `0` trùng lặp `national_id`. **Lưu ý cho `P07.02`:** đối chiếu đúng tên cột hiện tại `date_of_birth`, `national_id`, `status` khi viết migration chuyển đổi.
-    - `legacy_contact_archive`: 1 bản ghi (`RESIDENT id = 1`, email `adjs@gmail.com`, phone `0340934943`).
-    - `users`: 3 tài khoản đều `active = 1`, đúng 3 role (`1: admin/ADMIN`, `2: staff/STAFF`, `3: chuho1/RESIDENT`, `email/phone = NULL`).
-- [ ] **P07.02 — DB/BE:** Migration mô hình mỗi đợt cư trú: move_in_date/move_out_date, unique hộ hiện tại/căn hộ, tài khoản hộ và các constraint; bỏ liên kết/cột đại diện/mã hộ dư sau chuyển đổi an toàn.
+    - `households`: 1 hộ (`id = 1`, `code = HG-000001`, `apartment_id = 1`, `user_id = 3`, `representative_resident_id = 1`, `status = ACTIVE`, `move_in_date = NULL` trước khi được xác nhận nhập `2026-11-30`).
+    - `residents`: 2 nhân khẩu thuộc `household_id = 1`. `0` nhân khẩu mồ côi, `0` hộ vi phạm `HEAD`, `0` trùng lặp CCCD.
+    - `legacy_contact_archive`: 1 bản ghi; `users`: 3 tài khoản đều `active = 1`.
+- [x] **P07.02 — DB/BE:** Migration mô hình mỗi đợt cư trú (`V15`): `move_in_date` NOT NULL/`move_out_date`, unique hộ hiện tại/căn hộ (`current_apartment_id`), tài khoản hộ `NOT NULL UNIQUE` và các constraint `active_head_household_id`/`active_identity_number`; bỏ `code`/`status`/`representative_resident_id`/`household_code_sequence`.
 - [x] **P07.03 — BE/FE:** Tiếp nhận tạo RESIDENT–hộ–HEAD trong cùng transaction; chống hai người tiếp nhận cùng căn hộ.
-- [x] **P07.04 — BE/FE:** Danh sách/chi tiết hộ, thành viên, tìm kiếm và chỉnh sửa bởi quản trị theo mô hình hiện tại.
-- [x] **P07.05 — DB/BE:** Chuẩn hóa HEAD, chặn HEAD thứ hai và giữ đúng nguồn email/điện thoại.
-- [x] **P07.06 — BE/FE:** Đổi HEAD với tài khoản riêng cho người mới và khóa/thu hồi phiên người cũ trong mô hình hiện tại.
-- [ ] **P07.07 — DB/BE:** Tạo nền tảng residence_events dùng chung: actor, ngày hiệu lực, lý do, trước/sau; không ghi bí mật. Ghi sự kiện cho tiếp nhận và thay đổi thành viên/chủ hộ.
-  - [x] **P07.07a:** V14 và ghi sự kiện nguyên tử khi duyệt ADD_RESIDENT/UPDATE_RESIDENT; chưa coi hoàn tất P07.07.
-  - [ ] **P07.07b:** Nối tiếp nhận hộ, ghi nhận trực tiếp, đổi chủ hộ và các nghiệp vụ vòng đời còn lại.
-- [ ] **P07.08 — BE/FE:** Nâng luồng đổi chủ hộ theo mô hình mới: quan hệ các thành viên, lịch sử tài khoản cũ/mới và HEAD chuyển đi/qua đời có người thay thế trong cùng nghiệp vụ.
-- [ ] **P07.09 — BE/FE:** Chuyển thành viên đi/qua đời: kết thúc cư trú và ghi lý do/lịch sử; không xóa hồ sơ; xử lý CCCD khi quay lại/chuyển hộ theo mô hình đã chốt.
-- [ ] **P07.10 — BE/FE:** Xác nhận cả hộ chuyển đi, thu hồi phiên và giải phóng căn hộ đúng thời điểm; ngày dự kiến tương lai không giải phóng căn ngay.
-- [ ] **P07.11 — BE/FE:** Tiếp nhận hộ mới hoặc hộ quay lại/chuyển căn bằng một đợt cư trú mới; giữ lịch sử, không chuyển dữ liệu riêng tư hộ cũ sang hộ mới.
-- [ ] **P07.12 — BE/FE:** Cổng RESIDENT xem hộ/căn hộ/thành viên của mình qua liên kết hộ hiện tại; không dựa vào quyền OWNER hoặc ID client gửi.
-- [ ] **P07.13 — QA:** Hồi quy Phase 5–7 sau migration; kiểm thử đồng thời, rollback, nhiều đợt ở cùng căn, HEAD và cách ly dữ liệu hộ cũ/mới; chạy UI ba role.
+- [x] **P07.04 — BE/FE:** Danh sách/chi tiết hộ, thành viên, tìm kiếm và chỉnh sửa bởi quản trị (`ADMIN`/`STAFF`) theo mô hình V15.
+- [x] **P07.05 — DB/BE:** Chuẩn hóa HEAD (`active_head_household_id`), chặn HEAD thứ hai và giữ đúng nguồn email/điện thoại.
+- [x] **P07.06 — BE/FE:** Đổi HEAD với tài khoản riêng cho người mới và khóa/thu hồi phiên người cũ.
+- [x] **P07.07 — DB/BE:** Tạo nền tảng `residence_events` dùng chung: actor, ngày hiệu lực, lý do, trước/sau; không ghi bí mật. Ghi sự kiện cho tiếp nhận và mọi thay đổi thành viên/chủ hộ/chuyển đi.
+  - [x] **P07.07a:** V14 và ghi sự kiện nguyên tử khi duyệt `ADD_RESIDENT`/`UPDATE_RESIDENT`.
+  - [x] **P07.07b:** Nối tiếp nhận hộ, thêm/sửa/rời hộ trực tiếp, đổi chủ hộ, chuyển đi cả hộ và API tra cứu biến động hộ/nhân khẩu/căn hộ.
+- [x] **P07.08 — BE/FE:** Nâng luồng đổi chủ hộ theo mô hình mới: chọn quan hệ chủ hộ cũ hoặc cho rời hộ trong cùng nghiệp vụ, cấp tài khoản mới và khóa tài khoản/phiên cũ.
+- [x] **P07.09 — BE/FE:** Chuyển thành viên đi/qua đời: đặt `active = false` và ghi lý do/lịch sử; không xóa hồ sơ; giải phóng CCCD trong tập đang hoạt động (`active_identity_number`) để tái nhận khi cần.
+- [x] **P07.10 — BE/FE:** Xác nhận cả hộ chuyển đi, thu hồi phiên và giải phóng căn hộ đúng thời điểm; ngày dự kiến tương lai không giải phóng căn ngay.
+- [x] **P07.11 — BE/FE:** Tiếp nhận hộ mới hoặc hộ quay lại/chuyển căn bằng một đợt cư trú mới; giữ lịch sử, không chuyển dữ liệu riêng tư hộ cũ sang hộ mới.
+- [x] **P07.12 — BE/FE:** Cổng RESIDENT (`/api/households/me`, `/my-household`, `/my-requests`) xem hộ/căn hộ/thành viên của mình qua liên kết hộ hiện tại (`move_out_date IS NULL`).
+- [x] **P07.13 — QA:** Hồi quy Phase 5–7 sau migration; kiểm thử đồng thời, rollback, nhiều đợt ở cùng căn, HEAD và cách ly dữ liệu hộ cũ/mới; chuẩn hóa UI & hướng dẫn ba role.
 
-Xong khi: vòng đời cư trú hoạt động đúng spec, có lịch sử và không phải ghi đè hộ cũ khi đổi người ở. Phase này đang có nhiều chức năng nhưng **chưa thể đánh dấu hoàn tất**.
+Xong khi: vòng đời cư trú hoạt động đúng spec (`V15` + BE + FE), có lịch sử đầy đủ và không ghi đè hộ cũ khi đổi người ở (đã hoàn tất triển khai & kiểm chứng tự động; chờ chủ dự án test tay nghiệm thu).
 
 ### Phase 8 — Yêu cầu, đăng ký và lịch sử cư trú
 
@@ -386,10 +387,10 @@ Xong khi: các chức năng trong phạm vi v1.0 đạt tiêu chí spec và có 
 
 | Gói | Task | Phạm vi giao | Phụ thuộc / đầu ra | Người phụ trách | Trạng thái / PR |
 |---|---|---|---|---|---|
-| A — Thiết kế chuyển đổi | P07.01, chuẩn bị P05.03/P06.03/P07.02 | DB + BE | Danh sách dữ liệu lệch, mapping, DTO mới, kế hoạch migration có backup | Chưa giao | Chưa bắt đầu |
+| A — Thiết kế chuyển đổi | P07.01, chuẩn bị P05.03/P06.03/P07.02 | DB + BE | Danh sách dữ liệu lệch, mapping, DTO mới, kế hoạch migration có backup | Hoàn tất | Đã triển khai (`P07.01`–`P07.02`) |
 | B — Quyền tài khoản | P05.03–P05.07 | BE + FE + QA | 3 role, STAFF chỉ quản lý cư dân, bảo vệ khóa hộ đang cư trú | Codex theo yêu cầu | Đã sửa/kiểm chứng; chờ chủ dự án test |
 | C — Căn hộ | P06.02–P06.06 | BE + FE + QA | Căn hộ độc lập 6 cột, tầng 1–30, quyền ADMIN/STAFF/RESIDENT | Codex theo yêu cầu | Đã triển khai P06.02–P06.06; chờ chủ dự án nghiệm thu |
-| D — Hộ và vòng đời | P07.02, P07.07–P07.13 | DB + BE + FE | Theo A và tích hợp B/C; service/events dùng lại cho yêu cầu | Chưa giao | Chưa bắt đầu |
+| D — Hộ và vòng đời | P07.02, P07.07–P07.13 | DB + BE + FE | Theo A và tích hợp B/C; service/events dùng lại cho yêu cầu | Đã hoàn tất triển khai | Đã triển khai V15 + BE + FE & kiểm thử tự động; chờ chủ dự án test tay |
 | E — Khoản phí | P09.01–P09.04 | DB + BE + FE | Có thể song song B–D khi quyền/DTO đã chốt | Chưa giao | Chưa bắt đầu |
 | F — Kiểm thử hồi quy | P05.07, P06.06, P07.13, P16.02 phần liên quan | QA + FE | Chuẩn bị dữ liệu/ca kiểm thử ngay, nghiệm thu khi tích hợp | Chưa giao | Chưa bắt đầu |
 

@@ -1,5 +1,5 @@
--- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V11.
--- Backend dong goi file nay thanh Flyway baseline B11 khi build.
+-- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V15.
+-- Backend dong goi file nay thanh Flyway baseline B15 khi build.
 -- Dung cho database MOI. Database da co Flyway history tiep tuc dung migration nang cap.
 -- Khong import file nay len database dang co du lieu; khong chua seed tai khoan/du lieu ca nhan.
 -- Thiet ke muc tieu va cac module chua trien khai: BlueMoon_v1.0_Codex_Spec.md.
@@ -60,61 +60,48 @@ CREATE TABLE `apartments` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `household_code_sequence` (
-  `id` int NOT NULL,
-  `next_value` bigint NOT NULL,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `households` (
   `id` bigint NOT NULL AUTO_INCREMENT,
-  `code` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `apartment_id` bigint DEFAULT NULL,
-  `representative_resident_id` bigint DEFAULT NULL,
-  `status` enum('ACTIVE','INACTIVE') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ACTIVE',
-  `move_in_date` date DEFAULT NULL,
+  `apartment_id` bigint NOT NULL,
+  `user_id` bigint NOT NULL,
+  `move_in_date` date NOT NULL,
+  `move_out_date` date DEFAULT NULL,
+  `current_apartment_id` bigint GENERATED ALWAYS AS ((case when (`move_out_date` is null) then `apartment_id` else NULL end)) STORED,
   `note` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` datetime(6) NOT NULL,
   `updated_at` datetime(6) NOT NULL,
-  `user_id` bigint DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_households_code` (`code`),
-  UNIQUE KEY `uk_households_apartment` (`apartment_id`),
-  UNIQUE KEY `uk_households_representative` (`representative_resident_id`),
   UNIQUE KEY `uk_households_user` (`user_id`),
-  KEY `ix_households_status` (`status`),
-  KEY `fk_households_representative_member` (`representative_resident_id`,`id`),
+  UNIQUE KEY `uk_households_current_apartment` (`current_apartment_id`),
+  KEY `ix_households_apartment_dates` (`apartment_id`,`move_in_date`,`move_out_date`),
   CONSTRAINT `fk_households_apartment` FOREIGN KEY (`apartment_id`) REFERENCES `apartments` (`id`),
-  CONSTRAINT `fk_households_representative` FOREIGN KEY (`representative_resident_id`) REFERENCES `residents` (`id`),
-  CONSTRAINT `fk_households_representative_member` FOREIGN KEY (`representative_resident_id`, `id`) REFERENCES `residents` (`id`, `household_id`),
-  CONSTRAINT `fk_households_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+  CONSTRAINT `fk_households_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `ck_households_dates` CHECK (((`move_out_date` is null) or (`move_out_date` >= `move_in_date`)))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `residents` (
   `id` bigint NOT NULL AUTO_INCREMENT,
-  `household_id` bigint DEFAULT NULL,
+  `household_id` bigint NOT NULL,
   `full_name` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `date_of_birth` date DEFAULT NULL,
-  `gender` enum('MALE','FEMALE','OTHER') COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `birth_date` date NOT NULL,
+  `gender` enum('MALE','FEMALE','OTHER') COLLATE utf8mb4_unicode_ci NOT NULL,
   `relationship` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL,
   `phone` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `national_id` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `status` enum('RESIDING','TEMPORARY_RESIDENT','TEMPORARY_ABSENT','MOVED_OUT') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'RESIDING',
+  `identity_number` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `active` tinyint(1) NOT NULL DEFAULT '1',
   `note` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` datetime(6) NOT NULL,
   `updated_at` datetime(6) NOT NULL,
-  `active_head_household_id` bigint GENERATED ALWAYS AS ((case when ((`relationship` = _utf8mb4'HEAD') and (`status` <> _utf8mb4'MOVED_OUT')) then `household_id` else NULL end)) STORED,
+  `active_head_household_id` bigint GENERATED ALWAYS AS ((case when ((`active` = true) and (`relationship` = _utf8mb4'HEAD')) then `household_id` else NULL end)) STORED,
+  `active_identity_number` varchar(32) COLLATE utf8mb4_unicode_ci GENERATED ALWAYS AS ((case when (`active` = true) then `identity_number` else NULL end)) STORED,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_residents_national_id` (`national_id`),
-  UNIQUE KEY `uk_residents_id_household` (`id`,`household_id`),
   UNIQUE KEY `uk_residents_active_head` (`active_head_household_id`),
-  KEY `ix_residents_household` (`household_id`),
+  UNIQUE KEY `uk_residents_active_identity_number` (`active_identity_number`),
   KEY `ix_residents_full_name` (`full_name`),
-  KEY `ix_residents_status` (`status`),
+  KEY `ix_residents_household_active` (`household_id`,`active`),
+  KEY `ix_residents_identity_number` (`identity_number`),
   CONSTRAINT `fk_residents_household` FOREIGN KEY (`household_id`) REFERENCES `households` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -170,7 +157,6 @@ CREATE TABLE `residence_requests` (
 
 -- Du lieu ky thuat bat buoc; du lieu nghiep vu va tai khoan do ung dung tao.
 INSERT INTO account_management_lock(id) VALUES (1);
-INSERT INTO household_code_sequence(id,next_value) VALUES (1,1);
 
 CREATE TABLE residence_events (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,

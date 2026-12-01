@@ -64,11 +64,10 @@ public class SecurityConfig {
                     requests.requestMatchers("/api/users", "/api/users/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/apartments", "/api/apartments/**").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
                     requests.requestMatchers("/api/apartments", "/api/apartments/**").hasAnyRole("ADMIN", "STAFF");
-                    requests.requestMatchers("/api/households/apartment-candidates").hasRole("ADMIN");
-                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/households", "/api/households/**").hasAnyRole("ADMIN", "STAFF");
-                    requests.requestMatchers("/api/households", "/api/households/**").hasRole("ADMIN");
-                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/residents", "/api/residents/**").hasAnyRole("ADMIN", "STAFF");
-                    requests.requestMatchers("/api/residents", "/api/residents/**").hasRole("ADMIN");
+                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/households/me").hasRole("RESIDENT");
+                    requests.requestMatchers("/api/households/apartment-candidates").hasAnyRole("ADMIN", "STAFF");
+                    requests.requestMatchers("/api/households", "/api/households/**").hasAnyRole("ADMIN", "STAFF");
+                    requests.requestMatchers("/api/residents", "/api/residents/**").hasAnyRole("ADMIN", "STAFF");
                     if (environment.acceptsProfiles(Profiles.of("dev"))) {
                         requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/dev/overview").permitAll();
                     }

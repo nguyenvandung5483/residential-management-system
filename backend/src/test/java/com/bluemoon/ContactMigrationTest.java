@@ -44,7 +44,7 @@ class ContactMigrationTest {
             sql.executeUpdate("insert into residence_requests(household_id,resident_id,request_data,before_snapshot,reason,requested_by) values(100001,100001,JSON_OBJECT('fullName','Head'),JSON_OBJECT('fullName','Head'),'Legacy pending update',100001)");
             sql.executeUpdate("insert into users(username,password_hash,full_name,role,active,auth_version,created_at,updated_at) values('unresolved_owner','test-only','Unresolved legacy account','OWNER',true,0,now(6),now(6))");
         }
-        assertThatThrownBy(() -> Flyway.configure().dataSource(url,user,password).load().migrate())
+        assertThatThrownBy(() -> Flyway.configure().dataSource(url,user,password).target("11").load().migrate())
                 .hasStackTraceContaining("Resolve legacy OWNER accounts");
         try (var connection = DriverManager.getConnection(url,user,password); var sql = connection.createStatement()) {
             try (var row = sql.executeQuery("select role from users where username='unresolved_owner'")) {
@@ -54,20 +54,33 @@ class ContactMigrationTest {
             sql.executeUpdate("update users set role='RESIDENT',auth_version=auth_version+1 where username='unresolved_owner'");
         }
         Flyway.configure().dataSource(url,user,password).load().repair();
+        Flyway.configure().dataSource(url,user,password).target("14").load().migrate();
+        // V15 requires explicit move_in_date, date_of_birth, and gender instead of guessing defaults.
+        assertThatThrownBy(() -> Flyway.configure().dataSource(url,user,password).load().migrate())
+                .hasStackTraceContaining("Resolve households missing apartment_id, user_id, or move_in_date before applying V15");
+        try (var connection = DriverManager.getConnection(url,user,password); var sql = connection.createStatement()) {
+            sql.executeUpdate("update households set move_in_date='2026-01-01' where id=100001");
+            sql.executeUpdate("update residents set date_of_birth='1990-01-01',gender='MALE' where id=100001");
+            sql.executeUpdate("update residents set date_of_birth='2015-05-05',gender='FEMALE' where id=100002");
+        }
+        Flyway.configure().dataSource(url,user,password).load().repair();
         Flyway.configure().dataSource(url,user,password).load().migrate();
         try (var connection = DriverManager.getConnection(url,user,password); var sql=connection.createStatement()) {
-            try (var rows=sql.executeQuery("select u.phone,u.email,h.user_id,r.phone,r.relationship from users u join households h on h.user_id=u.id join residents r on r.id=h.representative_resident_id where u.id=100001")) {
+            try (var rows=sql.executeQuery("select u.phone,u.email,h.user_id,h.move_in_date,h.move_out_date,r.phone,r.relationship,r.active from users u join households h on h.user_id=u.id join residents r on r.household_id=h.id and r.relationship='HEAD' and r.active=true where u.id=100001")) {
                 assertThat(rows.next()).isTrue();
                 assertThat(rows.getString(1)).isNull();
                 assertThat(rows.getString(2)).isEqualTo("account@example.test");
                 assertThat(rows.getLong(3)).isEqualTo(100001L);
-                assertThat(rows.getString(4)).isEqualTo("0900000001");
-                assertThat(rows.getString(5)).isEqualTo("HEAD");
+                assertThat(rows.getString(4)).isEqualTo("2026-01-01");
+                assertThat(rows.getString(5)).isNull();
+                assertThat(rows.getString(6)).isEqualTo("0900000001");
+                assertThat(rows.getString(7)).isEqualTo("HEAD");
+                assertThat(rows.getBoolean(8)).isTrue();
             }
             try (var rows=sql.executeQuery("select count(*) from legacy_contact_archive")) {
                 rows.next(); assertThat(rows.getInt(1)).isEqualTo(3);
             }
-            try (var rows=sql.executeQuery("select count(*) from residents")) {
+            try (var rows=sql.executeQuery("select count(*) from residents where active=true")) {
                 rows.next(); assertThat(rows.getInt(1)).isEqualTo(2);
             }
             assertThatThrownBy(() -> sql.executeUpdate("update users set phone='0900000002' where id=100001")).isInstanceOf(java.sql.SQLException.class);
@@ -79,7 +92,7 @@ class ContactMigrationTest {
                 assertThat(rows.getLong(3)).isEqualTo(100001L);
                 assertThat(rows.getString(4)).isEqualTo("Legacy pending update");
             }
-            // B14 is the current schema; it must match the historical upgrade path.
+            // B15 is the current schema; it must match the historical upgrade path.
             try (var baseline = DriverManager.getConnection(System.getenv("TEST_DB_URL"), user, password)) {
                 assertThat(schemaColumns(baseline)).isEqualTo(schemaColumns(connection));
                 assertThat(schemaKeys(baseline)).isEqualTo(schemaKeys(connection));

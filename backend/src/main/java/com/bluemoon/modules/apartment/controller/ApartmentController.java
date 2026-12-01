@@ -31,6 +31,8 @@ public class ApartmentController {
     public ApartmentService.Statistics statistics(@AuthenticationPrincipal SessionUser actor) { return apartments.statistics(actor); }
     @GetMapping("/{id}/residence-history")
     public java.util.List<ApartmentService.ResidenceHistory> history(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id) { return apartments.history(actor, id); }
+    @GetMapping("/{id}/events")
+    public java.util.List<com.bluemoon.modules.household.dto.ResidenceEventResponse> events(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id) { return apartments.events(actor, id); }
     @PostMapping
     public ResponseEntity<ApartmentResponse> create(@AuthenticationPrincipal SessionUser actor, @Valid @RequestBody ApartmentRequest body) {
         var result = apartments.create(actor, body);

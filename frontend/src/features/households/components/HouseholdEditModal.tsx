@@ -4,6 +4,7 @@ import { api, ApiError } from '../../../lib/api'
 import { Modal } from '../../../components/ui/Modal'
 import { Input } from '../../../components/ui/Input'
 import { Button } from '../../../components/ui/Button'
+import { householdTitle } from '../types'
 import type { Household, HouseholdDetail } from '../types'
 
 type Props = {
@@ -39,7 +40,7 @@ export function HouseholdEditModal({ household, onClose, onSaved }: Props) {
         method: 'PUT',
         headers: { [csrf.headerName]: csrf.token },
         body: JSON.stringify({
-          moveInDate: moveInDate || null,
+          moveInDate,
           note: note.trim() || null,
         }),
       })
@@ -54,14 +55,14 @@ export function HouseholdEditModal({ household, onClose, onSaved }: Props) {
   }
 
   return (
-    <Modal open title={`Sửa hộ gia đình ${household.code}`} onClose={onClose} busy={busy} initialFocus={firstInput}>
+    <Modal open title={`Sửa thông tin — ${householdTitle(household)}`} onClose={onClose} busy={busy} initialFocus={firstInput}>
       <form id="household-edit-form" onSubmit={submit} noValidate aria-busy={busy}>
         <div className="apartment-form-fields">
           <div className="apartment-form-row">
-            <Input id="household-edit-code" label="Mã hộ" value={household.code} readOnly />
-            <Input id="household-edit-apartment" label="Căn hộ hiện tại" value={household.apartment?.code || 'Chưa gắn căn hộ'} readOnly />
+            <Input id="household-edit-apartment" label="Căn hộ" value={`${household.apartment.code} (Tầng ${household.apartment.floor})`} readOnly />
+            <Input id="household-edit-head" label="Chủ hộ hiện tại" value={household.representative?.fullName || 'Chưa ghi nhận'} readOnly />
           </div>
-          <p className="ui-hint">Không thể đổi căn hộ trong biểu mẫu cập nhật thông tin hộ. Thao tác chuyển căn hộ thuộc nghiệp vụ biến động cư trú.</p>
+          <p className="ui-hint">Mỗi bản ghi hộ đại diện cho một đợt cư trú tại căn hộ. Thao tác kết thúc cư trú dùng nút “Xác nhận cả hộ chuyển đi”.</p>
           <Input id="household-edit-moveInDate" ref={firstInput} label="Ngày chuyển vào" type="date" required
             value={moveInDate} disabled={busy} error={fields.moveInDate}
             onChange={event => { setMoveInDate(event.target.value); setFields(c => ({ ...c, moveInDate: undefined })); setError('') }} />

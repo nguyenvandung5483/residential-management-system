@@ -54,17 +54,16 @@ class ApartmentIntegrationTest {
 
     @AfterEach
     void cleanup() {
-        jdbc.update("update households h join apartments a on h.apartment_id = a.id set h.representative_resident_id = null where left(a.code, ?) = ?",
+        jdbc.update("delete e from residence_events e join households h on e.household_id = h.id join apartments a on h.apartment_id = a.id where left(a.code, ?) = ?",
                 prefix.length(), prefix);
-        jdbc.update("update households set representative_resident_id = null where left(code, ?) = ?",
+        jdbc.update("delete e from residence_events e join apartments a on e.apartment_id = a.id where left(a.code, ?) = ?",
+                prefix.length(), prefix);
+        jdbc.update("delete q from residence_requests q join households h on q.household_id = h.id join apartments a on h.apartment_id = a.id where left(a.code, ?) = ?",
                 prefix.length(), prefix);
         jdbc.update("delete r from residents r join households h on r.household_id = h.id join apartments a on h.apartment_id = a.id where left(a.code, ?) = ?",
                 prefix.length(), prefix);
-        jdbc.update("delete r from residents r join households h on r.household_id = h.id where left(h.code, ?) = ?",
-                prefix.length(), prefix);
         jdbc.update("delete h from households h join apartments a on h.apartment_id = a.id where left(a.code, ?) = ?",
                 prefix.length(), prefix);
-        jdbc.update("delete from households where left(code, ?) = ?", prefix.length(), prefix);
         jdbc.update("delete from apartments where left(code, ?) = ?", prefix.length(), prefix);
         jdbc.update("delete from users where left(username, ?) = ?", prefix.length(), prefix);
     }
@@ -82,22 +81,21 @@ class ApartmentIntegrationTest {
         return jdbc.queryForMap("select * from apartments where code=?", prefix + suffix);
     }
 
-    private Long createActiveHouseholdWithResidentAccount(String suffix, Long apartmentId, String householdStatus) {
+    private Long createActiveHouseholdWithResidentAccount(String suffix, Long apartmentId, boolean active) {
         String username = prefix + "_RES_" + suffix;
         jdbc.update("insert into users (username,password_hash,full_name,role,active,auth_version,created_at,updated_at) "
                 + "values (?,?,'Resident User','RESIDENT',true,0,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",
                 username, encoder.encode("Resident-Test-Only-2026"));
         Long userId = jdbc.queryForObject("select id from users where username=?", Long.class, username);
-        String hhCode = prefix + "H" + suffix;
-        jdbc.update("insert into households (code,apartment_id,user_id,status,created_at,updated_at) "
+        String moveInDate = active ? "2026-11-01" : "2025-01-10";
+        String moveOutDate = active ? null : "2025-12-01";
+        jdbc.update("insert into households (apartment_id,user_id,move_in_date,move_out_date,created_at,updated_at) "
                 + "values (?,?,?,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",
-                hhCode, apartmentId, userId, householdStatus);
-        Long hhId = jdbc.queryForObject("select id from households where code=?", Long.class, hhCode);
-        jdbc.update("insert into residents (household_id,full_name,relationship,phone,status,created_at,updated_at) "
-                + "values (?,?,'HEAD','0901112233','RESIDING',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",
-                hhId, "Chủ hộ " + suffix);
-        Long repId = jdbc.queryForObject("select id from residents where household_id=? and relationship='HEAD'", Long.class, hhId);
-        jdbc.update("update households set representative_resident_id=? where id=?", repId, hhId);
+                apartmentId, userId, moveInDate, moveOutDate);
+        Long hhId = jdbc.queryForObject("select id from households where user_id=?", Long.class, userId);
+        jdbc.update("insert into residents (household_id,full_name,birth_date,gender,relationship,phone,active,created_at,updated_at) "
+                + "values (?,?,'1990-01-01','MALE','HEAD','0901112233',?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",
+                hhId, "Chủ hộ " + suffix, active);
         return userId;
     }
 
@@ -126,10 +124,9 @@ class ApartmentIntegrationTest {
     void managementStatisticsAndHistoryUseRealHouseholdsAndExcludeResidentAccess() throws Exception {
         var baseline = mapper.readTree(mvc.perform(get("/api/apartments/statistics").session(admin))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        createActiveHouseholdWithResidentAccount("HISTORY", id("A"), "INACTIVE");
+        createActiveHouseholdWithResidentAccount("HISTORY", id("A"), false);
         Long oldHousehold = jdbc.queryForObject("select id from households where apartment_id=?", Long.class, id("A"));
-        createActiveHouseholdWithResidentAccount("CURRENT", id("B"), "ACTIVE");
-        jdbc.update("update households set move_in_date='2025-01-10' where id=?", oldHousehold);
+        createActiveHouseholdWithResidentAccount("CURRENT", id("B"), true);
         for (var session : List.of(admin, staff)) {
             mvc.perform(get("/api/apartments/statistics").session(session))
                     .andExpect(status().isOk())
@@ -141,7 +138,7 @@ class ApartmentIntegrationTest {
                     .andExpect(jsonPath("$[0].id").value(oldHousehold.toString()))
                     .andExpect(jsonPath("$[0].headName").value("Chủ hộ HISTORY"))
                     .andExpect(jsonPath("$[0].moveInDate").value("2025-01-10"))
-                    .andExpect(jsonPath("$[0].moveOutDate").isEmpty())
+                    .andExpect(jsonPath("$[0].moveOutDate").value("2025-12-01"))
                     .andExpect(jsonPath("$[0].current").value(false));
             mvc.perform(get("/api/apartments/" + id("B") + "/residence-history").session(session))
                     .andExpect(status().isOk()).andExpect(jsonPath("$[0].current").value(true));
@@ -155,7 +152,7 @@ class ApartmentIntegrationTest {
 
     @Test
     void adminAndStaffListFilterAndReadDetailsWithStringIdAndOccupancy() throws Exception {
-        createActiveHouseholdWithResidentAccount("OCC", id("A"), "ACTIVE");
+        createActiveHouseholdWithResidentAccount("OCC", id("A"), true);
 
         for (var session : List.of(admin, staff)) {
             mvc.perform(get("/api/apartments").session(session).param("q", prefix).param("size", "1"))
@@ -189,7 +186,7 @@ class ApartmentIntegrationTest {
 
     @Test
     void inactiveHouseholdLeavesApartmentVacantWithoutLeakingOldRepresentative() throws Exception {
-        createActiveHouseholdWithResidentAccount("OLD", id("B"), "INACTIVE");
+        createActiveHouseholdWithResidentAccount("OLD", id("B"), false);
 
         mvc.perform(get("/api/apartments").session(staff).param("q", prefix + "B").param("occupancy", "VACANT"))
                 .andExpect(status().isOk())
@@ -250,10 +247,10 @@ class ApartmentIntegrationTest {
 
     @Test
     void residentCanOnlyReadOwnActiveApartmentAndCannotMutateOrAccessOthers() throws Exception {
-        createActiveHouseholdWithResidentAccount("RESA", id("A"), "ACTIVE");
-        createActiveHouseholdWithResidentAccount("RESB", id("B"), "ACTIVE");
+        createActiveHouseholdWithResidentAccount("RESA", id("A"), true);
+        createActiveHouseholdWithResidentAccount("RESB", id("B"), true);
         insert("INACT", 3, "65.00");
-        createActiveHouseholdWithResidentAccount("RES_OLD", id("INACT"), "INACTIVE");
+        createActiveHouseholdWithResidentAccount("RES_OLD", id("INACT"), false);
 
         MockHttpSession residentA = login(prefix + "_RES_RESA", "Resident-Test-Only-2026");
         MockHttpSession residentOld = login(prefix + "_RES_RES_OLD", "Resident-Test-Only-2026");

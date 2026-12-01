@@ -21,36 +21,52 @@ public record ApartmentDetailResponse(
 
     public record HouseholdDetail(
             String id,
-            String code,
-            String status,
+            boolean active,
             LocalDate moveInDate,
+            LocalDate moveOutDate,
+            int memberCount,
             String note,
-            long memberCount,
             ApartmentResponse.RepresentativeSummary representative,
             List<ResidentResponse> members) {}
 
-    public static ApartmentDetailResponse from(Apartment apartment, Household household, List<Resident> memberEntities) {
-        ApartmentResponse base = ApartmentResponse.from(apartment, household, memberEntities.size());
-        HouseholdDetail householdDetail = !base.occupied() ? null : new HouseholdDetail(
-                base.household().id(),
-                base.household().code(),
-                base.household().status(),
-                base.household().moveInDate(),
-                household.getNote(),
-                memberEntities.size(),
-                base.household().representative(),
-                memberEntities.stream().map(ResidentResponse::from).toList()
-        );
+    public static ApartmentDetailResponse from(
+            Apartment apartment,
+            Household household,
+            Resident representative,
+            List<ResidentResponse> members) {
+        HouseholdDetail detail = toHouseholdDetail(household, representative, members);
+        boolean isOccupied = detail != null;
         return new ApartmentDetailResponse(
-                base.id(),
-                base.code(),
-                base.floor(),
-                base.area(),
-                base.occupied(),
-                base.occupancyStatus(),
-                householdDetail,
-                base.createdAt(),
-                base.updatedAt()
+                apartment.getId().toString(),
+                apartment.getCode(),
+                apartment.getFloor(),
+                apartment.getArea().toPlainString(),
+                isOccupied,
+                isOccupied ? "OCCUPIED" : "VACANT",
+                detail,
+                apartment.getCreatedAt(),
+                apartment.getUpdatedAt()
+        );
+    }
+
+    private static HouseholdDetail toHouseholdDetail(Household household, Resident representative, List<ResidentResponse> members) {
+        if (!ApartmentResponse.isResiding(household)) {
+            return null;
+        }
+        return new HouseholdDetail(
+                household.getId().toString(),
+                true,
+                household.getMoveInDate(),
+                household.getMoveOutDate(),
+                members.size(),
+                household.getNote(),
+                representative == null ? null : new ApartmentResponse.RepresentativeSummary(
+                        representative.getId().toString(),
+                        representative.getFullName(),
+                        representative.getPhone(),
+                        representative.getIdentityNumber()
+                ),
+                members
         );
     }
 }

@@ -247,4 +247,24 @@ Phạm vi: chuẩn hóa căn hộ độc lập 6 cột (`V12__independent_apartm
 - Database ứng dụng: sao lưu trước nâng cấp tại `database/backups/bluemoon-before-v14-resident-ui.sql` (ignored). Phát hiện bảng residence_events cũ không thuộc lịch sử Flyway, 0 dòng, FK trỏ phase7_legacy_households/phase7_legacy_residents. V14 lần đầu dừng vì bảng trùng. Giữ nguyên bảng cũ bằng RENAME sang phase7_legacy_residence_events, dùng Flyway repair sau khi kiểm tra chỉ có V14 failed; không thay checksum migration đã áp dụng. Khởi động lại đúng backend BlueMoon; V13/V14 success, không còn failed migration, health UP. Đối chiếu trước/sau giữ nguyên users=5, households=1, residents=1, residence_requests=0; cả bảng event mới/cũ 0 dòng. Không thêm người hay yêu cầu thử vào dữ liệu thật.
 - Giới hạn: kiểm thử ghi qua API thật chạy trên database test; browser dùng API giả lập. Cần chủ dự án kiểm tra thủ công bằng tài khoản RESIDENT có hộ. Nền tảng sự kiện mới chỉ nối luồng duyệt ADD/UPDATE; các nghiệp vụ đời hộ, đổi chủ hộ, đăng ký cư trú và REMOVE_RESIDENT còn theo tiến độ riêng.
 
+## Phase 7 — Vòng đời cư trú V15 (DB/BE/FE) — 02/12/2026
+
+- Frontend `scripts/frontend.ps1 -Task test:format`: **6/6 PASS** (`tests/format.test.ts`).
+- Frontend `scripts/frontend.ps1 -Task build`: **`tsc -b && vite build` PASS** (67 modules transformed, tạo bundle tại `frontend/dist/`).
+- Backend `scripts/backend.ps1 -Task build` (chạy trên MySQL test `127.0.0.1:3307/bluemoon_test`, giữ lịch sử Flyway tới `V15`): **BUILD SUCCESS**, **114 test chạy, 113 PASS, 0 fail/error, 1 skipped** (`ContactMigrationTest` bỏ qua khi không bật biến `CONTACT_MIGRATION_TEST_DB_URL`):
+  - `AccountSessionFilterTest`: 1/1
+  - `ApartmentIntegrationTest`: 12/12
+  - `AuthIntegrationTest`: 12/12
+  - `HealthFailureTest`: 1/1
+  - `HouseholdContactIntegrationTest`: 11/11
+  - `HouseholdResidentIntegrationTest`: 9/9 (tiếp nhận đợt cư trú mới, chặn `move_in_date` thiếu/tương lai, đổi chủ hộ nguyên tử + khóa/thu hồi phiên cũ, thành viên rời hộ `active = false`, chuyển đi cả hộ giải phóng căn hộ + giữ lịch sử + cho phép tiếp nhận đợt mới và tái sử dụng CCCD, chặn trường V14 cũ `code`/`status`/`dateOfBirth`/`nationalId`)
+  - `NonDevIsolationTest`: 1/1
+  - `PasswordIntegrationTest`: 10/10
+  - `PhaseOneIntegrationTest`: 5/5
+  - `ProfileIntegrationTest`: 10/10
+  - `SchemaResourceTest`: 1/1 (kiểm tra canonical schema đóng gói `B15__database.sql`)
+  - `TestDatabaseGuardTest`: 22/22
+  - `UserManagementIntegrationTest`: 18/18
+- Lưu ý: database ứng dụng local (`127.0.0.1:3307/bluemoon`) đang ở `V14` với dữ liệu `households.id = 1` đã có `move_in_date = 2026-11-30`; cần khởi động lại backend để Flyway áp dụng `V15` và chủ dự án kiểm thử tay trên trình duyệt cho 3 vai trò (`ADMIN`, `STAFF`, `RESIDENT`).
+
 

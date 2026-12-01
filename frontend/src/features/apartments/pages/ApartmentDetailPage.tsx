@@ -8,6 +8,7 @@ import { PageState } from '../../../components/ui/PageState'
 import { Table } from '../../../components/ui/Table'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import { HouseholdCreateModal } from '../../households/components/HouseholdCreateModal'
+import { ResidenceEventsSection } from '../../households/components/ResidenceEventsSection'
 import { ApartmentForm } from '../components/ApartmentForm'
 import { ApartmentIcon } from '../components/ApartmentIcon'
 import type { ApartmentDetail } from '../types'
@@ -24,6 +25,7 @@ export function ApartmentDetailPage() {
   const [historyLoading, setHistoryLoading] = useState(true)
   const [historyError, setHistoryError] = useState('')
   const [historyAttempt, setHistoryAttempt] = useState(0)
+  const [eventReloadKey, setEventReloadKey] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -77,19 +79,28 @@ export function ApartmentDetailPage() {
           </div> : <div className="apartment-vacant-state"><span className="apartment-vacant-icon"><ApartmentIcon name="door" /></span><div><h3>Căn hộ chưa có hộ gia đình</h3><p className="description">Có thể tiếp nhận hộ gia đình mới vào căn hộ này.</p>{canManage && <Button onClick={() => { setNotice(''); setIntakeOpen(true) }}><ApartmentIcon name="people" />Tiếp nhận hộ gia đình</Button>}</div></div>}
         </section>
         {canManage && <section className="panel" aria-labelledby="apartment-history-title">
-          <h2 id="apartment-history-title" className="apartment-section-heading"><ApartmentIcon name="history" />Lịch sử cư trú</h2>
-          <p className="ui-hint">Các hộ gia đình được ghi nhận tại căn hộ. Những ngày còn thiếu được hiển thị là “Chưa ghi nhận”.</p>
+          <h2 id="apartment-history-title" className="apartment-section-heading"><ApartmentIcon name="history" />Lịch sử các đợt cư trú</h2>
+          <p className="ui-hint">Các hộ gia đình đã và đang cư trú tại căn hộ. Những đợt đã chuyển đi vẫn được lưu để tra cứu lịch sử.</p>
           {!historyLoading && !historyError && !history.length ? <PageState kind="empty" title="Chưa có lịch sử cư trú" description="Căn hộ chưa có hộ gia đình được ghi nhận." /> : <Table caption="Các hộ gia đình đã cư trú tại căn hộ" rows={history} rowKey={row => row.id} loading={historyLoading} error={historyError} onRetry={() => setHistoryAttempt(value => value + 1)} columns={[
             { key: 'head', title: 'Chủ hộ', render: row => <strong>{row.headName || 'Chưa có thông tin'}</strong> },
             { key: 'in', title: 'Ngày chuyển vào', render: row => formatDate(row.moveInDate) },
             { key: 'out', title: 'Ngày chuyển đi', render: row => row.current ? 'Hiện tại' : row.moveOutDate ? formatDate(row.moveOutDate) : 'Chưa ghi nhận' },
-            { key: 'state', title: 'Tình trạng', render: row => <Badge tone={row.current ? 'success' : 'neutral'}>{row.current ? 'Đang cư trú' : 'Không còn cư trú'}</Badge> },
+            { key: 'state', title: 'Tình trạng', render: row => <Badge tone={row.current ? 'success' : 'neutral'}>{row.current ? 'Đang cư trú' : 'Đã chuyển đi'}</Badge> },
             { key: 'detail', title: 'Chi tiết', render: row => <Link className="apartment-link" to={`/households/${row.id}`} aria-label={`Xem chi tiết hộ ${row.headName || row.id}`}>Xem hộ gia đình →</Link> },
           ]} />}
         </section>}
+        {canManage && (
+          <ResidenceEventsSection
+            title="Nhật ký biến động cư trú tại căn hộ"
+            endpoint={`/apartments/${data.id}/events`}
+            reloadKey={eventReloadKey}
+            showResident
+            emptyDescription="Chưa có biến động cư trú nào được ghi nhận tại căn hộ này."
+          />
+        )}
       </div>
       {editing && <ApartmentForm apartment={data} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setNotice('Đã cập nhật căn hộ.'); setAttempt(value => value + 1) }} />}
-      {canManage && intakeOpen && !data.occupied && <HouseholdCreateModal initialApartmentId={data.id} initialApartmentCode={data.code} onClose={() => setIntakeOpen(false)} onCreated={() => { setIntakeOpen(false); setNotice('Đã tiếp nhận hộ gia đình.'); setAttempt(value => value + 1) }} />}
+      {canManage && intakeOpen && !data.occupied && <HouseholdCreateModal initialApartmentId={data.id} initialApartmentCode={data.code} onClose={() => setIntakeOpen(false)} onCreated={() => { setIntakeOpen(false); setNotice('Đã tiếp nhận hộ gia đình.'); setAttempt(value => value + 1); setEventReloadKey(k => k + 1) }} />}
     </>}
   </div>
 }

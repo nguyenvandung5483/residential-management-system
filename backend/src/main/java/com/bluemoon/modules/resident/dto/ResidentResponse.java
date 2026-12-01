@@ -1,5 +1,8 @@
 package com.bluemoon.modules.resident.dto;
 
+import com.bluemoon.modules.apartment.entity.Apartment;
+import com.bluemoon.modules.household.entity.Household;
+import com.bluemoon.modules.resident.entity.Gender;
 import com.bluemoon.modules.resident.entity.Resident;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -7,40 +10,40 @@ import java.time.LocalDate;
 public record ResidentResponse(
         String id,
         String householdId,
-        String householdCode,
         String apartmentId,
         String apartmentCode,
-        boolean representative,
+        LocalDate householdMoveInDate,
+        LocalDate householdMoveOutDate,
         String fullName,
-        LocalDate dateOfBirth,
-        String gender,
+        LocalDate birthDate,
+        Gender gender,
         String relationship,
+        boolean representative,
         String phone,
-        String nationalId,
-        String status,
+        String identityNumber,
+        boolean active,
         String note,
         Instant createdAt,
         Instant updatedAt) {
 
     public static ResidentResponse from(Resident resident) {
-        var household = resident.getHousehold();
-        var apartment = household == null ? null : household.getApartment();
-        boolean isRep = household != null && household.getRepresentative() != null
-                && household.getRepresentative().getId().equals(resident.getId());
+        Household household = resident.getHousehold();
+        Apartment apartment = household.getApartment();
         return new ResidentResponse(
                 resident.getId().toString(),
-                household == null ? null : household.getId().toString(),
-                household == null ? null : household.getCode(),
-                apartment == null ? null : apartment.getId().toString(),
-                apartment == null ? null : apartment.getCode(),
-                isRep,
+                household.getId().toString(),
+                apartment.getId().toString(),
+                apartment.getCode(),
+                household.getMoveInDate(),
+                household.getMoveOutDate(),
                 resident.getFullName(),
-                resident.getDateOfBirth(),
-                resident.getGender() == null ? null : resident.getGender().name(),
+                resident.getBirthDate(),
+                resident.getGender(),
                 resident.getRelationship(),
+                resident.isHead(),
                 resident.getPhone(),
-                resident.getNationalId(),
-                resident.getStatus().name(),
+                resident.getIdentityNumber(),
+                resident.isActive(),
                 resident.getNote(),
                 resident.getCreatedAt(),
                 resident.getUpdatedAt()
