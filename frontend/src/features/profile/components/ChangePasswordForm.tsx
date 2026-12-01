@@ -13,7 +13,7 @@ const inputs = [
   { field: 'confirmPassword', id: 'password-confirm', label: 'Xác nhận mật khẩu mới', autoComplete: 'new-password' },
 ] as const
 
-export function ChangePasswordForm({ disabled = false, onBusyChange }: { disabled?: boolean; onBusyChange?: (busy: boolean) => void }) {
+export function ChangePasswordForm({ disabled = false, onBusyChange, onCancel }: { disabled?: boolean; onBusyChange?: (busy: boolean) => void; onCancel?: () => void }) {
   const [values, setValues] = useState<Passwords>(empty)
   const [visible, setVisible] = useState<Partial<Record<keyof Passwords, boolean>>>({})
   const [fields, setFields] = useState<Partial<Record<keyof Passwords, string>>>({})
@@ -49,8 +49,7 @@ export function ChangePasswordForm({ disabled = false, onBusyChange }: { disable
       setError(cause instanceof Error ? cause.message : 'Không đổi được mật khẩu. Vui lòng thử lại.')
     } finally { sending.current = false; setBusy(false); onBusyChange?.(false) }
   }
-  return <section className="panel password-panel" aria-labelledby="change-password-title">
-    <h2 id="change-password-title">Đổi mật khẩu</h2>
+  return <section aria-label="Biểu mẫu đổi mật khẩu">
     <p className="description">Sau khi đổi thành công, bạn cần đăng nhập lại trên mọi thiết bị.</p>
     {disabled && <p className="ui-hint">Hoàn tất hoặc hủy chỉnh sửa hồ sơ trước khi đổi mật khẩu.</p>}
     <form id="change-password-form" onSubmit={submit} noValidate aria-busy={busy}>
@@ -64,7 +63,7 @@ export function ChangePasswordForm({ disabled = false, onBusyChange }: { disable
           onClick={() => setVisible(current => ({ ...current, [input.field]: !current[input.field] }))}>{visible[input.field] ? 'Ẩn' : 'Hiện'}</button>} />)}</div>
       {error && <p className="login-error" role="alert">{error}</p>}
       <div className="profile-actions"><Button variant="secondary" disabled={busy || disabled} onClick={() => {
-        setValues(empty); setVisible({}); setFields({}); setError(''); document.getElementById('password-current')?.focus()
+        setValues(empty); setVisible({}); setFields({}); setError(''); onCancel?.()
       }}>Hủy</Button><Button type="submit" busy={busy} busyLabel="Đang đổi…" disabled={disabled}>Đổi mật khẩu</Button></div>
     </form>
   </section>

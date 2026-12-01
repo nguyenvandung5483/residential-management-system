@@ -25,6 +25,7 @@ export function HouseholdEditModal({ household, onClose, onSaved }: Props) {
     event.preventDefault()
     if (pending.current) return
     const next: { moveInDate?: string; note?: string } = {}
+    if (!moveInDate) next.moveInDate = 'Vui lòng nhập ngày chuyển vào.'
     if (note.trim().length > 255) next.note = 'Ghi chú tối đa 255 ký tự.'
     setFields(next)
     setError('')
@@ -61,7 +62,7 @@ export function HouseholdEditModal({ household, onClose, onSaved }: Props) {
             <Input id="household-edit-apartment" label="Căn hộ hiện tại" value={household.apartment?.code || 'Chưa gắn căn hộ'} readOnly />
           </div>
           <p className="ui-hint">Không thể đổi căn hộ trong biểu mẫu cập nhật thông tin hộ. Thao tác chuyển căn hộ thuộc nghiệp vụ biến động cư trú.</p>
-          <Input id="household-edit-moveInDate" ref={firstInput} label="Ngày chuyển vào" type="date"
+          <Input id="household-edit-moveInDate" ref={firstInput} label="Ngày chuyển vào" type="date" required
             value={moveInDate} disabled={busy} error={fields.moveInDate}
             onChange={event => { setMoveInDate(event.target.value); setFields(c => ({ ...c, moveInDate: undefined })); setError('') }} />
           <Input id="household-edit-note" label="Ghi chú" value={note} maxLength={255}

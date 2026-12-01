@@ -16,6 +16,7 @@ public record CreateHouseholdRequest(
         @NotNull(message = "Vui lòng chọn căn hộ")
         @Positive(message = "Căn hộ chưa hợp lệ")
         Long apartmentId,
+        @NotNull(message = "Vui lòng nhập ngày chuyển vào")
         LocalDate moveInDate,
         @Size(max = 255, message = "Ghi chú tối đa 255 ký tự")
         String note,

@@ -24,6 +24,30 @@ import java.util.Set;
 
 @Service
 public class ApartmentService {
+    public record Statistics(long total, long occupied, long vacant) {}
+    public record ResidenceHistory(String id, String headName, java.time.LocalDate moveInDate, java.time.LocalDate moveOutDate, boolean current) {}
+
+    private void authorizeManagementRead(SessionUser actor) {
+        if (actor.role() != Role.ADMIN && actor.role() != Role.STAFF)
+            throw new ApartmentException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Không có quyền xem dữ liệu quản lý căn hộ", Map.of());
+    }
+
+    @Transactional(readOnly = true)
+    public Statistics statistics(SessionUser actor) {
+        authorizeManagementRead(actor);
+        long total = apartments.count();
+        long occupied = apartments.countOccupied();
+        return new Statistics(total, occupied, total - occupied);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ResidenceHistory> history(SessionUser actor, Long id) {
+        authorizeManagementRead(actor);
+        if (!apartments.existsById(id)) throw notFound();
+        return households.findResidenceHistory(id).stream().map(h -> new ResidenceHistory(
+                h.getId().toString(), h.getRepresentative() == null ? null : h.getRepresentative().getFullName(),
+                h.getMoveInDate(), null, ApartmentResponse.isCurrentOccupancy(h))).toList();
+    }
     private final ApartmentRepository apartments;
     private final UserRepository users;
     private final HouseholdRepository households;

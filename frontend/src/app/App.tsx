@@ -2,7 +2,10 @@ import { pageTitle } from './pageTitle'
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { LoginPage } from '../features/auth/pages/LoginPage'
-import { Link, Route, Routes, useLocation } from 'react-router'
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
+import { useAuth } from '../features/auth/hooks/AuthProvider'
+import { OwnHouseholdPage } from '../features/households/pages/OwnHouseholdPage'
+import { MyRequestsPage } from '../features/residents/pages/MyRequestsPage'
 import { AppLayout } from '../layouts/AppLayout'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
 import { GuestRoute, ProtectedRoute } from './ProtectedRoute'
@@ -41,7 +44,11 @@ export function App() {
         <Route element={<ProtectedRoute roles={['ADMIN', 'STAFF', 'RESIDENT']} />}>
           <Route path="/apartments" element={<ApartmentsPage />} />
           <Route path="/apartments/:id" element={<ApartmentDetailPage />} />
-          <Route path="/residence-requests" element={<ResidenceRequestsPage />} />
+          <Route path="/residence-requests" element={<ResidenceRequestsRoute />} />
+        </Route>
+        <Route element={<ProtectedRoute roles={['RESIDENT']} />}>
+          <Route path="/my-household" element={<OwnHouseholdPage />} />
+          <Route path="/my-requests" element={<MyRequestsPage />} />
         </Route>
         <Route element={<ProtectedRoute roles={['ADMIN', 'STAFF']} />}>
           <Route path="/households" element={<HouseholdsPage />} />
@@ -60,6 +67,16 @@ export function App() {
     </Route>
     <Route path="*" element={<StatusRoute code={404} />} />
   </Routes>
+}
+
+function ResidenceRequestsRoute() {
+  const { user } = useAuth()
+  const { search } = useLocation()
+  const params = new URLSearchParams(search)
+  if (user?.role !== 'RESIDENT') return <ResidenceRequestsPage />
+  if (params.get('action') === 'add-member') return <Navigate replace to="/my-household?action=add-member" />
+  if (params.get('memberId')) return <Navigate replace to={`/my-household?editMemberId=${encodeURIComponent(params.get('memberId')!)}`} />
+  return <Navigate replace to="/my-requests" />
 }
 
 function FoundationPage() {

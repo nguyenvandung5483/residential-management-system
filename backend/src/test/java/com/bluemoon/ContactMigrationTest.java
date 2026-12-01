@@ -41,6 +41,7 @@ class ContactMigrationTest {
         }
         Flyway.configure().dataSource(url,user,password).target("10").load().migrate();
         try (var connection = DriverManager.getConnection(url,user,password); var sql = connection.createStatement()) {
+            sql.executeUpdate("insert into residence_requests(household_id,resident_id,request_data,before_snapshot,reason,requested_by) values(100001,100001,JSON_OBJECT('fullName','Head'),JSON_OBJECT('fullName','Head'),'Legacy pending update',100001)");
             sql.executeUpdate("insert into users(username,password_hash,full_name,role,active,auth_version,created_at,updated_at) values('unresolved_owner','test-only','Unresolved legacy account','OWNER',true,0,now(6),now(6))");
         }
         assertThatThrownBy(() -> Flyway.configure().dataSource(url,user,password).load().migrate())
@@ -71,7 +72,14 @@ class ContactMigrationTest {
             }
             assertThatThrownBy(() -> sql.executeUpdate("update users set phone='0900000002' where id=100001")).isInstanceOf(java.sql.SQLException.class);
             assertThatThrownBy(() -> sql.executeUpdate("update residents set relationship='HEAD' where id=100002")).isInstanceOf(java.sql.SQLException.class);
-            // B12 is the sole current schema; it must match the historical upgrade path.
+            try (var rows=sql.executeQuery("select request_type,status,resident_id,reason from residence_requests")) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getString(1)).isEqualTo("UPDATE_RESIDENT");
+                assertThat(rows.getString(2)).isEqualTo("PENDING");
+                assertThat(rows.getLong(3)).isEqualTo(100001L);
+                assertThat(rows.getString(4)).isEqualTo("Legacy pending update");
+            }
+            // B14 is the current schema; it must match the historical upgrade path.
             try (var baseline = DriverManager.getConnection(System.getenv("TEST_DB_URL"), user, password)) {
                 assertThat(schemaColumns(baseline)).isEqualTo(schemaColumns(connection));
                 assertThat(schemaKeys(baseline)).isEqualTo(schemaKeys(connection));

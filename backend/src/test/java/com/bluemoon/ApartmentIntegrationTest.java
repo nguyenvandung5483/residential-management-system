@@ -123,6 +123,37 @@ class ApartmentIntegrationTest {
     }
 
     @Test
+    void managementStatisticsAndHistoryUseRealHouseholdsAndExcludeResidentAccess() throws Exception {
+        var baseline = mapper.readTree(mvc.perform(get("/api/apartments/statistics").session(admin))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        createActiveHouseholdWithResidentAccount("HISTORY", id("A"), "INACTIVE");
+        Long oldHousehold = jdbc.queryForObject("select id from households where apartment_id=?", Long.class, id("A"));
+        createActiveHouseholdWithResidentAccount("CURRENT", id("B"), "ACTIVE");
+        jdbc.update("update households set move_in_date='2025-01-10' where id=?", oldHousehold);
+        for (var session : List.of(admin, staff)) {
+            mvc.perform(get("/api/apartments/statistics").session(session))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.total").value(baseline.get("total").asInt()))
+                    .andExpect(jsonPath("$.occupied").value(baseline.get("occupied").asInt() + 1))
+                    .andExpect(jsonPath("$.vacant").value(baseline.get("vacant").asInt() - 1));
+            mvc.perform(get("/api/apartments/" + id("A") + "/residence-history").session(session))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].id").value(oldHousehold.toString()))
+                    .andExpect(jsonPath("$[0].headName").value("Chủ hộ HISTORY"))
+                    .andExpect(jsonPath("$[0].moveInDate").value("2025-01-10"))
+                    .andExpect(jsonPath("$[0].moveOutDate").isEmpty())
+                    .andExpect(jsonPath("$[0].current").value(false));
+            mvc.perform(get("/api/apartments/" + id("B") + "/residence-history").session(session))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$[0].current").value(true));
+            mvc.perform(get("/api/apartments/999999999/residence-history").session(session)).andExpect(status().isNotFound());
+        }
+        var resident = login(prefix + "_RES_CURRENT", "Resident-Test-Only-2026");
+        mvc.perform(get("/api/apartments/statistics").session(resident)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/apartments/" + id("B") + "/residence-history").session(resident)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/apartments/" + id("A") + "/residence-history").session(resident)).andExpect(status().isForbidden());
+    }
+
+    @Test
     void adminAndStaffListFilterAndReadDetailsWithStringIdAndOccupancy() throws Exception {
         createActiveHouseholdWithResidentAccount("OCC", id("A"), "ACTIVE");
 

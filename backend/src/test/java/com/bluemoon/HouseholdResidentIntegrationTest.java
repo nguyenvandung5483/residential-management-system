@@ -134,6 +134,41 @@ class HouseholdResidentIntegrationTest {
     }
 
     @Test
+    void requiresExplicitMoveInDateWithoutCreatingPartialIntakeOrClearingExistingDate() throws Exception {
+        Long aptId = insertApartment("DATES", 1, "60.00");
+        var body = householdPayload("DATES", aptId, "Chủ hộ ngày đến", null, null);
+        String username = ((Map<?, ?>) body.get("account")).get("username").toString();
+        for (String endpoint : List.of("/api/households", "/api/household-intake")) {
+            for (boolean explicitNull : List.of(false, true)) {
+                if (explicitNull) body.put("moveInDate", null);
+                else body.remove("moveInDate");
+                write(admin, post(endpoint), body)
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.fieldErrors.moveInDate").exists());
+            }
+        }
+        assertThat(jdbc.queryForObject("select count(*) from users where username=?", Integer.class, username)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from households where apartment_id=?", Integer.class, aptId)).isZero();
+
+        body.put("moveInDate", "2026-11-01");
+        var created = write(staff, post("/api/household-intake"), body)
+                .andExpect(status().isCreated()).andReturn();
+        Long householdId = mapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
+        var update = new HashMap<String, Object>();
+        update.put("note", "Không được ghi khi thiếu ngày");
+        for (boolean explicitNull : List.of(false, true)) {
+            if (explicitNull) update.put("moveInDate", null);
+            write(admin, put("/api/households/" + householdId), update)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.fieldErrors.moveInDate").exists());
+        }
+        mvc.perform(get("/api/households/" + householdId).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.moveInDate").value("2026-11-01"))
+                .andExpect(jsonPath("$.note").value("Hộ mẫu Phase 7"));
+    }
+
+    @Test
     void createsHouseholdWithThreeMembersAndSyncsApartmentAndResidentLists() throws Exception {
         Long aptId = insertApartment("A101", 1, "70.25");
 

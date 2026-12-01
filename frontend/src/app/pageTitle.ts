@@ -6,6 +6,7 @@ export function pageTitle(pathname: string, dev = false): string {
     '/profile': 'Hồ sơ cá nhân', '/users': 'Quản lý tài khoản',
     '/apartments': 'Căn hộ', '/households': 'Hộ gia đình',
     '/residents': 'Cư dân', '/residence-requests': 'Yêu cầu nhân khẩu',
+    '/my-household': 'Hộ gia đình', '/my-requests': 'Yêu cầu của tôi',
     '/403': 'Không có quyền',
   }
   if (titles[path]) return titles[path]

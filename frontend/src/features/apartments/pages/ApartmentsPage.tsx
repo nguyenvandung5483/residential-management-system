@@ -11,6 +11,7 @@ import { PageState } from '../../../components/ui/PageState'
 import { Pagination } from '../../../components/ui/Pagination'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import { ApartmentForm } from '../components/ApartmentForm'
+import { ApartmentIcon } from '../components/ApartmentIcon'
 import type { Apartment, ApartmentPage } from '../types'
 
 export function ApartmentsPage() {
@@ -33,6 +34,18 @@ export function ApartmentsPage() {
   const [attempt, setAttempt] = useState(0)
   const [notice, setNotice] = useState('')
   const [editor, setEditor] = useState<{ apartment: Apartment | null } | null>(null)
+  const [statistics, setStatistics] = useState<{ total: number; occupied: number; vacant: number } | null>(null)
+  const [statisticsError, setStatisticsError] = useState('')
+  useEffect(() => {
+    if (!canManage) return
+    const controller = new AbortController()
+    setStatistics(null)
+    setStatisticsError('')
+    api<{ total: number; occupied: number; vacant: number }>('/apartments/statistics', { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setStatistics(result) })
+      .catch(() => { if (!controller.signal.aborted) setStatisticsError('Không tải được thống kê căn hộ.') })
+    return () => controller.abort()
+  }, [canManage, attempt])
   useEffect(() => { setSearch(q); setFloorInput(floor); setFilterError('') }, [q, floor])
   const detailUrl = (id: string) => `/apartments/${id}${params.size ? `?${params}` : ''}`
   function updateQuery(values: Record<string, string>) {
@@ -72,10 +85,15 @@ export function ApartmentsPage() {
     setEditor(null)
     setAttempt(value => value + 1)
   }
-  return <>
+  return <div className="apartment-workspace">
     <section className="dashboard-intro apartments-intro"><div><p className="eyebrow">QUẢN LÝ TÒA NHÀ</p><h1>{isResident ? 'Căn hộ của tôi' : 'Căn hộ'}</h1>
       <p className="description">{isResident ? 'Xem thông tin căn hộ của hộ gia đình đang cư trú.' : 'Quản lý mã căn hộ, tầng, diện tích và tình trạng cư trú.'}</p></div>
-      {canManage && <Button onClick={() => { setNotice(''); setEditor({ apartment: null }) }}>Thêm căn hộ</Button>}</section>
+      {canManage && <Button onClick={() => { setNotice(''); setEditor({ apartment: null }) }}><ApartmentIcon name="plus" />Thêm căn hộ</Button>}</section>
+    {canManage && <section className="apartment-statistics" aria-label="Thống kê toàn bộ căn hộ">
+      {([{ key: 'total', label: 'Tổng căn hộ', icon: 'building' }, { key: 'occupied', label: 'Đang có hộ ở', icon: 'people' }, { key: 'vacant', label: 'Căn hộ trống', icon: 'door' }] as const).map(item =>
+        <article className={`panel apartment-stat apartment-stat--${item.key}`} key={item.key}><span className="apartment-stat-icon"><ApartmentIcon name={item.icon} /></span><div><p>{item.label}</p><strong>{statistics ? statistics[item.key].toLocaleString('vi-VN') : '—'}</strong></div></article>)}
+      {statisticsError && <p className="login-error" role="alert">{statisticsError} <Button variant="secondary" onClick={() => setAttempt(value => value + 1)}>Thử lại</Button></p>}
+    </section>}
     <section className="panel apartments-panel" aria-labelledby="apartments-list-title">
       <div className="panel-heading"><h2 id="apartments-list-title">{isResident ? 'Thông tin căn hộ đang cư trú' : 'Danh sách căn hộ'}</h2></div>
       {canManage && (
@@ -106,7 +124,7 @@ export function ApartmentsPage() {
       <p className="apartments-scroll-hint ui-hint">Vuốt ngang bảng để xem đầy đủ thông tin và thao tác.</p>
       <Table caption="Thông tin căn hộ trong tòa nhà" rows={data?.items || []} rowKey={apartment => apartment.id} loading={loading} error={error}
         onRetry={() => setAttempt(value => value + 1)} columns={[
-          { key: 'code', title: 'Mã căn hộ', render: apartment => <Link className="apartment-link" to={detailUrl(apartment.id)}>{apartment.code}</Link> },
+          { key: 'code', title: 'Mã căn hộ', render: apartment => <strong>{apartment.code}</strong> },
           { key: 'floor', title: 'Tầng', render: apartment => apartment.floor },
           { key: 'area', title: 'Diện tích', render: apartment => formatArea(apartment.area) },
           {
@@ -115,19 +133,15 @@ export function ApartmentsPage() {
             render: apartment => apartment.occupied && apartment.household
               ? <>
                 <Badge tone="success">Có hộ đang ở</Badge>
-                <div className="muted">
-                  {canManage
-                    ? <Link className="apartment-link" to={'/households/' + apartment.household.id}>{apartment.household.code}</Link>
-                    : apartment.household.code} ({apartment.household.memberCount} người)
-                </div>
               </>
               : <Badge tone="neutral">Còn trống</Badge>,
           },
           { key: 'head', title: 'Chủ hộ đang cư trú', render: apartment => apartment.occupied && apartment.household?.representative
-            ? <><strong>{apartment.household.representative.fullName}</strong><div className="muted">{apartment.household.representative.phone || 'Chưa có số điện thoại'}</div></>
-            : 'Chưa có chủ hộ đang cư trú' },
-          { key: 'actions', title: 'Thao tác', render: apartment => <div className="apartment-row-actions"><Link className="apartment-link" to={detailUrl(apartment.id)}>Chi tiết</Link>
-            {canManage && <Button variant="secondary" aria-label={`Sửa căn hộ ${apartment.code}`} onClick={() => { setNotice(''); setEditor({ apartment }) }}>Sửa</Button>}</div> },
+            ? <><strong>{apartment.household.representative.fullName}</strong><div className="muted">{apartment.household.memberCount} nhân khẩu</div></>
+            : '—' },
+          { key: 'actions', title: 'Thao tác', render: apartment => <div className="apartment-row-actions">
+            <Link className="apartment-icon-action" aria-label={`Chi tiết căn hộ ${apartment.code}`} title="Chi tiết" to={detailUrl(apartment.id)}><ApartmentIcon name="eye" /><span className="apartment-tooltip">Chi tiết</span></Link>
+            {canManage && <Button className="apartment-icon-action" variant="secondary" title="Chỉnh sửa" aria-label={`Chỉnh sửa căn hộ ${apartment.code}`} onClick={() => { setNotice(''); setEditor({ apartment }) }}><ApartmentIcon name="pencil" /><span className="apartment-tooltip">Chỉnh sửa</span></Button>}</div> },
         ]} />
       </>}
       {canManage && (
@@ -137,5 +151,5 @@ export function ApartmentsPage() {
       )}
     </section>
     {editor && <ApartmentForm apartment={editor.apartment} onClose={() => setEditor(null)} onSaved={saved} />}
-  </>
+  </div>
 }

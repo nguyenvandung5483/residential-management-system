@@ -1,142 +1,95 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { api, ApiError } from '../../../lib/api'
-import { formatArea, formatDate, formatDateTime } from '../../../lib/format'
+import { formatArea, formatDate } from '../../../lib/format'
 import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
 import { PageState } from '../../../components/ui/PageState'
 import { Table } from '../../../components/ui/Table'
 import { useAuth } from '../../auth/hooks/AuthProvider'
-import { GENDER_LABELS, RESIDENT_STATUS_LABELS, RESIDENT_STATUS_TONES } from '../../residents/types'
+import { HouseholdCreateModal } from '../../households/components/HouseholdCreateModal'
 import { ApartmentForm } from '../components/ApartmentForm'
+import { ApartmentIcon } from '../components/ApartmentIcon'
 import type { ApartmentDetail } from '../types'
+
+type History = { id: string; headName: string | null; moveInDate: string | null; moveOutDate: string | null; current: boolean }
 
 export function ApartmentDetailPage() {
   const { id } = useParams()
   const location = useLocation()
-  const listUrl = `/apartments${location.search}`
   const { user } = useAuth()
   const canManage = user?.role === 'ADMIN' || user?.role === 'STAFF'
-  const canCreateHousehold = user?.role === 'ADMIN'
   const [data, setData] = useState<ApartmentDetail | null>(null)
+  const [history, setHistory] = useState<History[]>([])
+  const [historyLoading, setHistoryLoading] = useState(true)
+  const [historyError, setHistoryError] = useState('')
+  const [historyAttempt, setHistoryAttempt] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [notFound, setNotFound] = useState(false)
-  const [forbidden, setForbidden] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [editing, setEditing] = useState(false)
+  const [intakeOpen, setIntakeOpen] = useState(false)
   const [notice, setNotice] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
-    setLoading(true)
-    setError('')
-    setNotFound(false)
-    setForbidden(false)
-    setData(null)
-    setEditing(false)
-    setNotice('')
-    if (!id || !/^\d{1,19}$/.test(id)) { setNotFound(true); setLoading(false); return () => controller.abort() }
+    setLoading(true); setError(''); setData(null); setEditing(false); setIntakeOpen(false)
     api<ApartmentDetail>('/apartments/' + id, { signal: controller.signal })
       .then(result => { if (!controller.signal.aborted) setData(result) })
       .catch((cause: unknown) => {
-        if (controller.signal.aborted) return
-        if (cause instanceof ApiError && cause.status === 403) setForbidden(true)
-        else if (cause instanceof ApiError && (cause.status === 404 || cause.status === 400)) setNotFound(true)
-        else setError(cause instanceof Error ? cause.message : 'Không tải được căn hộ.')
+        if (!controller.signal.aborted) setError(cause instanceof ApiError && cause.status === 403 ? 'Bạn không có quyền truy cập căn hộ này.' : cause instanceof Error ? cause.message : 'Không tải được căn hộ.')
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [id, attempt])
 
-  return <>
-    <Link className="apartment-back-link" to={listUrl}>← Danh sách căn hộ</Link>
-    {loading ? <PageState kind="loading" title="Đang tải căn hộ…" />
-      : forbidden ? <PageState kind="empty" title="Không có quyền truy cập căn hộ" description="Bạn chỉ được xem thông tin căn hộ của hộ gia đình đang cư trú." />
-      : notFound ? <PageState kind="empty" title="Không tìm thấy căn hộ" description="Căn hộ không tồn tại hoặc đường dẫn chưa đúng." />
-      : error ? <PageState kind="error" title="Không tải được căn hộ" description={error} onRetry={() => setAttempt(value => value + 1)} /> : data && <>
+  useEffect(() => {
+    if (!canManage || !data) return
+    const controller = new AbortController()
+    setHistoryLoading(true); setHistoryError(''); setHistory([])
+    api<History[]>(`/apartments/${data.id}/residence-history`, { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setHistory(result) })
+      .catch((cause: unknown) => { if (!controller.signal.aborted) setHistoryError(cause instanceof Error ? cause.message : 'Không tải được lịch sử.') })
+      .finally(() => { if (!controller.signal.aborted) setHistoryLoading(false) })
+    return () => controller.abort()
+  }, [canManage, data, historyAttempt])
+
+  const household = data?.household
+  return <div className="apartment-workspace">
+    <nav className="apartment-breadcrumb" aria-label="Đường dẫn"><Link to={`/apartments${location.search}`}>← Danh sách căn hộ</Link><span>/</span><span>Chi tiết</span></nav>
+    {loading ? <PageState kind="loading" title="Đang tải căn hộ…" /> : error ? <PageState kind="error" title="Không tải được căn hộ" description={error} onRetry={() => setAttempt(value => value + 1)} /> : data && <>
       <section className="dashboard-intro apartments-intro">
-        <div>
-          <p className="eyebrow">THÔNG TIN CĂN HỘ</p>
-          <h1>Căn hộ {data.code}</h1>
-          <p className="description">Thông tin căn hộ, tình trạng sử dụng và hộ gia đình đang cư trú.</p>
-        </div>
-        {canManage && <Button onClick={() => setEditing(true)}>Sửa căn hộ</Button>}
+        <div className="apartment-detail-heading"><h1>Căn hộ {data.code}</h1><Badge tone={data.occupied ? 'success' : 'neutral'}>{data.occupied ? 'Đang có hộ cư trú' : 'Còn trống'}</Badge></div>
+        {canManage && <Button variant="secondary" onClick={() => setEditing(true)}><ApartmentIcon name="pencil" />Chỉnh sửa</Button>}
       </section>
       {notice && <p className="profile-success" role="status">{notice}</p>}
-      <div className="dashboard-grid apartment-detail-grid">
-        <section className="panel" aria-labelledby="apartment-details-title">
-          <div className="panel-heading">
-            <h2 id="apartment-details-title">Thông tin chung</h2>
-            <div className="apartment-row-actions">
-              <Badge tone={data.occupied ? 'success' : 'neutral'}>{data.occupied ? 'Có hộ đang ở' : 'Còn trống'}</Badge>
-            </div>
-          </div>
-          <dl className="account-details">
-            <div><dt>Mã căn hộ</dt><dd>{data.code}</dd></div>
-            <div><dt>Tầng</dt><dd>{data.floor}</dd></div>
-            <div><dt>Diện tích</dt><dd>{formatArea(data.area)}</dd></div>
-            <div><dt>Ngày tạo</dt><dd>{formatDateTime(data.createdAt)}</dd></div>
-            <div><dt>Cập nhật gần nhất</dt><dd>{formatDateTime(data.updatedAt)}</dd></div>
-          </dl>
+      <div className="apartment-detail-sections">
+        <section className="panel" aria-labelledby="apartment-basic-title">
+          <h2 id="apartment-basic-title" className="apartment-section-heading"><ApartmentIcon name="building" />Thông tin căn hộ</h2>
+          <dl className="apartment-basic-facts"><div><dt>Mã căn hộ</dt><dd>{data.code}</dd></div><div><dt>Tầng</dt><dd>{data.floor}</dd></div><div><dt>Diện tích</dt><dd>{formatArea(data.area)}</dd></div></dl>
         </section>
-
-        <section className="panel" aria-labelledby="apartment-owner-title">
-          <div className="panel-heading">
-            <h2 id="apartment-owner-title">Chủ hộ đang cư trú</h2>
-          </div>
-          {data.occupied && data.household?.representative ? (
-            <dl className="account-details">
-              <div><dt>Họ và tên</dt><dd>{data.household.representative.fullName}</dd></div>
-              <div><dt>Số điện thoại</dt><dd>{data.household.representative.phone || 'Chưa cập nhật'}</dd></div>
-            </dl>
-          ) : (
-            <p className="description">
-              Chưa có chủ hộ đang cư trú.
-            </p>
-          )}
+        <section className="panel" aria-labelledby="apartment-household-title">
+          <h2 id="apartment-household-title" className="apartment-section-heading"><ApartmentIcon name="people" />Hộ gia đình hiện tại</h2>
+          {data.occupied && household ? <div className="apartment-current-household">
+            <div className="apartment-head"><span className="apartment-head-avatar"><ApartmentIcon name="people" /></span><div><h3>{household.representative?.fullName || 'Chưa có thông tin chủ hộ'}</h3><Badge>Chủ hộ</Badge></div></div>
+            <dl className="apartment-household-facts"><div><dt>Số điện thoại</dt><dd>{household.representative?.phone || 'Chưa cập nhật'}</dd></div><div><dt>Số nhân khẩu</dt><dd>{household.memberCount} người</dd></div><div><dt>Ngày chuyển vào</dt><dd>{formatDate(household.moveInDate)}</dd></div></dl>
+            {canManage && <Link className="ui-button ui-button--primary" to={`/households/${household.id}`}>Xem chi tiết hộ gia đình →</Link>}
+          </div> : <div className="apartment-vacant-state"><span className="apartment-vacant-icon"><ApartmentIcon name="door" /></span><div><h3>Căn hộ chưa có hộ gia đình</h3><p className="description">Có thể tiếp nhận hộ gia đình mới vào căn hộ này.</p>{canManage && <Button onClick={() => { setNotice(''); setIntakeOpen(true) }}><ApartmentIcon name="people" />Tiếp nhận hộ gia đình</Button>}</div></div>}
         </section>
-
-        <section className="panel apartment-household-panel" aria-labelledby="apartment-household-title">
-          <div className="panel-heading">
-            <h2 id="apartment-household-title">Hộ gia đình và cư dân</h2>
-            {data.household ? (
-              canManage && <Link className="apartment-link" to={`/households/${data.household.id}`}>Quản lý hộ {data.household.code} →</Link>
-            ) : (
-              canCreateHousehold && (
-                <Link className="status-page-link" style={{ marginTop: 0 }} to={`/households?createForApartmentId=${data.id}`}>
-                  Lập hộ gia đình tại căn này
-                </Link>
-              )
-            )}
-          </div>
-          {data.household ? (
-            <>
-              <dl className="account-details" style={{ marginBottom: 24 }}>
-                <div>
-                  <dt>Mã hộ gia đình</dt>
-                  <dd>{canManage ? <Link className="apartment-link" to={`/households/${data.household.id}`}>{data.household.code}</Link> : data.household.code}</dd>
-                </div>
-                <div><dt>Người đại diện</dt><dd>{data.household.representative ? `${data.household.representative.fullName}${data.household.representative.phone ? ` (${data.household.representative.phone})` : ''}` : 'Chưa có'}</dd></div>
-                <div><dt>Số thành viên hiện tại</dt><dd>{data.household.memberCount}</dd></div>
-                <div><dt>Ngày chuyển vào</dt><dd>{formatDate(data.household.moveInDate)}</dd></div>
-              </dl>
-              <Table caption={`Thành viên đang cư trú tại căn hộ ${data.code}`} rows={data.household.members} rowKey={member => member.id}
-                columns={[
-                  { key: 'fullName', title: 'Họ và tên', render: m => <><strong>{m.fullName}</strong>{m.representative && <span className="user-own-label">Đại diện</span>}</> },
-                  { key: 'dateOfBirth', title: 'Ngày sinh', render: m => formatDate(m.dateOfBirth) },
-                  { key: 'gender', title: 'Giới tính', render: m => m.gender ? GENDER_LABELS[m.gender] : '—' },
-                  { key: 'relationship', title: 'Quan hệ', render: m => m.relationship },
-                  { key: 'phone', title: 'SĐT', render: m => m.phone || 'Chưa có' },
-                  { key: 'status', title: 'Trạng thái', render: m => <Badge tone={RESIDENT_STATUS_TONES[m.status]}>{RESIDENT_STATUS_LABELS[m.status]}</Badge> },
-                ]} />
-            </>
-          ) : (
-            <p className="description">Căn hộ hiện đang trống — chưa có hộ gia đình đang cư trú.</p>
-          )}
-        </section>
+        {canManage && <section className="panel" aria-labelledby="apartment-history-title">
+          <h2 id="apartment-history-title" className="apartment-section-heading"><ApartmentIcon name="history" />Lịch sử cư trú</h2>
+          <p className="ui-hint">Các hộ gia đình được ghi nhận tại căn hộ. Những ngày còn thiếu được hiển thị là “Chưa ghi nhận”.</p>
+          {!historyLoading && !historyError && !history.length ? <PageState kind="empty" title="Chưa có lịch sử cư trú" description="Căn hộ chưa có hộ gia đình được ghi nhận." /> : <Table caption="Các hộ gia đình đã cư trú tại căn hộ" rows={history} rowKey={row => row.id} loading={historyLoading} error={historyError} onRetry={() => setHistoryAttempt(value => value + 1)} columns={[
+            { key: 'head', title: 'Chủ hộ', render: row => <strong>{row.headName || 'Chưa có thông tin'}</strong> },
+            { key: 'in', title: 'Ngày chuyển vào', render: row => formatDate(row.moveInDate) },
+            { key: 'out', title: 'Ngày chuyển đi', render: row => row.current ? 'Hiện tại' : row.moveOutDate ? formatDate(row.moveOutDate) : 'Chưa ghi nhận' },
+            { key: 'state', title: 'Tình trạng', render: row => <Badge tone={row.current ? 'success' : 'neutral'}>{row.current ? 'Đang cư trú' : 'Không còn cư trú'}</Badge> },
+            { key: 'detail', title: 'Chi tiết', render: row => <Link className="apartment-link" to={`/households/${row.id}`} aria-label={`Xem chi tiết hộ ${row.headName || row.id}`}>Xem hộ gia đình →</Link> },
+          ]} />}
+        </section>}
       </div>
-      {editing && <ApartmentForm apartment={data} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setNotice('Đã cập nhật căn hộ.'); setAttempt(v => v + 1) }} />}
+      {editing && <ApartmentForm apartment={data} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setNotice('Đã cập nhật căn hộ.'); setAttempt(value => value + 1) }} />}
+      {canManage && intakeOpen && !data.occupied && <HouseholdCreateModal initialApartmentId={data.id} initialApartmentCode={data.code} onClose={() => setIntakeOpen(false)} onCreated={() => { setIntakeOpen(false); setNotice('Đã tiếp nhận hộ gia đình.'); setAttempt(value => value + 1) }} />}
     </>}
-  </>
+  </div>
 }

@@ -55,6 +55,13 @@ public class HouseholdContactService {
     }
 
     @Transactional
+    public com.bluemoon.modules.household.dto.HouseholdDetailResponse readOwnHousehold(SessionUser actor) {
+        var household = lockOwnHousehold(actor);
+        return com.bluemoon.modules.household.dto.HouseholdDetailResponse.from(household,
+                residents.findCurrentMembersByHouseholdId(household.getId()));
+    }
+
+    @Transactional
     public MemberContact updatePhone(SessionUser actor, Long residentId, String phone) {
         var household = lockOwnHousehold(actor);
         var member = residents.findLockedById(residentId).orElseThrow(HouseholdContactService::notFound);

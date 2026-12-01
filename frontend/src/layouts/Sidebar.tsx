@@ -35,6 +35,7 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
               <rect x="5" y="3" width="14" height="18" rx="1.5" /><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-6h4v6" />
             </svg><span className="sidebar-label">Căn hộ</span>
           </NavLink>}
+        {user?.role === 'RESIDENT' && <NavLink className="sidebar-link" to="/my-household" aria-label="Hộ gia đình" title="Hộ gia đình"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="9" cy="8" r="3" /><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M18 15a5 5 0 0 1 3 5" /></svg><span className="sidebar-label">Hộ gia đình</span></NavLink>}
         {user?.role !== 'RESIDENT' && <>
           <NavLink className="sidebar-link" to="/households" aria-label="Hộ gia đình" title="Hộ gia đình">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
@@ -48,10 +49,10 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
           </NavLink>
         </>}
         {(user?.role === 'ADMIN' || user?.role === 'STAFF' || user?.role === 'RESIDENT') &&
-          <NavLink className="sidebar-link" to="/residence-requests" aria-label="Yêu cầu nhân khẩu" title="Yêu cầu nhân khẩu">
+          <NavLink className="sidebar-link" to={user?.role === 'RESIDENT' ? '/my-requests' : '/residence-requests'} aria-label={user?.role === 'RESIDENT' ? 'Yêu cầu của tôi' : 'Yêu cầu nhân khẩu'} title={user?.role === 'RESIDENT' ? 'Yêu cầu của tôi' : 'Yêu cầu nhân khẩu'}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
               <rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 7h6M9 11h6M9 15h4" />
-            </svg><span className="sidebar-label">Yêu cầu nhân khẩu</span>
+            </svg><span className="sidebar-label">{user?.role === 'RESIDENT' ? 'Yêu cầu của tôi' : 'Yêu cầu nhân khẩu'}</span>
           </NavLink>}
       </nav>
       <div className="sidebar-bottom">

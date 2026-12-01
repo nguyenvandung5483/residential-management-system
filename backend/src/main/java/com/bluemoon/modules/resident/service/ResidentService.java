@@ -57,10 +57,20 @@ public class ResidentService {
 
     @Transactional
     public ResidentResponse create(SessionUser actor, CreateResidentRequest body) {
+        adminGuard.authorizeAdmin(actor, "Chỉ quản trị viên được thêm cư dân");
+        return createMember(body);
+    }
+
+    @Transactional
+    public ResidentResponse createReviewed(SessionUser actor, CreateResidentRequest body) {
+        adminGuard.authorizeManagement(actor, "Chỉ Ban quản trị được xét duyệt thêm thành viên");
+        return createMember(body);
+    }
+
+    private ResidentResponse createMember(CreateResidentRequest body) {
         if (body.relationship() != null && ("HEAD".equalsIgnoreCase(body.relationship()) || "Chủ hộ".equalsIgnoreCase(body.relationship()))) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "HEAD_REQUIRES_INTAKE", "Không thể thêm chủ hộ qua biểu mẫu thành viên", Map.of());
         }
-        adminGuard.authorizeAdmin(actor, "Chỉ quản trị viên được thêm cư dân");
         var household = households.findLockedById(body.householdId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "HOUSEHOLD_NOT_FOUND",
                         "Không tìm thấy hộ gia đình", Map.of("householdId", "Không tìm thấy hộ gia đình")));

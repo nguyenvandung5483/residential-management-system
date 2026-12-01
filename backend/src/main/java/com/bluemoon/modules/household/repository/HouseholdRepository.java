@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface HouseholdRepository extends JpaRepository<Household, Long> {
+    @Query("select h from Household h left join fetch h.representative where h.apartment.id = :apartmentId order by h.moveInDate desc, h.id desc")
+    List<Household> findResidenceHistory(@Param("apartmentId") Long apartmentId);
     Optional<Household> findByUserId(Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

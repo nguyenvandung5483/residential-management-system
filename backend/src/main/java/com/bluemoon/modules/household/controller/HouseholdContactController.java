@@ -20,6 +20,9 @@ public class HouseholdContactController {
     @GetMapping
     public List<MemberContact> own(@AuthenticationPrincipal SessionUser actor) { return contacts.readOwn(actor); }
 
+    @GetMapping("/household")
+    public com.bluemoon.modules.household.dto.HouseholdDetailResponse household(@AuthenticationPrincipal SessionUser actor) { return contacts.readOwnHousehold(actor); }
+
     @PutMapping("/members/{id}/phone")
     public MemberContact update(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id,
             @Valid @RequestBody PhoneRequest body) { return contacts.updatePhone(actor, id, body.phone()); }

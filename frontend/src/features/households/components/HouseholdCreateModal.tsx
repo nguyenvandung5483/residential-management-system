@@ -21,6 +21,7 @@ type RepDraft = {
 
 type Props = {
   initialApartmentId?: string
+  initialApartmentCode?: string
   onClose: () => void
   onCreated: (household: HouseholdDetail) => void
 }
@@ -29,7 +30,7 @@ function todayIsoVietnam(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 }
 
-export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreated }: Props) {
+export function HouseholdCreateModal({ initialApartmentId = '', initialApartmentCode, onClose, onCreated }: Props) {
   const [candidates, setCandidates] = useState<ApartmentCandidate[]>([])
   const [loadingApartments, setLoadingApartments] = useState(true)
   const [apartmentId, setApartmentId] = useState(initialApartmentId)
@@ -56,15 +57,16 @@ export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreat
   useEffect(() => {
     const controller = new AbortController()
     setLoadingApartments(true)
-    api<{ items: ApartmentCandidate[] }>('/household-intake/apartment-candidates', { signal: controller.signal })
+    api<{ items: ApartmentCandidate[] }>('/household-intake/apartment-candidates' + (initialApartmentCode ? '?q=' + encodeURIComponent(initialApartmentCode) : ''), { signal: controller.signal })
       .then(result => {
         if (!controller.signal.aborted) {
           setCandidates(result.items)
-          const chosenId = initialApartmentId && result.items.some(item => item.id === initialApartmentId)
-            ? initialApartmentId
+          const chosenId = initialApartmentId
+            ? result.items.some(item => item.id === initialApartmentId) ? initialApartmentId : ''
             : result.items.length === 1 ? result.items[0].id : ''
-          if (chosenId) {
-            setApartmentId(chosenId)
+          setApartmentId(chosenId)
+          if (initialApartmentId && !chosenId) {
+            setError('Căn hộ đã chọn không còn trong danh sách căn hộ trống. Vui lòng đóng biểu mẫu và tải lại danh sách.')
           }
         }
       })
@@ -73,7 +75,7 @@ export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreat
       })
       .finally(() => { if (!controller.signal.aborted) setLoadingApartments(false) })
     return () => controller.abort()
-  }, [initialApartmentId])
+  }, [initialApartmentId, initialApartmentCode])
 
   function selectApartment(nextId: string) {
     setApartmentId(nextId)
@@ -92,6 +94,7 @@ export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreat
     if (pending.current) return
 
     const next: Record<string, string> = {}
+    if (!moveInDate) next.moveInDate = 'Vui lòng nhập ngày chuyển vào.'
     const fullName = rep.fullName.trim()
     const phone = rep.phone.trim()
     const nationalId = rep.nationalId.trim()
@@ -160,7 +163,7 @@ export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreat
           <div className="ui-field">
             <label htmlFor="household-apartmentId">Căn hộ</label>
             <select id="household-apartmentId" ref={firstFocus} className="ui-input"
-              disabled={busy || loadingApartments} value={apartmentId}
+              disabled={busy || loadingApartments || !!initialApartmentCode} value={apartmentId}
               aria-invalid={fields.apartmentId ? true : undefined}
               onChange={event => selectApartment(event.target.value)}>
               <option value="">{loadingApartments ? 'Đang tải căn hộ trống…' : '-- Chọn căn hộ trống --'}</option>
@@ -177,7 +180,7 @@ export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreat
           </div>
 
           <div className="apartment-form-row">
-            <Input id="household-moveInDate" label="Ngày chuyển vào" type="date" value={moveInDate}
+            <Input id="household-moveInDate" label="Ngày chuyển vào" type="date" required value={moveInDate}
               disabled={busy} error={fields.moveInDate}
               onChange={event => { setMoveInDate(event.target.value); setError('') }} />
             <Input id="household-note" label="Ghi chú hộ" value={note} maxLength={255}
@@ -246,7 +249,7 @@ export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreat
         {error && <p className="login-error" role="alert">{error}</p>}
         <div className="ui-modal-actions">
           <Button variant="secondary" disabled={busy} onClick={onClose}>Hủy</Button>
-          <Button type="submit" busy={busy} busyLabel="Đang tạo hộ…" disabled={loadingApartments || !candidates.length}>Tạo hộ gia đình</Button>
+          <Button type="submit" busy={busy} busyLabel="Đang tạo hộ…" disabled={loadingApartments || !candidates.length || !apartmentId}>Tạo hộ gia đình</Button>
         </div>
       </form>
     </Modal>

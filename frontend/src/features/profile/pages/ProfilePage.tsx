@@ -6,9 +6,10 @@ import { Badge } from '../../../components/ui/Badge'
 import { Input } from '../../../components/ui/Input'
 import { PageState } from '../../../components/ui/PageState'
 import { Button } from '../../../components/ui/Button'
+import { Modal } from '../../../components/ui/Modal'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import { ChangePasswordForm } from '../components/ChangePasswordForm'
-import { HouseholdContacts } from '../components/HouseholdContacts'
+import { Link } from 'react-router'
 
 type Profile = { id: string; username: string; fullName: string; email: string | null; phone: string | null; role: 'ADMIN' | 'STAFF' | 'RESIDENT'; createdAt: string; updatedAt: string }
 type Draft = { fullName: string; email: string; phone: string }
@@ -25,6 +26,7 @@ export function ProfilePage() {
   const [fields, setFields] = useState<Partial<Record<keyof Draft, string>>>({})
   const [saving, setSaving] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
+  const [passwordOpen, setPasswordOpen] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [success, setSuccess] = useState('')
   const pending = useRef(false)
@@ -92,9 +94,22 @@ export function ProfilePage() {
       <div className="dashboard-grid">
         <section className="panel" aria-labelledby="profile-details-title">
           <div className="panel-heading"><h2 id="profile-details-title">Thông tin cá nhân</h2><Badge>{profile.role}</Badge></div>
+          <dl className="account-details">
+            <div><dt>Tên đăng nhập</dt><dd>{profile.username}</dd></div>
+            <div><dt>Họ và tên</dt><dd>{profile.fullName}</dd></div>
+            <div><dt>Email</dt><dd>{profile.email || 'Chưa cập nhật'}</dd></div>
+            <div><dt>Số điện thoại</dt><dd>{profile.phone || 'Chưa cập nhật'}</dd></div>
+            <div><dt>Vai trò</dt><dd>{profile.role === 'ADMIN' ? 'Quản trị viên' : profile.role === 'RESIDENT' ? 'Cư dân' : 'Nhân viên'}</dd></div>
+          </dl>
+          {success && <p className="profile-success" role="status">{success}</p>}
+          <div className="profile-actions">
+            <Button variant="secondary" onClick={() => setPasswordOpen(true)}>Đổi mật khẩu</Button>
+            <Button ref={editButton} onClick={() => { setDraft(draftOf(profile)); setFields({}); setSaveError(''); setSuccess(''); setEditing(true) }}>Cập nhật thông tin</Button>
+          </div>
+          {editing && <Modal open title="Cập nhật thông tin" onClose={cancel} busy={saving}>
           <form onSubmit={save} noValidate aria-busy={saving}>
           <div className="profile-fields">
-            <Input id="profile-username" label="Tên đăng nhập" value={profile.username} readOnly hint="Tên đăng nhập được quản lý bởi quản trị viên." />
+            <Input id="profile-username" label="Tên đăng nhập" value={profile.username} readOnly hint="Tên đăng nhập không thể thay đổi." />
             <Input id="profile-full-name" ref={fullNameInput} label="Họ và tên" autoComplete="name" value={draft.fullName} readOnly={!editing || profile.role === 'RESIDENT'} disabled={saving}
               hint={profile.role === 'RESIDENT' ? 'Thay đổi họ tên cần được Ban quản trị xét duyệt.' : undefined} required maxLength={120} error={fields.fullName} onChange={event => change('fullName', event.target.value)} />
             <Input id="profile-email" label="Email" type="email" autoComplete="email" value={draft.email} placeholder="Chưa cập nhật" readOnly={!editing} disabled={saving}
@@ -104,24 +119,23 @@ export function ProfilePage() {
               <Input id="profile-role" label="Vai trò" value={profile.role === 'ADMIN' ? 'Quản trị viên' : profile.role === 'RESIDENT' ? 'Cư dân' : 'Nhân viên'} readOnly hint="Vai trò do quản trị viên cấp và quản lý." />
           </div>
           {saveError && <p className="login-error" role="alert">{saveError}</p>}
-          {success && <p className="profile-success" role="status">{success}</p>}
-          <div className="profile-actions">{editing ? <>
+          <div className="profile-actions">
             <Button variant="secondary" disabled={saving} onClick={cancel}>Hủy</Button>
             <Button type="submit" busy={saving} busyLabel="Đang lưu…">Lưu thay đổi</Button>
-          </> : <Button ref={editButton} disabled={changingPassword} onClick={() => { setDraft(draftOf(profile)); setFields({}); setSaveError(''); setSuccess(''); setEditing(true) }}>Chỉnh sửa hồ sơ</Button>}</div>
+          </div>
           </form>
+          </Modal>}
         </section>
         <div className="profile-side-column"><section className="panel" aria-labelledby="profile-account-title"><h2 id="profile-account-title">Thông tin tài khoản</h2>
           <dl className="account-details"><div><dt>Ngày tạo</dt><dd>{formatDateTime(profile.createdAt)}</dd></div>
             <div><dt>Cập nhật gần nhất</dt><dd>{formatDateTime(profile.updatedAt)}</dd></div></dl>
           <p className="footnote">Thời gian hiển thị theo giờ Việt Nam. Khi chưa có thông tin liên hệ, trường tương ứng sẽ hiện “Chưa cập nhật”.</p>
         </section>
-        <ChangePasswordForm disabled={editing || saving} onBusyChange={setChangingPassword} /></div>
+        </div>
+        {passwordOpen && <Modal open title="Đổi mật khẩu" busy={changingPassword} onClose={() => { if (!changingPassword) setPasswordOpen(false) }}>
+          <ChangePasswordForm onBusyChange={setChangingPassword} onCancel={() => setPasswordOpen(false)} />
+        </Modal>}
       </div>}
-    {profile?.role === 'RESIDENT' && !editing && !loading && !error && <HouseholdContacts onHeadSaved={phone => {
-      // Keep other members' unsaved drafts mounted when the HEAD phone changes.
-      setProfile(current => current ? { ...current, phone } : current)
-      setDraft(current => ({ ...current, phone: phone || '' }))
-    }} />}
+    {profile?.role === 'RESIDENT' && !loading && !error && <p className="ui-hint">Quản lý và bổ sung thành viên tại <Link className="apartment-link" to="/my-household">Hộ gia đình</Link>; theo dõi xét duyệt tại <Link className="apartment-link" to="/my-requests">Yêu cầu của tôi</Link>.</p>}
   </>
 }

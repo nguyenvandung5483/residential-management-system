@@ -10,6 +10,21 @@ Danh sách nghiệp vụ dùng page từ 0, size mặc định 20 và tối đa 
 
 Lỗi JSON có code/message/fieldErrors/details/timestamp. 400: validation hoặc trường JSON không được hỗ trợ; 401: thiếu/hết phiên; 403: quyền hoặc CSRF; 404: không tìm thấy hoặc nằm ngoài phạm vi; 409: trùng/xung đột; 422: điều kiện nghiệp vụ; 503: database chưa sẵn sàng. Các trường không thuộc DTO bị từ chối, không ghi tùy ý vào entity.
 
+API đọc bổ sung cho quản lý căn hộ (ADMIN/STAFF; RESIDENT trả 403):
+
+- `GET /apartments/statistics`: `{ total, occupied, vacant }` trên toàn bộ căn hộ, độc lập bộ lọc/phân trang. Có hộ cư trú theo nguồn ACTIVE hiện hành; không lưu thống kê vào database.
+- `GET /apartments/{id}/residence-history`: danh sách `{ id, headName, moveInDate, moveOutDate, current }`; `id` là ID hộ dạng chuỗi để mở `/households/{id}`. Chỉ trả các hộ thực sự còn liên kết tới căn hộ trong schema hiện tại. `moveOutDate` hiện null vì schema V12 chưa lưu ngày đi; không suy ra từ updated_at. Căn không tồn tại trả 404. Dữ liệu nhiều đợt cư trú đầy đủ chờ migration Phase 7, không tạo bảng/cột phụ cho giao diện.
+
+Thêm thành viên qua yêu cầu (P08.02a, V13): `POST /residence-requests/add-member` dành RESIDENT có hộ ACTIVE, body `{ reason, data: { fullName, dateOfBirth, gender, relationship, nationalId, status: "RESIDING" }, phone }`. Không nhận `householdId`, `residentId`, tài khoản hoặc email; hộ lấy từ phiên. Không cho thêm HEAD hoặc đổi trạng thái cư trú qua luồng này. Trả 201 `{ status: "PENDING" }`, chưa tạo nhân khẩu. Danh sách yêu cầu bổ sung `requestType` và hiển thị cả ADD_RESIDENT; `data` của ADD_RESIDENT là toàn bộ body trên, UPDATE_RESIDENT giữ định dạng cũ. Dùng API review/cancel hiện có; ADMIN/STAFF duyệt tạo thành viên và cập nhật trạng thái nguyên tử, gắn residentId được tạo, không tạo users. Kiểm tra lại hộ/chủ hộ/CCCD khi duyệt; yêu cầu đã xử lý trả 409. Từ chối hoặc hủy không tạo thành viên.
+
+Hợp đồng RESIDENT cập nhật ở V14:
+
+- `GET /household-contacts/household`: `HouseholdDetailResponse` của hộ ACTIVE gắn với phiên, gồm căn/chủ hộ/ngày đến và members chính thức; không nhận householdId. Không có hộ hợp lệ trả 404, quản trị không truy cập endpoint cư dân.
+- `GET /residence-requests/mine?status=&requestType=&page=0`: `{ items, statistics: { PENDING, APPROVED, REJECTED, CANCELLED }, totalElements, totalPages, page, size: 20 }`. Phạm vi hộ hiện tại + người gửi. Thống kê bao gồm tất cả trạng thái trên toàn bộ yêu cầu thuộc phạm vi, không chỉ trang/bộ lọc hiện tại; totalElements áp dụng lọc. Status/type không hợp lệ trả 400. Items kèm residentId, requestType, residentName, data, reason, status, reviewNote, createdAt, reviewedAt.
+- Body ADD_RESIDENT bổ sung `startDate` bắt buộc, `note` tùy chọn tối đa 255 ký tự; ngày sinh/giới tính bắt buộc khi gửi yêu cầu mới. Ngày bắt đầu không trước ngày sinh/ngày hộ đến hoặc sau hôm nay. Các dữ liệu này nằm trong request_data, không tạo cột dư. Yêu cầu cũ thiếu startDate cần hủy và gửi lại; không tự backfill ngày.
+- Khi duyệt ADD_RESIDENT: residents.note nhận note, residence_events MOVE_IN nhận effective_date=startDate, actor là người duyệt, snapshot sau là hồ sơ đã tạo. Duyệt UPDATE_RESIDENT ghi UPDATE với snapshot trước/sau, ngày hiệu lực là ngày duyệt. Ghi sự kiện, hồ sơ và trạng thái yêu cầu trong cùng transaction; gửi/từ chối/hủy chưa ghi sự kiện. Không tạo tài khoản thành viên mới.
+- UPDATE_RESIDENT không được thay status hiện tại: đăng ký thường trú/tạm trú/tạm vắng dùng nghiệp vụ riêng. Phone không nằm trong yêu cầu sửa hồ sơ, vẫn dùng `PUT /household-contacts/members/{id}/phone` để sửa trực tiếp.
+
 ## Xác thực và hồ sơ
 
 | Method | URL | Quyền / nội dung |
@@ -73,6 +88,8 @@ Bảo vệ ADMIN hoạt động cuối cùng kể cả thao tác đồng thời;
 | POST | `/household-intake` | ADMIN/STAFF; tiếp nhận tài khoản–hộ–HEAD nguyên tử |
 | GET | `/households/apartment-candidates` | ADMIN; route cũ |
 | POST, PUT | `/households`, `/households/{id}` | ADMIN; POST cần account như intake |
+
+`moveInDate` bắt buộc khi POST `/household-intake`, POST `/households` và PUT `/households/{id}` (ngày ISO `yyyy-MM-dd`). Thiếu hoặc null trả 400 với `fieldErrors.moveInDate`; không tự lấy ngày hiện tại hoặc ngày tạo hộ. PUT là cập nhật đầy đủ thông tin hộ: sửa riêng ghi chú vẫn phải gửi ngày chuyển vào. Dữ liệu cũ thiếu ngày vẫn đọc được để quản trị xác nhận và bổ sung trước migration Phase 7.
 | PUT | `/households/{id}/representative` | ADMIN; residentId và tài khoản mới khi hộ đã gắn tài khoản |
 | POST, PUT | `/residents`, `/residents/{id}` | ADMIN |
 

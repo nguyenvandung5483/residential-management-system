@@ -135,8 +135,8 @@ CREATE TABLE `legacy_contact_archive` (
 CREATE TABLE `residence_requests` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `household_id` bigint NOT NULL,
-  `resident_id` bigint NOT NULL,
-  `request_type` enum('UPDATE_RESIDENT') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UPDATE_RESIDENT',
+  `resident_id` bigint DEFAULT NULL,
+  `request_type` enum('UPDATE_RESIDENT','ADD_RESIDENT') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UPDATE_RESIDENT',
   `request_data` json NOT NULL,
   `before_snapshot` json NOT NULL,
   `reason` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -171,3 +171,24 @@ CREATE TABLE `residence_requests` (
 -- Du lieu ky thuat bat buoc; du lieu nghiep vu va tai khoan do ung dung tao.
 INSERT INTO account_management_lock(id) VALUES (1);
 INSERT INTO household_code_sequence(id,next_value) VALUES (1,1);
+
+CREATE TABLE residence_events (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    resident_id BIGINT NULL,
+    household_id BIGINT NULL,
+    apartment_id BIGINT NULL,
+    event_type ENUM('MOVE_IN','MOVE_OUT','TRANSFER_HOUSEHOLD','TRANSFER_APARTMENT','UPDATE','CHANGE_REPRESENTATIVE','REGISTER_RESIDENCE','END_REGISTRATION') NOT NULL,
+    effective_date DATE NOT NULL,
+    reason VARCHAR(500) NOT NULL,
+    before_snapshot JSON NULL,
+    after_snapshot JSON NULL,
+    recorded_by BIGINT NOT NULL,
+    recorded_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT fk_residence_events_resident FOREIGN KEY (resident_id) REFERENCES residents(id),
+    CONSTRAINT fk_residence_events_household FOREIGN KEY (household_id) REFERENCES households(id),
+    CONSTRAINT fk_residence_events_apartment FOREIGN KEY (apartment_id) REFERENCES apartments(id),
+    CONSTRAINT fk_residence_events_actor FOREIGN KEY (recorded_by) REFERENCES users(id),
+    CONSTRAINT ck_residence_events_subject CHECK (resident_id IS NOT NULL OR household_id IS NOT NULL OR apartment_id IS NOT NULL),
+    INDEX ix_residence_events_household_date (household_id,effective_date),
+    INDEX ix_residence_events_apartment_date (apartment_id,effective_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

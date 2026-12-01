@@ -27,6 +27,10 @@ public class ApartmentController {
     }
     @GetMapping("/{id}")
     public ApartmentDetailResponse detail(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id) { return apartments.detail(actor, id); }
+    @GetMapping("/statistics")
+    public ApartmentService.Statistics statistics(@AuthenticationPrincipal SessionUser actor) { return apartments.statistics(actor); }
+    @GetMapping("/{id}/residence-history")
+    public java.util.List<ApartmentService.ResidenceHistory> history(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id) { return apartments.history(actor, id); }
     @PostMapping
     public ResponseEntity<ApartmentResponse> create(@AuthenticationPrincipal SessionUser actor, @Valid @RequestBody ApartmentRequest body) {
         var result = apartments.create(actor, body);

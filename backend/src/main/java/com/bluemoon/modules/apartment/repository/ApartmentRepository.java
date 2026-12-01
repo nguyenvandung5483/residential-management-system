@@ -9,6 +9,8 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
+    @Query("select count(a) from Apartment a where exists (select 1 from Household h where h.apartment = a and h.status = com.bluemoon.modules.household.entity.HouseholdStatus.ACTIVE)")
+    long countOccupied();
     boolean existsByCode(String code);
     boolean existsByCodeAndIdNot(String code, Long id);
 

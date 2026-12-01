@@ -40,6 +40,7 @@ class HouseholdContactIntegrationTest {
     }
 
     @AfterEach void cleanup() {
+        jdbc.update("delete e from residence_events e join households h on e.household_id=h.id join apartments a on a.id=h.apartment_id where a.code like ?", prefix+"%");
         jdbc.update("delete q from residence_requests q join users u on u.id=q.requested_by where u.username like ?", prefix+"%");
         jdbc.update("update households h join apartments a on a.id=h.apartment_id set h.representative_resident_id=null where a.code like ?", prefix+"%");
         jdbc.update("delete r from residents r join households h on h.id=r.household_id join apartments a on a.id=h.apartment_id where a.code like ?", prefix+"%");
@@ -65,11 +66,128 @@ class HouseholdContactIntegrationTest {
     JsonNode intake(String suffix) throws Exception {
         jdbc.update("insert into apartments(code,floor,area,created_at,updated_at) values(?,1,80,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))", prefix+suffix);
         Long apartment = jdbc.queryForObject("select id from apartments where code=?", Long.class, prefix+suffix);
-        var result = write(admin, post("/api/households"), Map.of("apartmentId", apartment,
+        var result = write(admin, post("/api/households"), Map.of("apartmentId", apartment, "moveInDate", "2026-11-01",
             "representative", Map.of("fullName", "Head "+suffix, "phone", "0900000001"),
             "account", Map.of("username", prefix+suffix, "password", "abc123", "email", "head@example.test")))
             .andExpect(status().isCreated()).andReturn();
         return mapper.readTree(result.getResponse().getContentAsByteArray());
+    }
+
+    @Test void addMemberRequiresApprovalAndDoesNotCreateLoginAccount() throws Exception {
+        var own = intake("ADD");
+        var session = login(prefix+"ADD", "abc123");
+        Long householdId = own.path("id").asLong();
+        int accounts = jdbc.queryForObject("select count(*) from users", Integer.class);
+        var data = Map.of("fullName", "Thành viên mới", "dateOfBirth", "2010-05-20", "gender", "FEMALE", "relationship", "Con", "status", "RESIDING");
+        var body = Map.of("reason", "Bổ sung thành viên", "data", data, "phone", "0901234567", "startDate", "2026-11-15", "note", "Ghi chú thành viên");
+        write(session, post("/api/residence-requests/add-member"), body).andExpect(status().isCreated());
+        assertThat(jdbc.queryForObject("select count(*) from residents where household_id=?", Integer.class, householdId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from residence_events where household_id=?", Integer.class, householdId)).isZero();
+        mvc.perform(get("/api/household-contacts/household").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.memberCount").value(1));
+        mvc.perform(get("/api/residence-requests/mine").session(session).param("status","PENDING").param("requestType","ADD_RESIDENT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.statistics.PENDING").value(1)).andExpect(jsonPath("$.totalElements").value(1));
+        var listed = mvc.perform(get("/api/residence-requests").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].requestType").value("ADD_RESIDENT"))
+                .andExpect(jsonPath("$[0].residentName").value("Thành viên mới")).andReturn();
+        String requestId = mapper.readTree(listed.getResponse().getContentAsByteArray()).get(0).path("id").asText();
+        write(session, put("/api/residence-requests/"+requestId+"/review"), Map.of("approved", true)).andExpect(status().isForbidden());
+        var staff = login("test_staff", "Staff-Test-Only-2026");
+        write(staff, put("/api/residence-requests/"+requestId+"/review"), Map.of("approved", true)).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select count(*) from residents where household_id=?", Integer.class, householdId)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select phone from residents where household_id=? and relationship='Con'", String.class, householdId)).isEqualTo("0901234567");
+        assertThat(jdbc.queryForObject("select count(*) from users", Integer.class)).isEqualTo(accounts);
+        assertThat(jdbc.queryForObject("select count(*) from residence_events where household_id=? and event_type='MOVE_IN' and effective_date='2026-11-15'", Integer.class, householdId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select note from residents where household_id=? and relationship='Con'", String.class, householdId)).isEqualTo("Ghi chú thành viên");
+        mvc.perform(get("/api/household-contacts/household").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.memberCount").value(2));
+        write(admin, put("/api/residence-requests/"+requestId+"/review"), Map.of("approved", true)).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from residents where household_id=?", Integer.class, householdId)).isEqualTo(2);
+    }
+
+    @Test void addMemberRejectsHeadInjectionAndHonoursCancellationRejectionAndStaleHousehold() throws Exception {
+        var own = intake("ADD2");
+        var session = login(prefix+"ADD2", "abc123");
+        var other = intake("OTHER");
+        var otherSession = login(prefix+"OTHER", "abc123");
+        var data = new HashMap<String,Object>(Map.of("fullName", "Child", "relationship", "Con", "status", "RESIDING", "dateOfBirth", "2010-05-20", "gender", "FEMALE"));
+        var body = new HashMap<String,Object>(Map.of("reason", "Bổ sung", "data", data, "startDate", "2026-11-15"));
+        data.put("relationship", "HEAD");
+        write(session, post("/api/residence-requests/add-member"), body).andExpect(status().isBadRequest());
+        data.put("relationship", "Con");
+        body.put("householdId", other.path("id").asLong());
+        write(session, post("/api/residence-requests/add-member"), body).andExpect(status().isBadRequest());
+        body.remove("householdId");
+        for (String action : new String[]{"cancel", "reject", "stale"}) {
+            write(session, post("/api/residence-requests/add-member"), body).andExpect(status().isCreated());
+            Long requestId = jdbc.queryForObject("select max(id) from residence_requests where household_id=?", Long.class, own.path("id").asLong());
+            write(otherSession, put("/api/residence-requests/"+requestId+"/cancel"), Map.of()).andExpect(status().isConflict());
+            if (action.equals("cancel")) {
+                write(session, put("/api/residence-requests/"+requestId+"/cancel"), Map.of()).andExpect(status().isOk());
+                write(admin, put("/api/residence-requests/"+requestId+"/review"), Map.of("approved", true)).andExpect(status().isConflict());
+            } else if (action.equals("reject")) {
+                write(admin, put("/api/residence-requests/"+requestId+"/review"), Map.of("approved", false, "note", "Thiếu giấy tờ")).andExpect(status().isOk());
+            } else {
+                jdbc.update("update households set status='INACTIVE' where id=?", own.path("id").asLong());
+                write(admin, put("/api/residence-requests/"+requestId+"/review"), Map.of("approved", true)).andExpect(status().isConflict());
+                assertThat(jdbc.queryForObject("select status from residence_requests where id=?", String.class, requestId)).isEqualTo("PENDING");
+            }
+        }
+        assertThat(jdbc.queryForObject("select count(*) from residents where household_id=?", Integer.class, own.path("id").asLong())).isEqualTo(1);
+    }
+
+    @Test void ownRequestsStatisticsPaginationAndStatusFiltersNeverIncludeOtherHouseholds() throws Exception {
+        var own=intake("STATS"); var other=intake("SECRET");
+        var session=login(prefix+"STATS","abc123");
+        Long account=jdbc.queryForObject("select user_id from households where id=?",Long.class,own.path("id").asLong());
+        Long otherAccount=jdbc.queryForObject("select user_id from households where id=?",Long.class,other.path("id").asLong());
+        for(int i=0;i<25;i++) jdbc.update("insert into residence_requests(household_id,resident_id,request_data,before_snapshot,reason,requested_by,status) values(?,?,JSON_OBJECT('fullName','Stats'),JSON_OBJECT(),'Stats',?,?)",
+                own.path("id").asLong(),own.path("representative").path("id").asLong(),account,i<21?"PENDING":i==21?"APPROVED":i==22?"REJECTED":"CANCELLED");
+        jdbc.update("insert into residence_requests(household_id,resident_id,request_data,before_snapshot,reason,requested_by) values(?,?,JSON_OBJECT('fullName','Secret'),JSON_OBJECT(),'Secret',?)",
+                other.path("id").asLong(),other.path("representative").path("id").asLong(),otherAccount);
+        mvc.perform(get("/api/residence-requests/mine").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(25)).andExpect(jsonPath("$.items.length()").value(20))
+                .andExpect(jsonPath("$.statistics.PENDING").value(21)).andExpect(jsonPath("$.statistics.APPROVED").value(1))
+                .andExpect(jsonPath("$.statistics.REJECTED").value(1)).andExpect(jsonPath("$.statistics.CANCELLED").value(2));
+        mvc.perform(get("/api/residence-requests/mine").session(session).param("status","CANCELLED"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2)).andExpect(jsonPath("$.statistics.PENDING").value(21));
+        mvc.perform(get("/api/residence-requests/mine").session(session).param("page","1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(5));
+        mvc.perform(get("/api/residence-requests/mine").session(session).param("status","FAKE")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/household-contacts/household").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(own.path("id").asText())).andExpect(jsonPath("$.memberCount").value(1));
+        mvc.perform(get("/api/household-contacts/household").session(admin)).andExpect(status().isForbidden());
+        var changed=Map.of("fullName","Head STATS","relationship","HEAD","status","TEMPORARY_ABSENT");
+        write(session,post("/api/residence-requests"),Map.of("residentId",own.path("representative").path("id").asLong(),"reason","Invalid registration","data",changed)).andExpect(status().isBadRequest());
+    }
+
+    @Test void addMemberStartDateMustBeExplicitAndCompatibleWithHouseholdAndBirthDate() throws Exception {
+        var own=intake("DATES"); var session=login(prefix+"DATES","abc123");
+        var details=Map.of("fullName","New member","relationship","Con","status","RESIDING","dateOfBirth","2010-01-01","gender","MALE");
+        var body=new HashMap<String,Object>(Map.of("reason","Test dates","data",details));
+        write(session,post("/api/residence-requests/add-member"),body).andExpect(status().isBadRequest());
+        for(String date:new String[]{"2009-01-01","2026-10-01","2999-01-01"}) {
+            body.put("startDate",date);
+            write(session,post("/api/residence-requests/add-member"),body).andExpect(status().isBadRequest());
+        }
+        assertThat(jdbc.queryForObject("select count(*) from residence_requests where household_id=?",Integer.class,own.path("id").asLong())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from residence_events where household_id=?",Integer.class,own.path("id").asLong())).isZero();
+    }
+
+    @Test void concurrentApprovalAddsExactlyOneMemberAndEvent() throws Exception {
+        var own=intake("RACE"); var session=login(prefix+"RACE","abc123");
+        var staff=login("test_staff","Staff-Test-Only-2026");
+        var details=Map.of("fullName","Concurrent member","relationship","Con","status","RESIDING","dateOfBirth","2010-01-01","gender","MALE");
+        write(session,post("/api/residence-requests/add-member"),Map.of("reason","Concurrent approval","data",details,"startDate","2026-11-15")).andExpect(status().isCreated());
+        Long requestId=jdbc.queryForObject("select id from residence_requests where household_id=?",Long.class,own.path("id").asLong());
+        var gate=new java.util.concurrent.CyclicBarrier(2);
+        var workers=java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Callable<Integer> first=() -> { gate.await(); return write(admin,put("/api/residence-requests/"+requestId+"/review"),Map.of("approved",true)).andReturn().getResponse().getStatus(); };
+            java.util.concurrent.Callable<Integer> second=() -> { gate.await(); return write(staff,put("/api/residence-requests/"+requestId+"/review"),Map.of("approved",true)).andReturn().getResponse().getStatus(); };
+            var a=workers.submit(first); var b=workers.submit(second);
+            assertThat(java.util.List.of(a.get(15,java.util.concurrent.TimeUnit.SECONDS),b.get(15,java.util.concurrent.TimeUnit.SECONDS))).containsExactlyInAnyOrder(200,409);
+        } finally { workers.shutdownNow(); }
+        assertThat(jdbc.queryForObject("select count(*) from residents where household_id=?",Integer.class,own.path("id").asLong())).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from residence_events where household_id=?",Integer.class,own.path("id").asLong())).isEqualTo(1);
     }
 
     @Test void residentCannotBeLockedUntilHouseholdMovesOut() throws Exception {
@@ -172,7 +290,7 @@ class HouseholdContactIntegrationTest {
         var own=intake("A"); var other=intake("B");
         var session=login(prefix+"A","abc123");
         String headId=own.path("representative").path("id").asText();
-        Map<String,Object> data=Map.of("fullName","Approved name","relationship","HEAD","status","TEMPORARY_ABSENT");
+        Map<String,Object> data=Map.of("fullName","Approved name","relationship","HEAD","status","RESIDING");
         write(session,post("/api/residence-requests"),Map.of("residentId",other.path("representative").path("id").asLong(),"reason","Correction","data",data))
             .andExpect(status().isNotFound());
         write(session,post("/api/residence-requests"),Map.of("residentId",Long.valueOf(headId),"reason","Correction","data",data))
