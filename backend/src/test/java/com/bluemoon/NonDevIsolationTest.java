@@ -11,14 +11,20 @@ import org.springframework.test.context.ContextConfiguration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
+@org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = TestDatabaseGuard.class)
 class NonDevIsolationTest {
     @Autowired ApplicationContext context;
+    @Autowired org.springframework.test.web.servlet.MockMvc mvc;
 
     @Test
-    void devSeedAndSampleEndpointDoNotExistOutsideDevProfile() {
+    void devSeedAndSampleEndpointDoNotExistOutsideDevProfile() throws Exception {
         assertThat(context.getBeansOfType(DevDataInitializer.class)).isEmpty();
         assertThat(context.getBeansOfType(DevOverviewController.class)).isEmpty();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/health"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.status").value("UP"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.database").value("MySQL"));
     }
 }

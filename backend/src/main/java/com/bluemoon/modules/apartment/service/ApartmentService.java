@@ -57,7 +57,7 @@ public class ApartmentService {
         String query = q.strip().toUpperCase(Locale.ROOT);
         String pattern = query.isEmpty() ? null : "%" + query.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
         var sorting = Sort.by(Sort.Direction.fromString(order[1]), order[0]).and(Sort.by("id"));
-        var apartmentPage = apartments.search(pattern, floor, filter, actor.role() == Role.OWNER ? actor.id() : null,
+        var apartmentPage = apartments.search(pattern, floor, filter, null,
                 PageRequest.of(page, size, sorting));
         List<Long> apartmentIds = apartmentPage.getContent().stream().map(Apartment::getId).toList();
         Map<Long, Household> householdByApartment = new HashMap<>();
@@ -86,34 +86,20 @@ public class ApartmentService {
     @Transactional(readOnly = true)
     public ApartmentDetailResponse detail(SessionUser actor, Long id) {
         var apartment = apartments.findById(id).orElseThrow(ApartmentService::notFound);
-        if (actor.role() == Role.OWNER && (apartment.getOwner() == null || !apartment.getOwner().getId().equals(actor.id()))) throw notFound();
         return toDetail(apartment);
     }
 
-    @Transactional(readOnly = true)
     public PageResponse<ApartmentResponse.OwnerResponse> ownerCandidates(String q, int page) {
-        if (q.length() > 120 || page < 0) throw invalid("q", "Tìm kiếm tối đa 120 ký tự; trang từ 0");
-        String query = q.strip().toLowerCase(Locale.ROOT);
-        String pattern = query.isEmpty() ? null : "%" + query.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
-        return PageResponse.from(users.search(pattern, Role.OWNER, true, PageRequest.of(page, 10, Sort.by("username").and(Sort.by("id"))))
-                .map(account -> new ApartmentResponse.OwnerResponse(account.getId().toString(), account.getUsername(), account.getFullName(), account.getPhone(), account.isActive())));
+        throw legacyOwnerRemoved();
     }
 
-    @Transactional
     public ApartmentResponse assignOwner(SessionUser actor, Long id, Long userId) {
-        // Same lock order as account management prevents role/lock changes during assignment.
-        users.lockAccountManagement();
-        authorizeWrite(actor);
-        var owner = users.findLockedById(userId).orElseThrow(() -> invalid("userId", "Không tìm thấy tài khoản chủ hộ"));
-        if (owner.getRole() != Role.OWNER || !owner.isActive()) throw invalid("userId", "Chọn tài khoản Chủ hộ đang hoạt động");
-        var apartment = apartments.findLockedById(id).orElseThrow(ApartmentService::notFound);
-        if (apartment.getStatus() != ApartmentStatus.ACTIVE) throw invalid("userId", "Căn hộ đã ngừng sử dụng");
-        if (apartment.getOwner() != null) {
-            if (apartment.getOwner().getId().equals(userId)) return toSummary(apartment);
-            throw new ApartmentException(HttpStatus.CONFLICT, "OWNER_ALREADY_ASSIGNED", "Căn hộ đã có chủ hộ. Vui lòng tải lại thông tin", Map.of());
-        }
-        apartment.assignOwner(owner);
-        return toSummary(apartments.saveAndFlush(apartment));
+        throw legacyOwnerRemoved();
+    }
+
+    private static ApartmentException legacyOwnerRemoved() {
+        return new ApartmentException(HttpStatus.GONE, "LEGACY_OWNER_REMOVED",
+                "Use household intake to assign a resident account", Map.of());
     }
 
     @Transactional
@@ -138,12 +124,8 @@ public class ApartmentService {
         Long number = jdbc.queryForObject("select next_value from apartment_code_sequence where id=1 for update", Long.class);
         jdbc.update("update apartment_code_sequence set next_value=next_value+1 where id=1");
         var apartment = new Apartment();
-        if (body.ownerUserId() != null) {
-            var owner = users.findLockedById(body.ownerUserId()).orElseThrow(() -> invalid("ownerUserId", "Không tìm thấy tài khoản chủ hộ"));
-            if (owner.getRole() != Role.OWNER || !owner.isActive() || body.status() != ApartmentStatus.ACTIVE)
-                throw invalid("ownerUserId", "Chọn tài khoản Chủ hộ đang hoạt động và căn hộ đang hoạt động");
-            apartment.assignOwner(owner);
-        }
+        if (body.ownerUserId() != null) throw legacyOwnerRemoved();
+
         apartment.update(String.format(Locale.ROOT, "CH-%06d", number), body.floor(), body.area(), body.status(), body.payerName(), body.payerPhone(), body.payerAddress());
         apply(apartment, body);
         return ApartmentResponse.from(apartments.saveAndFlush(apartment));

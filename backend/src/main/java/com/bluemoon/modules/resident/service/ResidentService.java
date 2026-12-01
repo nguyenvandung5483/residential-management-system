@@ -43,7 +43,7 @@ public class ResidentService {
         ResidentStatus filterStatus = QueryUtils.parseEnum(status, ResidentStatus.class,
                 "status", "Trạng thái cư trú chưa hợp lệ");
         var pageable = QueryUtils.pageRequest(page, size, sort, SORT_FIELDS);
-        Long ownerId = actor.role() == Role.OWNER ? actor.id() : null;
+        Long ownerId = null;
         return PageResponse.from(residents.search(pattern, apartmentId, householdId, filterStatus, ownerId, pageable)
                 .map(ResidentResponse::from));
     }
@@ -51,18 +51,15 @@ public class ResidentService {
     @Transactional(readOnly = true)
     public ResidentResponse detail(SessionUser actor, Long id) {
         var resident = residents.findDetailedById(id).orElseThrow(ResidentService::notFound);
-        if (actor.role() == Role.OWNER) {
-            var household = resident.getHousehold();
-            var apt = household == null ? null : household.getApartment();
-            if (apt == null || apt.getOwner() == null || !apt.getOwner().getId().equals(actor.id())) {
-                throw notFound();
-            }
-        }
+
         return ResidentResponse.from(resident);
     }
 
     @Transactional
     public ResidentResponse create(SessionUser actor, CreateResidentRequest body) {
+        if (body.relationship() != null && ("HEAD".equalsIgnoreCase(body.relationship()) || "Chủ hộ".equalsIgnoreCase(body.relationship()))) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "HEAD_REQUIRES_INTAKE", "Không thể thêm chủ hộ qua biểu mẫu thành viên", Map.of());
+        }
         adminGuard.authorizeAdmin(actor, "Chỉ quản trị viên được thêm cư dân");
         var household = households.findLockedById(body.householdId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "HOUSEHOLD_NOT_FOUND",
@@ -82,7 +79,6 @@ public class ResidentService {
                 body.relationship(),
                 body.phone(),
                 body.nationalId(),
-                body.email(),
                 effectiveStatus,
                 body.note()
         );
@@ -93,6 +89,16 @@ public class ResidentService {
     @Transactional
     public ResidentResponse update(SessionUser actor, Long id, UpdateResidentRequest body) {
         adminGuard.authorizeAdmin(actor, "Chỉ quản trị viên được sửa thông tin cư dân");
+        return applyUpdate(id, body);
+    }
+
+    @Transactional
+    public ResidentResponse updateReviewed(SessionUser actor, Long id, UpdateResidentRequest body) {
+        adminGuard.authorizeManagement(actor, "Chỉ Ban quản trị được xét duyệt");
+        return applyUpdate(id, body);
+    }
+
+    private ResidentResponse applyUpdate(Long id, UpdateResidentRequest body) {
         var resident = residents.findLockedById(id).orElseThrow(ResidentService::notFound);
         if (resident.getStatus() == ResidentStatus.MOVED_OUT) {
             throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY, "RESIDENT_MOVED_OUT",
@@ -104,7 +110,10 @@ public class ResidentService {
         var household = resident.getHousehold();
         boolean isRep = household != null && household.getRepresentative() != null
                 && household.getRepresentative().getId().equals(resident.getId());
-        String effectiveRelationship = isRep ? "Chủ hộ" : body.relationship();
+        if (!isRep && ("HEAD".equalsIgnoreCase(body.relationship()) || "Chủ hộ".equalsIgnoreCase(body.relationship()))) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "HEAD_REQUIRES_INTAKE", "Phải dùng nghiệp vụ đổi chủ hộ", Map.of());
+        }
+        String effectiveRelationship = isRep ? "HEAD" : body.relationship();
 
         resident.updateProfile(
                 body.fullName(),
@@ -113,7 +122,6 @@ public class ResidentService {
                 effectiveRelationship,
                 body.phone(),
                 body.nationalId(),
-                body.email(),
                 effectiveStatus,
                 body.note()
         );

@@ -216,80 +216,16 @@ class ApartmentIntegrationTest {
                 .hasRootCauseInstanceOf(java.sql.SQLException.class).hasMessageContaining("ck_apartments_floor");
     }
 
-    private Long owner(String suffix) throws Exception {
-        var response = write(admin, post("/api/users"), Map.of("username", prefix + suffix,
-                "password", "Owner-Test-Only-2026", "fullName", prefix + suffix, "role", "OWNER"))
-                .andExpect(status().isCreated()).andReturn();
-        return mapper.readTree(response.getResponse().getContentAsString()).get("id").asLong();
-    }
-    private MockHttpSession ownerLogin(String suffix) throws Exception {
-        var result = mvc.perform(get("/api/auth/csrf")).andReturn();
-        var session = (MockHttpSession) result.getRequest().getSession();
-        write(session, post("/api/auth/login"), Map.of("username", prefix + suffix, "password", "Owner-Test-Only-2026"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("OWNER"));
-        return session;
-    }
     @Test
-    void ownerSearchOnlyReturnsActiveOwnerAccounts() throws Exception {
-        Long first = owner("owner1"), locked = owner("owner2");
-        write(admin, patch("/api/users/" + locked + "/status"), Map.of("active", false)).andExpect(status().isOk());
-        mvc.perform(get("/api/apartments/owner-candidates").session(admin).param("q", prefix))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.items[0].id").value(first.toString()));
-        mvc.perform(get("/api/apartments/owner-candidates").session(admin).param("q", "%"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
-        mvc.perform(get("/api/apartments/owner-candidates").session(staff)).andExpect(status().isForbidden());
-        mvc.perform(get("/api/apartments/owner-candidates").session(ownerLogin("owner1"))).andExpect(status().isForbidden());
-    }
-    @Test
-    void ownerOnlyReadsAssignedApartmentsAndCannotManageAccountsOrAssign() throws Exception {
-        Long ownerId = owner("owner");
-        var session = ownerLogin("owner");
-        write(admin, put("/api/apartments/" + id("A") + "/owner"), Map.of("userId", ownerId))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.owner.id").value(ownerId.toString()));
-        mvc.perform(get("/api/apartments").session(session).param("q", prefix))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
-        mvc.perform(get("/api/apartments/" + id("A")).session(session)).andExpect(status().isOk());
-        mvc.perform(get("/api/apartments/" + id("B")).session(session)).andExpect(status().isNotFound());
-        mvc.perform(get("/api/users").session(session)).andExpect(status().isForbidden());
-        mvc.perform(get("/api/users/me").session(session)).andExpect(status().isOk());
-        write(session, put("/api/apartments/" + id("A")), body("A")).andExpect(status().isForbidden());
-        write(session, put("/api/apartments/" + id("A") + "/owner"), Map.of("userId", ownerId)).andExpect(status().isForbidden());
-        write(staff, put("/api/apartments/" + id("A") + "/owner"), Map.of("userId", ownerId)).andExpect(status().isForbidden());
-        write(admin, patch("/api/users/" + ownerId + "/status"), Map.of("active", false)).andExpect(status().isOk());
-        mvc.perform(get("/api/apartments").session(session)).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/apartments/" + id("A")).session(admin))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.owner.active").value(false));
-    }
-    @Test
-    void assignmentIsIdempotentPreservedOnEditAndCannotOverwriteOrChangeLinkedRole() throws Exception {
-        Long first = owner("owner1"), second = owner("owner2");
-        for (int i = 0; i < 2; i++) {
-            write(admin, put("/api/apartments/" + id("A") + "/owner"), Map.of("userId", first)).andExpect(status().isOk());
-        }
-        write(admin, put("/api/apartments/" + id("A") + "/owner"), Map.of("userId", second))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("OWNER_ALREADY_ASSIGNED"));
-        write(admin, put("/api/apartments/" + id("A")), body("A"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.owner.id").value(first.toString()))
-                .andExpect(jsonPath("$.payerName").isEmpty());
-        write(admin, patch("/api/users/" + first + "/role"), Map.of("role", "STAFF"))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("OWNER_HAS_APARTMENTS"));
-    }
-    @Test
-    void assignmentRejectsInvalidInactiveAndNonOwnerTargetsAndRequiresCsrf() throws Exception {
-        Long ownerId = owner("owner");
-        String path = "/api/apartments/" + id("A") + "/owner";
-        write(admin, put("/api/apartments/" + id("B") + "/owner"), Map.of("userId", ownerId)).andExpect(status().isBadRequest());
-        write(admin, put(path), Map.of("userId", users.findByUsername("test_staff").orElseThrow().getId())).andExpect(status().isBadRequest());
-        for (var body : List.<Map<String, ?>>of(Map.of(), Map.of("userId", -1), Map.of("userId", Long.MAX_VALUE),
-                Map.of("userId", ownerId, "role", "ADMIN"))) {
-            write(admin, put(path), body).andExpect(status().isBadRequest());
-        }
-        mvc.perform(put(path).session(admin).contentType(MediaType.APPLICATION_JSON).content("{\"userId\":" + ownerId + "}"))
-                .andExpect(status().isForbidden());
-        write(admin, patch("/api/users/" + ownerId + "/status"), Map.of("active", false)).andExpect(status().isOk());
-        write(admin, put(path), Map.of("userId", ownerId)).andExpect(status().isBadRequest());
-        assertThat(snapshot("A").get("owner_user_id")).isNull();
+    void legacyOwnerAssignmentIsRetiredAndCannotChangeApartment() throws Exception {
+        var before = snapshot("A");
+        mvc.perform(get("/api/apartments/owner-candidates").session(admin)).andExpect(status().isGone());
+        write(admin, put("/api/apartments/" + id("A") + "/owner"), Map.of("userId", 1))
+                .andExpect(status().isGone());
+        var payload = new java.util.HashMap<String, Object>(body("X"));
+        payload.put("ownerUserId", 1);
+        write(admin, post("/api/apartments"), payload).andExpect(status().isGone());
+        assertThat(snapshot("A")).isEqualTo(before);
     }
 
     private SessionUser extraAdmin() {

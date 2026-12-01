@@ -4,7 +4,7 @@ import { api, ApiError } from '../../../lib/api'
 import { Modal, ConfirmDialog } from '../../../components/ui/Modal'
 import { Input } from '../../../components/ui/Input'
 import { Button } from '../../../components/ui/Button'
-import type { Apartment, OwnerAccount } from '../types'
+import type { Apartment } from '../types'
 
 type Draft = { code: string; floor: string; area: string; status: 'ACTIVE' | 'INACTIVE'; payerName: string; payerPhone: string; payerAddress: string }
 type Props = { apartment: Apartment | null; onClose: () => void; onSaved: (apartment: Apartment) => void }
@@ -17,16 +17,6 @@ export function ApartmentForm({ apartment, onClose, onSaved }: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const [ownerSearch, setOwnerSearch] = useState('')
-  const [owners, setOwners] = useState<OwnerAccount[]>([])
-  const [selectedOwner, setSelectedOwner] = useState<OwnerAccount | null>(null)
-  const [searchBusy, setSearchBusy] = useState(false)
-  async function findOwners() {
-    setSearchBusy(true); setError('')
-    try { setOwners((await api<{ items: OwnerAccount[] }>('/apartments/owner-candidates?' + new URLSearchParams({ q: ownerSearch }))).items) }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Không tìm được tài khoản.') }
-    finally { setSearchBusy(false) }
-  }
   const pending = useRef(false)
   const firstInput = useRef<HTMLInputElement>(null)
   function change(field: keyof Draft, value: string) {
@@ -44,7 +34,7 @@ export function ApartmentForm({ apartment, onClose, onSaved }: Props) {
       const updated = await api<Apartment>(apartment ? '/apartments/' + apartment.id : '/apartments', {
         method: apartment ? 'PUT' : 'POST', headers: { [token.headerName]: token.token },
         body: JSON.stringify({ floor: Number(draft.floor), area: draft.area.trim().replace(',', '.'),
-          ownerUserId: !apartment ? selectedOwner?.id : undefined, status: draft.status, payerName: draft.payerName.trim() || null, payerPhone: draft.payerPhone.trim() || null, payerAddress: draft.payerAddress.trim() || null }),
+          status: draft.status, payerName: draft.payerName.trim() || null, payerPhone: draft.payerPhone.trim() || null, payerAddress: draft.payerAddress.trim() || null }),
       })
       onSaved(updated)
     } catch (cause) {
@@ -56,7 +46,6 @@ export function ApartmentForm({ apartment, onClose, onSaved }: Props) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending.current) return
-    if (!apartment && !selectedOwner) { setError('Vui lòng tìm và chọn tài khoản chủ hộ.'); return }
     const next: Partial<Record<keyof Draft, string>> = {}
     if (!/^\d+$/.test(draft.floor) || Number(draft.floor) < 1 || Number(draft.floor) > 100) next.floor = 'Tầng là số nguyên từ 1 đến 100.'
     const area = draft.area.trim().replace(',', '.')
@@ -83,19 +72,7 @@ export function ApartmentForm({ apartment, onClose, onSaved }: Props) {
           <div className="ui-field"><label htmlFor="apartment-status">Trạng thái hoạt động</label><select id="apartment-status" className="ui-input"
             disabled={busy} value={draft.status} onChange={event => change('status', event.target.value)}><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Ngừng sử dụng</option></select>
             <p className="ui-hint">Ngừng sử dụng vẫn giữ thông tin căn hộ để tra cứu.</p></div>
-          <fieldset className="apartment-payer-fields"><legend>Chủ hộ</legend>
-            {apartment ? <p>{apartment.owner ? `${apartment.owner.fullName} (${apartment.owner.username})` : 'Chưa có chủ hộ. Thêm chủ hộ tại trang chi tiết căn hộ.'}</p> : <>
-              <p className="ui-hint">Tìm và chọn tài khoản Chủ hộ đã được cấp trước ở Quản lý tài khoản.</p>
-              <Input id="apartment-owner-search" label="Tìm tài khoản chủ hộ" value={ownerSearch} maxLength={120} disabled={busy || searchBusy}
-                onChange={event => setOwnerSearch(event.target.value)} />
-              <Button type="button" variant="secondary" disabled={busy} busy={searchBusy} onClick={() => void findOwners()}>Tìm kiếm</Button>
-              <div className="owner-options">{owners.map(owner => <label key={owner.id} className="owner-option">
-                <input type="radio" name="apartment-owner" disabled={busy} checked={selectedOwner?.id === owner.id} onChange={() => setSelectedOwner(owner)} />
-                <span>{owner.fullName} ({owner.username})</span>
-              </label>)}</div>
-              {selectedOwner && <p role="status">Chủ hộ: {selectedOwner.fullName} ({selectedOwner.username})</p>}
-            </>}
-          </fieldset>
+
         </div>
         {error && <p className="login-error" role="alert">{error}</p>}
         <div className="ui-modal-actions"><Button variant="secondary" disabled={busy} onClick={onClose}>Hủy</Button>

@@ -35,6 +35,8 @@ export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreat
   const [apartmentId, setApartmentId] = useState(initialApartmentId)
   const [moveInDate, setMoveInDate] = useState('')
   const [note, setNote] = useState('')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
   const [rep, setRep] = useState<RepDraft>({
     fullName: '',
     dateOfBirth: '',
@@ -55,7 +57,7 @@ export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreat
   useEffect(() => {
     const controller = new AbortController()
     setLoadingApartments(true)
-    api<{ items: ApartmentCandidate[] }>('/households/apartment-candidates', { signal: controller.signal })
+    api<{ items: ApartmentCandidate[] }>('/household-intake/apartment-candidates', { signal: controller.signal })
       .then(result => {
         if (!controller.signal.aborted) {
           setCandidates(result.items)
@@ -131,6 +133,8 @@ export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreat
     const repNote = rep.note.trim()
     const householdNote = note.trim()
 
+    if (!/^[A-Za-z0-9._-]{3,64}$/.test(username.trim())) next['account.username'] = 'Tên đăng nhập gồm 3–64 chữ, số hoặc dấu . _ -.'
+    if (password.length < 6 || new TextEncoder().encode(password).length > 72) next['account.password'] = 'Mật khẩu từ 6 ký tự, tối đa 72 byte UTF-8.'
     if (!apartmentId) next.apartmentId = 'Vui lòng chọn căn hộ trống đang hoạt động.'
     if (householdNote.length > 255) next.note = 'Ghi chú tối đa 255 ký tự.'
     if (!fullName || fullName.length > 120) next['representative.fullName'] = 'Họ tên người đại diện cần từ 1 đến 120 ký tự.'
@@ -152,20 +156,20 @@ export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreat
     setBusy(true)
     try {
       const csrf = await api<{ headerName: string; token: string }>('/auth/csrf')
-      const created = await api<HouseholdDetail>('/households', {
+      const created = await api<HouseholdDetail>('/household-intake', {
         method: 'POST',
         headers: { [csrf.headerName]: csrf.token },
         body: JSON.stringify({
           apartmentId: Number(apartmentId),
           moveInDate: moveInDate || null,
           note: householdNote || null,
+          account: { username: username.trim(), password, email: email || null },
           representative: {
             fullName,
             dateOfBirth: rep.dateOfBirth || null,
             gender: rep.gender || null,
             phone: phone || null,
             nationalId: nationalId || null,
-            email: email || null,
             status: rep.status,
             note: repNote || null,
           },
@@ -185,7 +189,7 @@ export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreat
     <Modal open title="Tạo hộ gia đình" onClose={onClose} busy={busy} initialFocus={firstFocus}>
       <form id="household-create-form" onSubmit={submit} noValidate aria-busy={busy}>
         <div className="apartment-form-fields">
-          <p className="ui-hint">Mã hộ gia đình được cấp tự động (ví dụ HG-000001). Hệ thống lưu hộ và người đại diện trong cùng giao dịch.</p>
+          <p className="ui-hint">Mã hộ gia đình được cấp tự động (ví dụ HG-000001). Hệ thống tạo tài khoản cư dân, hộ và nhân khẩu chủ hộ trong cùng giao dịch. Email lưu ở tài khoản, số điện thoại lưu ở nhân khẩu.</p>
 
           <div className="ui-field">
             <label htmlFor="household-apartmentId">Căn hộ</label>
@@ -215,6 +219,11 @@ export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreat
               onChange={event => { setNote(event.target.value); setFields(c => ({ ...c, note: undefined })); setError('') }} />
           </div>
 
+          <fieldset className="apartment-payer-fields">
+            <legend>Tài khoản chủ hộ</legend>
+            <Input id="household-account-username" label="Tên đăng nhập chủ hộ" value={username} required maxLength={64} disabled={busy} error={fields['account.username']} onChange={event => setUsername(event.target.value)} />
+            <Input id="household-account-password" label="Mật khẩu khởi tạo" type="password" autoComplete="new-password" value={password} required disabled={busy} error={fields['account.password']} onChange={event => setPassword(event.target.value)} />
+          </fieldset>
           <fieldset className="apartment-payer-fields">
             <legend>Người đại diện hộ gia đình</legend>
             {selectedApartment?.owner && (
@@ -257,8 +266,8 @@ export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreat
             </div>
 
             <div className="apartment-form-row">
-              <Input id="household-representative-email" label="Email" type="email" value={rep.email}
-                maxLength={254} disabled={busy} error={fields['representative.email']}
+              <Input id="household-representative-email" label="Email tài khoản chủ hộ" type="email" value={rep.email}
+                maxLength={254} disabled={busy} error={fields['account.email'] || fields['representative.email']}
                 onChange={event => changeRep('email', event.target.value)} />
               <div className="ui-field">
                 <label htmlFor="household-representative-status">Trạng thái cư trú</label>

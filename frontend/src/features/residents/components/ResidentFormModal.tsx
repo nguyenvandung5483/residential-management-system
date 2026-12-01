@@ -15,7 +15,6 @@ type Draft = {
   relationship: string
   phone: string
   nationalId: string
-  email: string
   status: Exclude<ResidentStatus, 'MOVED_OUT'>
   note: string
 }
@@ -41,10 +40,9 @@ export function ResidentFormModal({ resident, fixedHousehold, onClose, onSaved }
     fullName: resident?.fullName || '',
     dateOfBirth: resident?.dateOfBirth || '',
     gender: resident?.gender || '',
-    relationship: isRepresentative ? 'Chủ hộ' : resident?.relationship || '',
+    relationship: isRepresentative ? 'HEAD' : resident?.relationship || '',
     phone: resident?.phone || '',
     nationalId: resident?.nationalId || '',
-    email: resident?.email || '',
     status: resident && resident.status !== 'MOVED_OUT' ? resident.status : 'RESIDING',
     note: resident?.note || '',
   })
@@ -86,10 +84,9 @@ export function ResidentFormModal({ resident, fixedHousehold, onClose, onSaved }
 
     const next: Partial<Record<keyof Draft, string>> = {}
     const fullName = draft.fullName.trim()
-    const relationship = isRepresentative ? 'Chủ hộ' : draft.relationship.trim()
+    const relationship = isRepresentative ? 'HEAD' : draft.relationship.trim()
     const phone = draft.phone.trim()
     const nationalId = draft.nationalId.trim()
-    const email = draft.email.trim()
     const note = draft.note.trim()
 
     if (!editing && !draft.householdId) next.householdId = 'Vui lòng chọn hộ gia đình.'
@@ -98,7 +95,6 @@ export function ResidentFormModal({ resident, fixedHousehold, onClose, onSaved }
     if (draft.dateOfBirth && draft.dateOfBirth > todayIsoVietnam()) next.dateOfBirth = 'Ngày sinh không được ở tương lai.'
     if (phone && !/^\+?[0-9]{7,15}$/.test(phone)) next.phone = 'Số điện thoại gồm 7–15 chữ số, có thể bắt đầu bằng +.'
     if (nationalId && !/^[A-Za-z0-9]{8,20}$/.test(nationalId)) next.nationalId = 'Số CCCD/định danh gồm 8–20 ký tự chữ hoặc số.'
-    if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) next.email = 'Email chưa hợp lệ.'
     if (note.length > 255) next.note = 'Ghi chú tối đa 255 ký tự.'
 
     setFields(next)
@@ -121,7 +117,6 @@ export function ResidentFormModal({ resident, fixedHousehold, onClose, onSaved }
         relationship,
         phone: phone || null,
         nationalId: nationalId || null,
-        email: email || null,
         status: draft.status,
         note: note || null,
       }
@@ -222,9 +217,6 @@ export function ResidentFormModal({ resident, fixedHousehold, onClose, onSaved }
               onChange={event => change('nationalId', event.target.value)} />
           </div>
 
-          <Input id="resident-email" label="Email" type="email" value={draft.email}
-            maxLength={254} disabled={busy} error={fields.email}
-            onChange={event => change('email', event.target.value)} />
 
           <Input id="resident-note" label="Ghi chú" value={draft.note}
             maxLength={255} disabled={busy} error={fields.note}

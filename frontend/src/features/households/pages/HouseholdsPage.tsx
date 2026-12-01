@@ -15,6 +15,7 @@ import type { Household, HouseholdPage } from '../types'
 export function HouseholdsPage() {
   const { user } = useAuth()
   const admin = user?.role === 'ADMIN'
+  const canIntake = admin || user?.role === 'STAFF'
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const q = params.get('q') || ''
@@ -36,10 +37,10 @@ export function HouseholdsPage() {
   useEffect(() => { setSearch(q) }, [q])
 
   useEffect(() => {
-    if (admin && createForApartmentId) {
+    if (canIntake && createForApartmentId) {
       setCreating(true)
     }
-  }, [admin, createForApartmentId])
+  }, [canIntake, createForApartmentId])
 
   function updateQuery(values: Record<string, string>) {
     setParams(current => {
@@ -94,7 +95,7 @@ export function HouseholdsPage() {
         <h1>Hộ gia đình</h1>
         <p className="description">Quản lý hộ gia đình, người đại diện và số thành viên hiện tại tại từng căn hộ.</p>
       </div>
-      {admin && <Button onClick={() => { setNotice(''); setCreating(true) }}>Tạo hộ gia đình</Button>}
+      {canIntake && <Button onClick={() => { setNotice(''); setCreating(true) }}>Tạo hộ gia đình</Button>}
     </section>
 
     <section className="panel apartments-panel" aria-labelledby="households-list-title">

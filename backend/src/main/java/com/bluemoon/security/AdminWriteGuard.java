@@ -16,6 +16,14 @@ public class AdminWriteGuard {
     }
 
     public void authorizeAdmin(SessionUser actor, String forbiddenMessage) {
+        authorize(actor, forbiddenMessage, false);
+    }
+
+    public void authorizeManagement(SessionUser actor, String forbiddenMessage) {
+        authorize(actor, forbiddenMessage, true);
+    }
+
+    private void authorize(SessionUser actor, String forbiddenMessage, boolean allowStaff) {
         if (actor == null) {
             throw expired();
         }
@@ -23,7 +31,7 @@ public class AdminWriteGuard {
         if (!current.isActive() || current.getAuthVersion() != actor.authVersion()) {
             throw expired();
         }
-        if (current.getRole() != Role.ADMIN) {
+        if (current.getRole() != Role.ADMIN && !(allowStaff && current.getRole() == Role.STAFF)) {
             throw new BusinessException(HttpStatus.FORBIDDEN, "FORBIDDEN", forbiddenMessage, Map.of());
         }
     }

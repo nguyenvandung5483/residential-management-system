@@ -88,7 +88,7 @@ class HouseholdResidentIntegrationTest {
                 "username", prefix + suffix,
                 "password", "Owner-Test-Only-2026",
                 "fullName", "Chủ hộ " + suffix,
-                "role", "OWNER"
+                "role", "RESIDENT"
         )).andExpect(status().isCreated()).andReturn();
         return mapper.readTree(res.getResponse().getContentAsString()).get("id").asLong();
     }
@@ -129,6 +129,7 @@ class HouseholdResidentIntegrationTest {
         body.put("moveInDate", "2026-11-01");
         body.put("note", "Hộ mẫu Phase 7");
         body.put("representative", rep);
+        body.put("account", Map.of("username", prefix + UUID.randomUUID().toString().replace("-", "").substring(0, 12), "password", "Resident-Test-2026", "email", "head@example.test"));
         return body;
     }
 
@@ -269,7 +270,8 @@ class HouseholdResidentIntegrationTest {
                 aptId,
                 LocalDate.of(2026, 11, 1),
                 "Rollback test",
-                new CreateHouseholdRequest.RepresentativeInput("Người Lỗi Giữa Chừng", null, Gender.MALE, null, null, null, ResidentStatus.RESIDING, null)
+                new CreateHouseholdRequest.RepresentativeInput("Người Lỗi Giữa Chừng", null, Gender.MALE, null, null, ResidentStatus.RESIDING, null),
+                new CreateHouseholdRequest.AccountInput(prefix + "rollback", "Resident-Test-2026", null)
         );
         Mockito.doThrow(new IllegalStateException("Simulated failure after household insert"))
                 .when(residents).saveAndFlush(any());
@@ -317,7 +319,8 @@ class HouseholdResidentIntegrationTest {
                 try {
                     householdService.create(adminUser, new CreateHouseholdRequest(
                             null, raceAptId, null, null,
-                            new CreateHouseholdRequest.RepresentativeInput("Người Race", null, Gender.OTHER, null, null, null, ResidentStatus.RESIDING, null)
+                            new CreateHouseholdRequest.RepresentativeInput("Người Race", null, Gender.OTHER, null, null, ResidentStatus.RESIDING, null),
+                            new CreateHouseholdRequest.AccountInput(prefix + "race", "Resident-Test-2026", null)
                     ));
                     return true;
                 } catch (BusinessException | DataIntegrityViolationException ex) {
@@ -377,7 +380,7 @@ class HouseholdResidentIntegrationTest {
                 .andExpect(jsonPath("$.code").value("RESIDENT_NOT_FOUND"));
 
         // Valid change to member2Id
-        write(admin, put("/api/households/" + hh1Id + "/representative"), Map.of("residentId", member2Id))
+        write(admin, put("/api/households/" + hh1Id + "/representative"), Map.of("residentId", member2Id, "account", Map.of("username", prefix + "head2", "password", "Resident-Test-2026")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.representative.id").value(member2Id.toString()))
                 .andExpect(jsonPath("$.representative.fullName").value("Thành Viên Mới"));
@@ -390,10 +393,10 @@ class HouseholdResidentIntegrationTest {
         mvc.perform(get("/api/residents/" + member2Id).session(admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.representative").value(true))
-                .andExpect(jsonPath("$.relationship").value("Chủ hộ"));
+                .andExpect(jsonPath("$.relationship").value("HEAD"));
 
         // Idempotent repeat succeeds
-        write(admin, put("/api/households/" + hh1Id + "/representative"), Map.of("residentId", member2Id))
+        write(admin, put("/api/households/" + hh1Id + "/representative"), Map.of("residentId", member2Id, "account", Map.of("username", prefix + "head2", "password", "Resident-Test-2026")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.representative.id").value(member2Id.toString()));
     }
@@ -484,20 +487,13 @@ class HouseholdResidentIntegrationTest {
         write(staff, put("/api/residents/" + repAId), Map.of("fullName", "X", "relationship", "Chủ hộ")).andExpect(status().isForbidden());
         write(staff, post("/api/apartments/" + aptAId + "/copy-representative-payer"), Map.of()).andExpect(status().isForbidden());
 
-        // OWNER A: reads only own apartment's household & residents, 404 on Owner B's resources, 403 on all writes
-        mvc.perform(get("/api/households").session(ownerA).param("q", prefix))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.items[0].id").value(hhAId.toString()));
-        mvc.perform(get("/api/households/" + hhAId).session(ownerA)).andExpect(status().isOk());
-        mvc.perform(get("/api/households/" + hhBId).session(ownerA)).andExpect(status().isNotFound());
-
-        mvc.perform(get("/api/residents").session(ownerA).param("q", prefix))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.items[0].id").value(repAId.toString()));
-        mvc.perform(get("/api/residents/" + repAId).session(ownerA)).andExpect(status().isOk());
-        mvc.perform(get("/api/residents/" + repBId).session(ownerA)).andExpect(status().isNotFound());
+        // Resident portal is implemented through household identity in phases 6/7.
+        mvc.perform(get("/api/households").session(ownerA)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/households/" + hhAId).session(ownerA)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/households/" + hhBId).session(ownerA)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/residents").session(ownerA)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/residents/" + repAId).session(ownerA)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/residents/" + repBId).session(ownerA)).andExpect(status().isForbidden());
 
         mvc.perform(get("/api/households/apartment-candidates").session(ownerA)).andExpect(status().isForbidden());
         write(ownerA, post("/api/households"), householdPayload("HOWN", aptAId, "Owner Blocked", null, null)).andExpect(status().isForbidden());

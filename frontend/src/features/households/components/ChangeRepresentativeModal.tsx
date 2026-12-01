@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { api } from '../../../lib/api'
 import { formatDate } from '../../../lib/format'
 import { Modal } from '../../../components/ui/Modal'
+import { Input } from '../../../components/ui/Input'
 import { Button } from '../../../components/ui/Button'
 import type { HouseholdDetail } from '../types'
 
@@ -16,6 +17,9 @@ export function ChangeRepresentativeModal({ household, onClose, onSaved }: Props
   const [selectedId, setSelectedId] = useState(currentRepId)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [email, setEmail] = useState('')
   const pending = useRef(false)
   const cancelBtn = useRef<HTMLButtonElement>(null)
 
@@ -24,6 +28,7 @@ export function ChangeRepresentativeModal({ household, onClose, onSaved }: Props
 
   async function save() {
     if (!selectedId || pending.current) return
+    if (!/^[A-Za-z0-9._-]{3,64}$/.test(username.trim()) || password.length < 6 || new TextEncoder().encode(password).length > 72) { setError('Nhập tên đăng nhập 3–64 ký tự và mật khẩu từ 6 ký tự, tối đa 72 byte cho chủ hộ mới.'); return }
     pending.current = true
     setBusy(true)
     setError('')
@@ -32,7 +37,7 @@ export function ChangeRepresentativeModal({ household, onClose, onSaved }: Props
       const updated = await api<HouseholdDetail>(`/households/${household.id}/representative`, {
         method: 'PUT',
         headers: { [csrf.headerName]: csrf.token },
-        body: JSON.stringify({ residentId: Number(selectedId) }),
+        body: JSON.stringify({ residentId: Number(selectedId), account: { username: username.trim(), password, email: email.trim() || null } }),
       })
       onSaved(updated)
     } catch (cause) {
@@ -65,6 +70,10 @@ export function ChangeRepresentativeModal({ household, onClose, onSaved }: Props
       {selectedMember && selectedMember.id !== currentRepId && (
         <p role="status">Người đại diện mới sẽ là <strong>{selectedMember.fullName}</strong>.</p>
       )}
+      <p className="ui-hint">Cấp tài khoản riêng cho chủ hộ mới. Tài khoản cũ sẽ bị khóa và thu hồi phiên đăng nhập.</p>
+      <Input id="new-head-username" label="Tên đăng nhập mới" value={username} maxLength={64} disabled={busy} onChange={event => setUsername(event.target.value)} />
+      <Input id="new-head-password" label="Mật khẩu khởi tạo" type="password" autoComplete="new-password" value={password} disabled={busy} onChange={event => setPassword(event.target.value)} />
+      <Input id="new-head-email" label="Email tài khoản mới" type="email" value={email} maxLength={254} disabled={busy} onChange={event => setEmail(event.target.value)} />
       {error && <p className="login-error" role="alert">{error}</p>}
       <div className="ui-modal-actions">
         <Button ref={cancelBtn} variant="secondary" disabled={busy} onClick={onClose}>Hủy</Button>

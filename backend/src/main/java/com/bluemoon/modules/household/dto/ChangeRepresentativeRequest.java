@@ -7,7 +7,8 @@ import jakarta.validation.constraints.Positive;
 public record ChangeRepresentativeRequest(
         @NotNull(message = "Vui lòng chọn người đại diện")
         @Positive(message = "Thành viên chưa hợp lệ")
-        Long residentId) {
+        Long residentId,
+        @jakarta.validation.Valid CreateHouseholdRequest.AccountInput account) {
 
     @JsonAnySetter
     public void rejectUnknown(String field, Object value) {

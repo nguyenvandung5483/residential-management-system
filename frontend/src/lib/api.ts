@@ -1,5 +1,11 @@
 const baseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 
+// Responses started before an auth transition must not revoke a newer login.
+let sessionRevision = 0
+export function beginSessionTransition() { return ++sessionRevision }
+export function getSessionRevision() { return sessionRevision }
+export function isCurrentSessionTransition(revision: number) { return revision === sessionRevision }
+
 type ApiErrorBody = {
   code?: string
   message?: string
@@ -19,6 +25,7 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const requestSessionRevision = sessionRevision
   let response: Response
   const headers = new Headers(options.headers)
   headers.set('Accept', 'application/json')
@@ -37,7 +44,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   }
   if (!response.ok) {
     const body = await response.json().catch(() => ({})) as ApiErrorBody
-    if (response.status === 401 && body.code === 'UNAUTHENTICATED') {
+    if (response.status === 401 && body.code === 'UNAUTHENTICATED' && isCurrentSessionTransition(requestSessionRevision)) {
       window.dispatchEvent(new Event('auth:expired'))
     }
     throw new ApiError(response.status, body.code || 'HTTP_ERROR',

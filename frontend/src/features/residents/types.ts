@@ -14,7 +14,6 @@ export type Resident = {
   relationship: string
   phone: string | null
   nationalId: string | null
-  email: string | null
   status: ResidentStatus
   note: string | null
   createdAt: string

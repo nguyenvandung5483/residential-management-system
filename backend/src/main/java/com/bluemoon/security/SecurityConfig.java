@@ -44,10 +44,10 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment, ObjectMapper mapper,
             UserRepository users, org.springframework.security.web.context.SecurityContextRepository contexts,
-            org.springframework.security.web.csrf.CsrfTokenRepository tokens) throws Exception {
+            org.springframework.security.web.csrf.CsrfTokenRepository tokens, SessionTerminator sessions) throws Exception {
         http.securityContext(context -> context.securityContextRepository(contexts))
                 .csrf(csrf -> csrf.csrfTokenRepository(tokens))
-                .addFilterAfter(new AccountSessionFilter(users), org.springframework.security.web.context.SecurityContextHolderFilter.class);
+                .addFilterAfter(new AccountSessionFilter(users, mapper, sessions), org.springframework.security.web.context.SecurityContextHolderFilter.class);
         http.formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
@@ -56,16 +56,19 @@ public class SecurityConfig {
                     requests.requestMatchers("/api/health", "/error").permitAll();
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/auth/csrf").permitAll();
                     requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/auth/login").permitAll();
-                    // Own profile stays available to all roles; account management is ADMIN-only.
+                    // Own profile is available to all roles; STAFF management is scoped in the service.
                     requests.requestMatchers("/api/users/me").authenticated();
-                    requests.requestMatchers("/api/users", "/api/users/**").hasRole("ADMIN");
+                    requests.requestMatchers("/api/household-contacts", "/api/household-contacts/**").hasRole("RESIDENT");
+                    requests.requestMatchers("/api/household-intake", "/api/household-intake/**").hasAnyRole("ADMIN", "STAFF");
+                    requests.requestMatchers("/api/residence-requests", "/api/residence-requests/**").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
+                    requests.requestMatchers("/api/users", "/api/users/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers("/api/apartments/owner-candidates").hasRole("ADMIN");
-                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/apartments", "/api/apartments/**").hasAnyRole("ADMIN", "STAFF", "OWNER");
+                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/apartments", "/api/apartments/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers("/api/apartments", "/api/apartments/**").hasRole("ADMIN");
                     requests.requestMatchers("/api/households/apartment-candidates").hasRole("ADMIN");
-                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/households", "/api/households/**").hasAnyRole("ADMIN", "STAFF", "OWNER");
+                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/households", "/api/households/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers("/api/households", "/api/households/**").hasRole("ADMIN");
-                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/residents", "/api/residents/**").hasAnyRole("ADMIN", "STAFF", "OWNER");
+                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/residents", "/api/residents/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers("/api/residents", "/api/residents/**").hasRole("ADMIN");
                     if (environment.acceptsProfiles(Profiles.of("dev"))) {
                         requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/dev/overview").permitAll();

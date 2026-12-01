@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ResidentRepository extends JpaRepository<Resident, Long> {
+    @Query("select r from Resident r where r.household.id=:householdId and r.relationship='HEAD' and r.status <> com.bluemoon.modules.resident.entity.ResidentStatus.MOVED_OUT")
+    Optional<Resident> findHeadByHouseholdId(@Param("householdId") Long householdId);
     boolean existsByNationalId(String nationalId);
     boolean existsByNationalIdAndIdNot(String nationalId, Long id);
 

@@ -37,16 +37,22 @@ public class HouseholdService {
     private final ResidentValidator residentValidator;
     private final AdminWriteGuard adminGuard;
     private final JdbcTemplate jdbc;
+    private final com.bluemoon.modules.user.repository.UserRepository users;
+    private final org.springframework.security.crypto.password.PasswordEncoder encoder;
 
     public HouseholdService(HouseholdRepository households, ResidentRepository residents,
             ApartmentRepository apartments, ResidentValidator residentValidator,
-            AdminWriteGuard adminGuard, JdbcTemplate jdbc) {
+            AdminWriteGuard adminGuard, JdbcTemplate jdbc,
+            com.bluemoon.modules.user.repository.UserRepository users,
+            org.springframework.security.crypto.password.PasswordEncoder encoder) {
         this.households = households;
         this.residents = residents;
         this.apartments = apartments;
         this.residentValidator = residentValidator;
         this.adminGuard = adminGuard;
         this.jdbc = jdbc;
+        this.users = users;
+        this.encoder = encoder;
     }
 
     @Transactional(readOnly = true)
@@ -56,7 +62,7 @@ public class HouseholdService {
         HouseholdStatus filterStatus = QueryUtils.parseEnum(status, HouseholdStatus.class,
                 "status", "Trạng thái hộ phải là ACTIVE hoặc INACTIVE");
         var pageable = QueryUtils.pageRequest(page, size, sort, SORT_FIELDS);
-        Long ownerId = actor.role() == Role.OWNER ? actor.id() : null;
+        Long ownerId = null;
         var resultPage = households.search(pattern, filterStatus, apartmentId, ownerId, pageable);
         var ids = resultPage.getContent().stream().map(Household::getId).toList();
         Map<Long, Long> counts = countMembers(ids);
@@ -66,12 +72,7 @@ public class HouseholdService {
     @Transactional(readOnly = true)
     public HouseholdDetailResponse detail(SessionUser actor, Long id) {
         var household = households.findDetailedById(id).orElseThrow(HouseholdService::notFound);
-        if (actor.role() == Role.OWNER) {
-            var apt = household.getApartment();
-            if (apt == null || apt.getOwner() == null || !apt.getOwner().getId().equals(actor.id())) {
-                throw notFound();
-            }
-        }
+
         var members = residents.findCurrentMembersByHouseholdId(household.getId());
         return HouseholdDetailResponse.from(household, members);
     }
@@ -88,7 +89,7 @@ public class HouseholdService {
 
     @Transactional
     public HouseholdDetailResponse create(SessionUser actor, CreateHouseholdRequest body) {
-        adminGuard.authorizeAdmin(actor, "Chỉ quản trị viên được lập hộ gia đình");
+        adminGuard.authorizeManagement(actor, "Chỉ Ban quản trị được tiếp nhận chủ hộ");
 
         var apartment = apartments.findLockedById(body.apartmentId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "APARTMENT_NOT_FOUND",
@@ -110,6 +111,18 @@ public class HouseholdService {
 
         String code = resolveCode(body.code());
         var household = new Household(code, apartment, HouseholdStatus.ACTIVE, body.moveInDate(), body.note());
+        if (body.account() == null) throw QueryUtils.invalid("account", "Vui lòng nhập tài khoản chủ hộ");
+        var input = body.account();
+        if (input.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw QueryUtils.invalid("account.password", "Mật khẩu tối đa 72 byte UTF-8");
+        }
+        if (users.existsByUsername(input.username())) {
+            throw new BusinessException(HttpStatus.CONFLICT, "USERNAME_TAKEN", "Tên đăng nhập đã được sử dụng",
+                    Map.of("account.username", "Tên đăng nhập đã được sử dụng"));
+        }
+        var account = new com.bluemoon.modules.user.entity.UserAccount(input.username(), encoder.encode(input.password()), repInput.fullName(), Role.RESIDENT);
+        account.updateContact(repInput.fullName(), input.email(), null);
+        household.assignUser(users.saveAndFlush(account));
         households.saveAndFlush(household);
 
         var representative = new Resident(
@@ -117,10 +130,9 @@ public class HouseholdService {
                 repInput.fullName(),
                 repInput.dateOfBirth(),
                 repInput.gender(),
-                "Chủ hộ",
+                "HEAD",
                 repInput.phone(),
                 repInput.nationalId(),
-                repInput.email(),
                 repStatus,
                 repInput.note()
         );
@@ -171,11 +183,27 @@ public class HouseholdService {
 
         Resident previousRep = household.getRepresentative();
         if (previousRep == null || !previousRep.getId().equals(nextRep.getId())) {
-            if (previousRep != null && "Chủ hộ".equals(previousRep.getRelationship())) {
+            // A linked login cannot silently become the new person's account.
+            if (household.getUser() != null) {
+                if (body.account() == null) throw QueryUtils.invalid("account", "Cần cấp tài khoản riêng cho chủ hộ mới");
+                var input = body.account();
+                if (input.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+                    throw QueryUtils.invalid("account.password", "Mật khẩu tối đa 72 byte UTF-8");
+                }
+                if (users.existsByUsername(input.username())) {
+                    throw new BusinessException(HttpStatus.CONFLICT, "USERNAME_TAKEN", "Tên đăng nhập đã được sử dụng", Map.of("account.username", "Tên đăng nhập đã được sử dụng"));
+                }
+                var oldAccount = users.findLockedById(household.getUser().getId()).orElseThrow();
+                oldAccount.changeActive(false);
+                var newAccount = new com.bluemoon.modules.user.entity.UserAccount(input.username(), encoder.encode(input.password()), nextRep.getFullName(), Role.RESIDENT);
+                newAccount.updateContact(nextRep.getFullName(), input.email(), null);
+                household.assignUser(users.saveAndFlush(newAccount));
+            }
+            if (previousRep != null && "HEAD".equals(previousRep.getRelationship())) {
                 previousRep.changeRelationship("Thành viên");
                 residents.saveAndFlush(previousRep);
             }
-            nextRep.changeRelationship("Chủ hộ");
+            nextRep.changeRelationship("HEAD");
             residents.saveAndFlush(nextRep);
             household.assignRepresentative(nextRep);
             households.saveAndFlush(household);

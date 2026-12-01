@@ -11,6 +11,12 @@ import java.time.LocalDate;
 @Entity
 @Table(name = "households")
 public class Household {
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", unique = true)
+    private com.bluemoon.modules.user.entity.UserAccount user;
+
+    public com.bluemoon.modules.user.entity.UserAccount getUser() { return user; }
+    public void assignUser(com.bluemoon.modules.user.entity.UserAccount user) { this.user = user; }
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

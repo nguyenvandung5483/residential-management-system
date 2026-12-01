@@ -34,6 +34,37 @@ function New-LocalPassword {
     return [Convert]::ToBase64String($bytes).Replace('+', 'A').Replace('/', 'B').TrimEnd('=')
 }
 
+function Test-ProjectMySqlReady {
+    param([switch]$InitialRoot)
+    $mysql = Join-Path $script:MySqlDirectory 'bin/mysql.exe'
+    $previousErrorPreference = $ErrorActionPreference
+    try {
+        # Native client warnings on stderr must not turn a successful query into failure.
+        $ErrorActionPreference = 'Continue'
+        if ($InitialRoot) {
+            & $mysql --no-defaults --protocol=TCP --host=127.0.0.1 --port=3307 --user=root --skip-password --connect-timeout=1 --execute='SELECT 1' 2>$null | Out-Null
+        } else {
+            $clientConfig = Join-Path $script:ProjectRoot '.local/mysql/client-root.ini'
+            & $mysql "--defaults-extra-file=$clientConfig" --connect-timeout=1 --execute='SELECT 1' 2>$null | Out-Null
+        }
+        return $LASTEXITCODE -eq 0
+    } catch { return $false }
+    finally { $ErrorActionPreference = $previousErrorPreference }
+}
+
+function Wait-ProjectMySqlReady {
+    param($ServerProcess, [switch]$InitialRoot)
+    $deadline = [DateTime]::UtcNow.AddSeconds(20)
+    while ([DateTime]::UtcNow -lt $deadline) {
+        if ($null -ne $ServerProcess -and $ServerProcess.HasExited) {
+            throw 'Project MySQL exited; inspect .local/mysql/mysql-error.log'
+        }
+        if (Test-ProjectMySqlReady -InitialRoot:$InitialRoot) { return }
+        Start-Sleep -Milliseconds 250
+    }
+    throw 'Project MySQL did not accept SELECT 1 within 20 seconds; inspect .local/mysql/mysql-error.log and local client configuration'
+}
+
 function Test-LocalPort {
     param([int]$Port)
     $client = New-Object Net.Sockets.TcpClient

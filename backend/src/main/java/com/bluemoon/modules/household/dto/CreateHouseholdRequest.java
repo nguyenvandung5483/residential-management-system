@@ -21,7 +21,8 @@ public record CreateHouseholdRequest(
         String note,
         @Valid
         @NotNull(message = "Vui lòng nhập thông tin người đại diện")
-        RepresentativeInput representative) {
+        RepresentativeInput representative,
+        @Valid @NotNull(message = "Vui lòng nhập tài khoản chủ hộ") AccountInput account) {
 
     public CreateHouseholdRequest {
         code = code == null || code.isBlank() ? null : code.strip().toUpperCase(Locale.ROOT);
@@ -36,6 +37,18 @@ public record CreateHouseholdRequest(
     @Override
     public String toString() { return "CreateHouseholdRequest[details=REDACTED]"; }
 
+    public record AccountInput(
+            @NotBlank @Size(max=64) @Pattern(regexp="[A-Za-z0-9._-]{3,64}") String username,
+            @NotBlank @Size(min=6, max=72) String password,
+            @Email @Size(max=254) @Pattern(regexp="^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$") String email) {
+        public AccountInput {
+            username = QueryUtils.optional(username);
+            email = QueryUtils.optional(email);
+        }
+        @JsonAnySetter public void rejectUnknown(String field, Object value) { throw new IllegalArgumentException("Unsupported account field"); }
+        @Override public String toString() { return "AccountInput[REDACTED]"; }
+    }
+
     public record RepresentativeInput(
             @NotBlank(message = "Vui lòng nhập họ tên người đại diện")
             @Size(max = 120, message = "Họ và tên tối đa 120 ký tự")
@@ -46,9 +59,6 @@ public record CreateHouseholdRequest(
             String phone,
             @Pattern(regexp = "[A-Za-z0-9]{8,20}", message = "Số CCCD/định danh gồm 8–20 ký tự chữ hoặc số")
             String nationalId,
-            @Email(message = "Email chưa hợp lệ")
-            @Size(max = 254, message = "Email tối đa 254 ký tự")
-            String email,
             ResidentStatus status,
             @Size(max = 255, message = "Ghi chú tối đa 255 ký tự")
             String note) {
@@ -57,7 +67,6 @@ public record CreateHouseholdRequest(
             fullName = QueryUtils.optional(fullName);
             phone = QueryUtils.optional(phone);
             nationalId = nationalId == null || nationalId.isBlank() ? null : nationalId.strip().toUpperCase(Locale.ROOT);
-            email = QueryUtils.optional(email);
             note = QueryUtils.optional(note);
         }
 

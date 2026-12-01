@@ -14,6 +14,9 @@ button:disabled { cursor: wait; opacity: .65; }
 .ui-field label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 10px; }
 .ui-input-control { position: relative; }
 .ui-input { width: 100%; min-width: 0; min-height: 48px; border: 1px solid #c6d3df; border-radius: 8px; background: #fff; color: #183048; font: inherit; padding: 12px 14px; }
+input[type='number'] { appearance: textfield; -moz-appearance: textfield; }
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .ui-input[aria-invalid='true'] { border-color: #b34a36; }
 .ui-input.ui-input--adorned { padding-right: 72px; }
 .ui-input:disabled { background: #f5f7fa; color: #627a90; }
@@ -37,7 +40,7 @@ button:disabled { cursor: wait; opacity: .65; }
 .ui-align-left { text-align: left; }
 .ui-align-right { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ui-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; font-size: 13px; color: #627a90; }
-.ui-pagination > div { display: flex; align-items: center; gap: 14px; }
+.ui-pagination > div { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .ui-pagination .ui-button { padding: 8px 12px; }
 .ui-modal { color: #183048; background: #fff; border: 1px solid #dce6ef; border-radius: 16px; padding: 28px; width: min(500px, calc(100vw - 32px)); max-height: calc(100svh - 48px); overflow-y: auto; box-shadow: 0 24px 80px #102b4633; }
 .ui-modal::backdrop { background: #102b4670; }
@@ -60,7 +63,7 @@ button:disabled { cursor: wait; opacity: .65; }
 .login-link { margin-left: auto; font-size: 14px; color: #173f69; text-decoration: none; }
 .logout-button { margin-left: auto; font-size: 14px; }
 .app-layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: 'sidebar header' 'sidebar content'; min-height: 100svh; }
-.app-sidebar { grid-area: sidebar; position: sticky; top: 0; height: 100svh; display: flex; flex-direction: column; padding: 30px 20px 20px; background: #112e49; color: #dce8f3; }
+.app-sidebar { grid-area: sidebar; position: sticky; top: 0; height: 100svh; overflow-y: auto; display: flex; flex-direction: column; padding: 30px 20px 20px; background: #112e49; color: #dce8f3; }
 .sidebar-brand { color: #fff; text-decoration: none; white-space: nowrap; padding: 0 4px; }
 .sidebar-brand .brand-mark { background: #ffffff16; flex-shrink: 0; }
 .sidebar-section { color: #a5bbce; font-size: 10px; letter-spacing: .12em; margin: 52px 12px 16px; white-space: nowrap; }
@@ -177,9 +180,21 @@ button:disabled { cursor: wait; opacity: .65; }
 .apartments-intro { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 .apartments-panel { min-width: 0; }
 .apartments-panel .ui-table { min-width: 840px; }
-.apartments-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-bottom: 24px; }
-.apartments-filters > .ui-field { flex: 1 1 150px; }
-.apartments-filters > .ui-field:first-child { flex: 1.5 1 200px; }
+.apartments-filters { margin-bottom: 24px; }
+.apartments-filter-fields { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, .75fr) repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.apartments-filters .ui-input { height: 48px; }
+.apartments-filter-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-top: 16px; }
+.apartments-filter-footer .ui-hint { margin: 0; }
+.apartments-filter-actions { display: flex; gap: 12px; margin-left: auto; }
+.apartments-filter-actions .ui-button { min-height: 48px; }
+@media (max-width: 1100px) {
+  .apartments-filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .apartments-filter-fields { grid-template-columns: minmax(0, 1fr); }
+  .apartments-filter-actions { width: 100%; margin-left: 0; }
+  .apartments-filter-actions .ui-button { flex: 1; padding-inline: 12px; }
+}
 .apartments-scroll-hint { display: none; }
 .apartment-link { color: #173f69; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .apartment-link:focus-visible, .apartment-back-link:focus-visible { outline: 2px solid #286195; outline-offset: 4px; }
@@ -199,7 +214,6 @@ button:disabled { cursor: wait; opacity: .65; }
 .household-owner-hint .ui-hint { margin: 0; color: #183048; }
 @media (max-width: 650px) {
   .apartments-intro { flex-direction: column; align-items: flex-start; }
-  .apartments-filters > .ui-field:first-child, .apartments-filters > .ui-button { flex-basis: 100%; }
   .apartments-scroll-hint { display: block; margin-bottom: 14px; }
   .apartments-pagination .ui-pagination { min-width: 0; }
 }

@@ -21,9 +21,6 @@ public record UpdateResidentRequest(
         String phone,
         @Pattern(regexp = "[A-Za-z0-9]{8,20}", message = "Số CCCD/định danh gồm 8–20 ký tự chữ hoặc số")
         String nationalId,
-        @Email(message = "Email chưa hợp lệ")
-        @Size(max = 254, message = "Email tối đa 254 ký tự")
-        String email,
         ResidentStatus status,
         @Size(max = 255, message = "Ghi chú tối đa 255 ký tự")
         String note) {
@@ -33,7 +30,6 @@ public record UpdateResidentRequest(
         relationship = QueryUtils.optional(relationship);
         phone = QueryUtils.optional(phone);
         nationalId = nationalId == null || nationalId.isBlank() ? null : nationalId.strip().toUpperCase(Locale.ROOT);
-        email = QueryUtils.optional(email);
         note = QueryUtils.optional(note);
     }
 

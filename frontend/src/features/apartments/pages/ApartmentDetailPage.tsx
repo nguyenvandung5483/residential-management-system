@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { api, ApiError } from '../../../lib/api'
 import { formatArea, formatDate, formatDateTime } from '../../../lib/format'
 import { Badge } from '../../../components/ui/Badge'
@@ -9,11 +9,12 @@ import { Table } from '../../../components/ui/Table'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import { GENDER_LABELS, RESIDENT_STATUS_LABELS, RESIDENT_STATUS_TONES } from '../../residents/types'
 import { ApartmentForm } from '../components/ApartmentForm'
-import { AssignOwnerDialog } from '../components/AssignOwnerDialog'
 import type { ApartmentDetail } from '../types'
 
 export function ApartmentDetailPage() {
   const { id } = useParams()
+  const location = useLocation()
+  const listUrl = `/apartments${location.search}`
   const { user } = useAuth()
   const admin = user?.role === 'ADMIN'
   const [data, setData] = useState<ApartmentDetail | null>(null)
@@ -22,7 +23,6 @@ export function ApartmentDetailPage() {
   const [notFound, setNotFound] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [editing, setEditing] = useState(false)
-  const [addingOwner, setAddingOwner] = useState(false)
   const [copyingPayer, setCopyingPayer] = useState(false)
   const [copyError, setCopyError] = useState('')
   const [notice, setNotice] = useState('')
@@ -35,7 +35,6 @@ export function ApartmentDetailPage() {
     setNotFound(false)
     setData(null)
     setEditing(false)
-    setAddingOwner(false)
     setCopyError('')
     setNotice('')
     if (!id || !/^\d{1,19}$/.test(id)) { setNotFound(true); setLoading(false); return () => controller.abort() }
@@ -75,7 +74,7 @@ export function ApartmentDetailPage() {
   }
 
   return <>
-    <Link className="apartment-back-link" to="/apartments">← Danh sách căn hộ</Link>
+    <Link className="apartment-back-link" to={listUrl}>← Danh sách căn hộ</Link>
     {loading ? <PageState kind="loading" title="Đang tải căn hộ…" /> : notFound ? <PageState kind="empty" title="Không tìm thấy căn hộ" description="Căn hộ không tồn tại hoặc đường dẫn chưa đúng." />
       : error ? <PageState kind="error" title="Không tải được căn hộ" description={error} onRetry={() => setAttempt(value => value + 1)} /> : data && <>
       <section className="dashboard-intro apartments-intro">
@@ -134,18 +133,15 @@ export function ApartmentDetailPage() {
         <section className="panel apartment-household-panel" aria-labelledby="apartment-owner-title">
           <div className="panel-heading">
             <h2 id="apartment-owner-title">Chủ hộ</h2>
-            {admin && !data.owner && data.status === 'ACTIVE' && <Button onClick={() => setAddingOwner(true)}>Thêm chủ hộ</Button>}
           </div>
-          {data.owner ? (
+          {data.occupied && data.household?.representative ? (
             <dl className="account-details">
-              <div><dt>Họ và tên</dt><dd>{data.owner.fullName}</dd></div>
-              <div><dt>Tài khoản</dt><dd>{data.owner.username}</dd></div>
-              <div><dt>Số điện thoại</dt><dd>{data.owner.phone || 'Chưa cập nhật'}</dd></div>
-              <div><dt>Trạng thái tài khoản</dt><dd>{data.owner.active ? 'Đang hoạt động' : 'Đã khóa'}</dd></div>
+              <div><dt>Họ và tên</dt><dd>{data.household.representative.fullName}</dd></div>
+              <div><dt>Số điện thoại</dt><dd>{data.household.representative.phone || 'Chưa cập nhật'}</dd></div>
             </dl>
           ) : (
             <p className="description">
-              Chưa thêm chủ hộ cho căn hộ này.{admin && ' Tạo tài khoản Chủ hộ ở trang Quản lý tài khoản, sau đó tìm và chọn tại đây.'}
+              Chưa có chủ hộ đang cư trú. Tiếp nhận chủ hộ và tài khoản cư dân tại phần Hộ gia đình.
             </p>
           )}
         </section>
@@ -187,7 +183,6 @@ export function ApartmentDetailPage() {
         </section>
       </div>
       {editing && <ApartmentForm apartment={data} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setNotice('Đã cập nhật căn hộ.'); setAttempt(v => v + 1) }} />}
-      {addingOwner && <AssignOwnerDialog apartment={data} onClose={() => setAddingOwner(false)} onSaved={() => { setAddingOwner(false); setNotice('Đã thêm chủ hộ.'); setAttempt(v => v + 1) }} />}
     </>}
   </>
 }

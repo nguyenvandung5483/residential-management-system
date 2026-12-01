@@ -78,10 +78,10 @@ class UserManagementIntegrationTest {
     }
 
     @Test
-    void staffCannotAccessAnyManagementApiButStillCanUseOwnProfile() throws Exception {
+    void staffCannotManageStaffOrAdminButCanListResidentsAndUseOwnProfile() throws Exception {
         var staff = login("staff");
         var before = snapshot("admin");
-        mvc.perform(get("/api/users").session(staff)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/users").session(staff)).andExpect(status().isOk());
         write(staff, post("/api/users"), createBody("blocked")).andExpect(status().isForbidden());
         write(staff, put("/api/users/" + id("admin")), Map.of("fullName", "Blocked")).andExpect(status().isForbidden());
         write(staff, patch("/api/users/" + id("admin") + "/role"), Map.of("role", "STAFF")).andExpect(status().isForbidden());
@@ -147,6 +147,53 @@ class UserManagementIntegrationTest {
     }
 
     @Test
+    void ownerCannotBeCreatedOrAssignedThroughManagementApi() throws Exception {
+        var admin = login("admin");
+        var body = createBody("legacy");
+        body.put("role", "OWNER");
+        write(admin, post("/api/users"), body).andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select count(*) from users where username=?", Integer.class, name("legacy"))).isZero();
+        var before = snapshot("staff");
+        write(admin, patch("/api/users/" + id("staff") + "/role"), Map.of("role", "OWNER"))
+                .andExpect(status().isBadRequest());
+        assertThat(snapshot("staff")).isEqualTo(before);
+    }
+
+    @Test
+    void staffOnlyManagesResidentAccountsAndCannotChangePermissions() throws Exception {
+        var staff = login("staff");
+        var body = createBody("resident");
+        body.put("role", "RESIDENT");
+        body.put("password", "abc123");
+        var created = write(staff, post("/api/users"), body).andExpect(status().isCreated()).andReturn();
+        Long residentId = mapper.readTree(created.getResponse().getContentAsString()).path("id").asLong();
+        mvc.perform(get("/api/users").session(staff).param("q", prefix))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].role").value("RESIDENT"));
+        for (String role : new String[]{"ADMIN", "STAFF"}) {
+            mvc.perform(get("/api/users").session(staff).param("role", role)).andExpect(status().isForbidden());
+            body.put("role", role);
+            write(staff, post("/api/users"), body).andExpect(status().isForbidden());
+        }
+        write(staff, put("/api/users/" + residentId), Map.of("fullName", "New Staff", "email", "resident@example.test"))
+                .andExpect(status().isOk());
+        write(staff, put("/api/users/" + residentId), Map.of("fullName", "Forged Name"))
+                .andExpect(status().isBadRequest());
+        write(staff, patch("/api/users/" + residentId + "/role"), Map.of("role", "ADMIN"))
+                .andExpect(status().isForbidden());
+        write(staff, patch("/api/users/" + residentId + "/status"), Map.of("active", false))
+                .andExpect(status().isOk());
+        write(staff, patch("/api/users/" + residentId + "/status"), Map.of("active", true))
+                .andExpect(status().isOk());
+        var resident = loginName(name("resident"), "abc123", 200);
+        mvc.perform(get("/api/users").session(resident)).andExpect(status().isForbidden());
+        assertThat(java.util.Arrays.stream(Role.values()).map(Enum::name).toList())
+                .containsExactly("ADMIN", "STAFF", "RESIDENT");
+        assertThatThrownBy(() -> jdbc.update("update users set role='OWNER' where id=?", residentId))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class);
+    }
+
+    @Test
     void adminCreationAndCaseInsensitiveDuplicateAreHandled() throws Exception {
         var admin = login("admin");
         var body = createBody("new");
@@ -202,7 +249,7 @@ class UserManagementIntegrationTest {
         mvc.perform(get("/api/users").session(promoted)).andExpect(status().isOk());
         write(admin, patch("/api/users/" + id("staff") + "/role"), Map.of("role", "STAFF")).andExpect(status().isOk());
         mvc.perform(get("/api/users").session(promoted)).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/users").session(login("staff"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/users").session(login("staff"))).andExpect(status().isOk());
         mvc.perform(get("/api/users").session(admin)).andExpect(status().isOk());
     }
 

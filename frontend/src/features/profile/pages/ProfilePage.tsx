@@ -8,8 +8,9 @@ import { PageState } from '../../../components/ui/PageState'
 import { Button } from '../../../components/ui/Button'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import { ChangePasswordForm } from '../components/ChangePasswordForm'
+import { HouseholdContacts } from '../components/HouseholdContacts'
 
-type Profile = { id: string; username: string; fullName: string; email: string | null; phone: string | null; role: 'ADMIN' | 'STAFF' | 'OWNER' | 'RESIDENT'; createdAt: string; updatedAt: string }
+type Profile = { id: string; username: string; fullName: string; email: string | null; phone: string | null; role: 'ADMIN' | 'STAFF' | 'RESIDENT'; createdAt: string; updatedAt: string }
 type Draft = { fullName: string; email: string; phone: string }
 const draftOf = (profile: Profile): Draft => ({ fullName: profile.fullName, email: profile.email || '', phone: profile.phone || '' })
 
@@ -29,7 +30,7 @@ export function ProfilePage() {
   const pending = useRef(false)
   const editButton = useRef<HTMLButtonElement>(null)
   const fullNameInput = useRef<HTMLInputElement>(null)
-  useEffect(() => { if (editing) fullNameInput.current?.focus() }, [editing])
+  useEffect(() => { if (editing) (profile?.role === 'RESIDENT' ? document.getElementById('profile-email') : fullNameInput.current)?.focus() }, [editing, profile?.role])
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
@@ -94,13 +95,13 @@ export function ProfilePage() {
           <form onSubmit={save} noValidate aria-busy={saving}>
           <div className="profile-fields">
             <Input id="profile-username" label="Tên đăng nhập" value={profile.username} readOnly hint="Tên đăng nhập được quản lý bởi quản trị viên." />
-            <Input id="profile-full-name" ref={fullNameInput} label="Họ và tên" autoComplete="name" value={draft.fullName} readOnly={!editing} disabled={saving}
-              required maxLength={120} error={fields.fullName} onChange={event => change('fullName', event.target.value)} />
+            <Input id="profile-full-name" ref={fullNameInput} label="Họ và tên" autoComplete="name" value={draft.fullName} readOnly={!editing || profile.role === 'RESIDENT'} disabled={saving}
+              hint={profile.role === 'RESIDENT' ? 'Thay đổi họ tên cần được Ban quản trị xét duyệt.' : undefined} required maxLength={120} error={fields.fullName} onChange={event => change('fullName', event.target.value)} />
             <Input id="profile-email" label="Email" type="email" autoComplete="email" value={draft.email} placeholder="Chưa cập nhật" readOnly={!editing} disabled={saving}
               maxLength={254} error={fields.email} onChange={event => change('email', event.target.value)} />
             <Input id="profile-phone" label="Số điện thoại" type="tel" autoComplete="tel" value={draft.phone} placeholder="Chưa cập nhật" readOnly={!editing} disabled={saving}
               maxLength={20} error={fields.phone} hint={editing ? '7–15 chữ số, có thể bắt đầu bằng +. Có thể để trống.' : undefined} onChange={event => change('phone', event.target.value)} />
-              <Input id="profile-role" label="Vai trò" value={profile.role === 'ADMIN' ? 'Quản trị viên' : profile.role === 'OWNER' ? 'Chủ hộ' : profile.role === 'RESIDENT' ? 'Cư dân' : 'Nhân viên'} readOnly hint="Vai trò do quản trị viên cấp và quản lý." />
+              <Input id="profile-role" label="Vai trò" value={profile.role === 'ADMIN' ? 'Quản trị viên' : profile.role === 'RESIDENT' ? 'Cư dân' : 'Nhân viên'} readOnly hint="Vai trò do quản trị viên cấp và quản lý." />
           </div>
           {saveError && <p className="login-error" role="alert">{saveError}</p>}
           {success && <p className="profile-success" role="status">{success}</p>}
@@ -117,5 +118,10 @@ export function ProfilePage() {
         </section>
         <ChangePasswordForm disabled={editing || saving} onBusyChange={setChangingPassword} /></div>
       </div>}
+    {profile?.role === 'RESIDENT' && !editing && !loading && !error && <HouseholdContacts onHeadSaved={phone => {
+      // Keep other members' unsaved drafts mounted when the HEAD phone changes.
+      setProfile(current => current ? { ...current, phone } : current)
+      setDraft(current => ({ ...current, phone: phone || '' }))
+    }} />}
   </>
 }

@@ -58,6 +58,13 @@ if ($env:DB_USERNAME -ne 'bluemoon_app' -or $env:DB_URL -notmatch '^jdbc:mysql:/
     throw 'Existing backend/.env.local uses another database. Setup will not overwrite it.'
 }
 if ($env:DB_PASSWORD -notmatch '^[A-Za-z0-9]{16,}$') { throw 'Local setup expects an alphanumeric DB_PASSWORD with at least 16 characters' }
+if ($env:TEST_DB_URL -notmatch '^jdbc:mysql://127\.0\.0\.1:3307/([A-Za-z0-9_]+_test)(?:\?.*)?$') {
+    throw 'Local setup requires TEST_DB_URL to use a separate schema ending in _test on 127.0.0.1:3307'
+}
+$testSchema = $Matches[1]
+if ($env:TEST_DB_USERNAME -ne $env:DB_USERNAME -or $env:TEST_DB_PASSWORD -ne $env:DB_PASSWORD) {
+    throw 'Portable setup uses the same local application account for two separate schemas; configure matching DB and TEST_DB credentials or prepare your test account manually'
+}
 
 if (-not (Test-Path -LiteralPath $rootConfig)) {
     if (Test-Path -LiteralPath (Join-Path $dataDirectory 'mysql')) { throw 'Existing MySQL data has no root client configuration. Restore its credentials; setup will not reset data.' }
@@ -101,14 +108,8 @@ if ($firstStart) {
     & $mysqld "--defaults-file=$serverConfig" --initialize-insecure
     if ($LASTEXITCODE -ne 0) { throw "MySQL initialization failed; inspect $logPath" }
     $process = Start-Process -FilePath $mysqld -ArgumentList "--defaults-file=`"$serverConfig`"" -WindowStyle Hidden -PassThru
-    $ready = $false
-    for ($attempt = 0; $attempt -lt 40; $attempt++) {
-        if ($process.HasExited) { throw "MySQL exited; inspect $logPath" }
-        if (Test-LocalPort 3307) { $ready = $true; break }
-        Start-Sleep -Milliseconds 500
-    }
-    if (-not $ready) { throw "MySQL did not start; inspect $logPath" }
-    "ALTER USER 'root'@'localhost' IDENTIFIED BY '$rootPassword';" | & $mysql --no-defaults --protocol=TCP --host=127.0.0.1 --port=3307 --user=root --skip-password
+    Wait-ProjectMySqlReady -ServerProcess $process -InitialRoot
+    "ALTER USER 'root'@'localhost' IDENTIFIED BY '$rootPassword';" | & $mysql --no-defaults --protocol=TCP --host=127.0.0.1 --port=3307 --user=root
     if ($LASTEXITCODE -ne 0) { throw 'Could not configure the new local root account' }
 } else {
     & "$PSScriptRoot/start-mysql.ps1"
@@ -116,13 +117,13 @@ if ($firstStart) {
 
 $sql = @"
 CREATE DATABASE IF NOT EXISTS bluemoon CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE DATABASE IF NOT EXISTS bluemoon_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS $testSchema CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER IF NOT EXISTS 'bluemoon_app'@'localhost' IDENTIFIED BY '$env:DB_PASSWORD';
 CREATE USER IF NOT EXISTS 'bluemoon_app'@'127.0.0.1' IDENTIFIED BY '$env:DB_PASSWORD';
 GRANT ALL PRIVILEGES ON bluemoon.* TO 'bluemoon_app'@'localhost';
-GRANT ALL PRIVILEGES ON bluemoon_test.* TO 'bluemoon_app'@'localhost';
+GRANT ALL PRIVILEGES ON $testSchema.* TO 'bluemoon_app'@'localhost';
 GRANT ALL PRIVILEGES ON bluemoon.* TO 'bluemoon_app'@'127.0.0.1';
-GRANT ALL PRIVILEGES ON bluemoon_test.* TO 'bluemoon_app'@'127.0.0.1';
+GRANT ALL PRIVILEGES ON $testSchema.* TO 'bluemoon_app'@'127.0.0.1';
 "@
 $sql | & $mysql "--defaults-extra-file=$rootConfig"
 if ($LASTEXITCODE -ne 0) { throw 'Could not prepare application databases' }
@@ -130,5 +131,5 @@ $frontendEnvironment = Join-Path $ProjectRoot 'frontend/.env.local'
 if (-not (Test-Path -LiteralPath $frontendEnvironment)) {
     Copy-Item -LiteralPath (Join-Path $ProjectRoot 'frontend/.env.example') -Destination $frontendEnvironment
 }
-Write-Output 'Local MySQL is ready at 127.0.0.1:3307. Databases: bluemoon, bluemoon_test.'
+Write-Output "Local MySQL is ready at 127.0.0.1:3307. Databases: bluemoon, $testSchema."
 Write-Output 'Generated credentials are in ignored backend/.env.local; they have not been printed.'

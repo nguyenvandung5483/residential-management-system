@@ -1,28 +1,54 @@
 # Database BlueMoon
 
-## Phân chia trách nhiệm
+## Một schema hiện tại
 
-- `database.sql`: file SQL duy nhất chứa toàn bộ cấu trúc bảng, khóa và dữ liệu khởi tạo kỹ thuật.
-- `ERD.md`: sơ đồ quan hệ database hiện tại.
-- `seeds/`: dữ liệu phát triển/demo theo module, chỉ thêm khi bảng liên quan đã tồn tại.
+[**database.sql**](database.sql) là file duy nhất mô tả đầy đủ cấu trúc **hiện tại sau V11**, với role chỉ gồm ADMIN/STAFF/RESIDENT. Không chứa bảng dự kiến, tài khoản mẫu hay dữ liệu cá nhân. Thiết kế mục tiêu v1.0 nằm trong [spec](../BlueMoon_v1.0_Codex_Spec.md).
 
-Backend tự nạp database.sql qua Spring SQL initialization. Khi import thủ công, chọn database trước khi chạy.
+File nguồn luôn tên database.sql. Maven sinh `B11__database.sql` trong target/JAR bằng nguyên bytes file này. Database mới dùng B11; database đã có lịch sử dùng V11 để nâng cấp. Không import database.sql lên database đang có dữ liệu.
 
-## MySQL portable trên Windows
+V1–V11 và B10 trong `backend/src/main/resources/db/migration/` là lịch sử kỹ thuật, không phải schema hiện tại để team chọn/sửa. B10 được chuyển vào lịch sử với nguyên bytes/checksum để các database đã cài bằng baseline cũ tiếp tục validate được. Chỉ sửa database/database.sql khi thiết kế schema hiện tại, đồng thời thêm migration nâng cấp; không sửa lịch sử đã áp dụng.
 
-Chạy `scripts/setup-local.ps1` từ gốc repo theo [README](../README.md). Script tạo server riêng tại `127.0.0.1:3307`, database `bluemoon`/`bluemoon_test`, tài khoản ứng dụng và cấu hình bí mật bị Git bỏ qua. Dữ liệu nằm trong `.local/mysql/data/`; binary trong `.tools/`. Không cài Windows service hoặc thay đổi MySQL khác trên máy.
+V11 dừng với lỗi rõ ràng nếu còn user role OWNER, không tự chuyển tài khoản hoặc xóa dữ liệu. Phải xác định và xử lý từng tài khoản trước khi nâng cấp; nếu lần migration đã thất bại, kiểm tra lỗi/dữ liệu rồi mới repair mục thất bại và chạy lại. Các cột liên kết owner/payer cũ của căn hộ được xử lý ở Phase 6, không phải role được hỗ trợ.
 
-`scripts/start-mysql.ps1` và `scripts/stop-mysql.ps1` kiểm tra process của dự án khi chạy/dừng. Khởi động backend sẽ nạp database.sql, sau đó validate entity với schema.
+Cơ chế baseline: [tài liệu Flyway](https://documentation.red-gate.com/fd/baseline-migrations-273973336.html).
 
-## Thứ tự chuẩn bị
+## Khởi tạo và vận hành
 
-1. Chuẩn bị MySQL và database qua scripts/setup-local.ps1.
-2. Tạo hoặc cấu hình tài khoản ứng dụng có quyền phù hợp với database; tên/mật khẩu được đặt qua biến môi trường backend.
-3. Chạy backend để nạp cấu trúc từ database.sql.
-4. Chạy initializer dev để tạo ADMIN/STAFF, rồi nạp seed của các module đã triển khai theo hướng dẫn thực tế.
+Dùng `scripts/setup-local.ps1` theo [README](../README.md). Script tạo database `bluemoon`, database test riêng theo TEST_DB_URL (mặc định bluemoon_test), tài khoản ứng dụng và server MySQL portable tại 127.0.0.1:3307. Backend tự chạy Flyway, sau đó Hibernate validate. Không bật đồng thời Spring SQL initialization hoặc tự import schema trước Flyway.
 
-Chỉ cập nhật cấu trúc trong database.sql. CREATE TABLE IF NOT EXISTS không tự sửa bảng đã tồn tại; thay đổi cấu trúc database cũ cần được xử lý rõ ràng và sao lưu trước.
+Nếu dùng MySQL khác, tạo database rỗng utf8mb4 với collation utf8mb4_unicode_ci, cấp quyền và cấu hình DB_*/TEST_DB_* theo mẫu môi trường. Không cần một file create_database.sql riêng: setup script đã quản lý việc tạo database local.
 
-Sao lưu và kiểm thử dùng database/cấu hình riêng. Thư mục `database/backups/` bị Git bỏ qua; không đưa dữ liệu cá nhân hoặc mật khẩu thật vào repo.
+Dữ liệu thật ở `.local/mysql/data/`; backup ở `database/backups/` và bị Git bỏ qua. Sao lưu trước khi nâng cấp; không sửa lịch sử hoặc reset database để xử lý lỗi checksum. Không nạp seed viết theo schema cũ vào database hiện tại. Tài khoản dev do DevDataInitializer tạo từ biến môi trường; dữ liệu hộ/cư dân tạo qua API/UI để giữ transaction và liên kết tài khoản đúng.
 
-Tham chiếu: [mô hình và quy tắc trong hướng dẫn dự án](../BlueMoon_Huong_dan_du_an.md).
+Database kiểm thử có schema riêng kết thúc `_test`, khác tên schema ứng dụng cả khi đổi hoa/thường hoặc host. Cùng một MySQL server local có thể chứa cả hai schema. Bộ chặn đối chiếu DB_URL/TEST_DB_URL trước khi Spring khởi tạo; không cho Flyway dùng kết nối khác datasource test. Test migration còn phải dùng schema rỗng khác cả hai. Chi tiết và lệnh kiểm tra bộ chặn trong [docs/TESTING.md](../docs/TESTING.md).
+
+## Quy tắc liên hệ và dữ liệu cũ
+
+- Email chỉ ở users.email. users.phone chỉ dành cho ADMIN/STAFF; RESIDENT phải NULL.
+- Điện thoại cư dân chỉ ở residents.phone. Hồ sơ RESIDENT đọc từ HEAD qua households.user_id.
+- V9 giữ email/điện thoại cũ cần đối chiếu trong legacy_contact_archive trước khi bỏ residents.email và xóa điện thoại trùng trong users. Bảng này không có API cho cư dân.
+- households.user_id còn nullable cho dữ liệu cũ chưa xác định tài khoản. Tiếp nhận mới luôn tạo RESIDENT; không tự chuyển OWNER hoặc đoán liên kết bằng họ tên. Hộ cũ chưa có liên kết cần được kiểm tra trước khi cấp quyền cư dân.
+- V10 lưu yêu cầu UPDATE_RESIDENT, snapshot trước thay đổi và kết quả xét duyệt. Duyệt và sửa dữ liệu chính thức trong cùng transaction; điện thoại/email không nằm trong payload xét duyệt.
+
+## ERD của schema hiện tại
+
+```mermaid
+erDiagram
+  USERS ||--o{ APARTMENTS : owner_legacy
+  USERS o|--o| HOUSEHOLDS : login
+  APARTMENTS o|--o| HOUSEHOLDS : apartment
+  HOUSEHOLDS o|--o{ RESIDENTS : members
+  RESIDENTS o|--o| HOUSEHOLDS : representative
+  HOUSEHOLDS ||--o{ RESIDENCE_REQUESTS : requests
+  RESIDENTS ||--o{ RESIDENCE_REQUESTS : target
+  USERS ||--o{ RESIDENCE_REQUESTS : requester
+  USERS o|--o{ RESIDENCE_REQUESTS : reviewer
+```
+
+Ngoài 5 bảng nghiệp vụ users/apartments/households/residents/residence_requests, schema có account_management_lock, apartment_code_sequence, household_code_sequence và legacy_contact_archive. Flyway tự quản lý bảng lịch sử của nó. Các bảng kỹ thuật không phải dữ liệu nghiệp vụ hiển thị cho cư dân. ERD mục tiêu v1.0 nằm trong spec, không được dùng để khẳng định các module tài chính đã triển khai.
+
+## Database test có lịch sử của nhánh cũ
+
+Không sửa checksum hoặc reset schema cũ để làm test qua. Có thể cấu hình TEST_DB_URL sang một tên mới kết thúc `_test` trên server local, rồi chạy setup-local.ps1 -SkipDownloads để tạo/cấp quyền schema đó. Setup portable dùng chung tài khoản local cho hai schema, nên DB_USERNAME/TEST_DB_USERNAME và password tương ứng phải khớp; dùng tài khoản test riêng thì tự chuẩn bị quyền thay vì dùng setup portable.
+
+Trong đợt Phase 1 trên máy hiện tại, cấu hình test đã chuyển sang bluemoon_v1_test và giữ nguyên bluemoon_test mang lịch sử cũ. File .env.local không commit; thành viên mới với cấu hình mặc định vẫn dùng bluemoon_test được tạo rỗng trên máy của họ.

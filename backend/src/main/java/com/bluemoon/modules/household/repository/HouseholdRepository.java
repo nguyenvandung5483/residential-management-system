@@ -14,6 +14,11 @@ import java.util.List;
 import java.util.Optional;
 
 public interface HouseholdRepository extends JpaRepository<Household, Long> {
+    Optional<Household> findByUserId(Long userId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select h from Household h where h.user.id=:userId")
+    Optional<Household> findLockedByUserId(@Param("userId") Long userId);
     boolean existsByApartmentId(Long apartmentId);
     boolean existsByCode(String code);
 

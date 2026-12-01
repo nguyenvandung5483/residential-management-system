@@ -28,7 +28,7 @@ export function ChangePasswordForm({ disabled = false, onBusyChange }: { disable
     const bytes = (value: string) => new TextEncoder().encode(value).length
     if (!values.currentPassword.trim()) next.currentPassword = 'Vui lòng nhập mật khẩu hiện tại.'
     else if (bytes(values.currentPassword) > 72) next.currentPassword = 'Mật khẩu hiện tại tối đa 72 byte UTF-8.'
-    if (!values.newPassword.trim() || values.newPassword.length < 12) next.newPassword = 'Mật khẩu mới cần ít nhất 12 ký tự.'
+    if (!values.newPassword.trim() || values.newPassword.length < 6) next.newPassword = 'Mật khẩu mới cần ít nhất 6 ký tự.'
     else if (bytes(values.newPassword) > 72) next.newPassword = 'Mật khẩu mới tối đa 72 byte UTF-8.'
     else if (values.newPassword === values.currentPassword) next.newPassword = 'Mật khẩu mới phải khác mật khẩu hiện tại.'
     if (!values.confirmPassword || values.confirmPassword !== values.newPassword) next.confirmPassword = 'Mật khẩu xác nhận chưa khớp.'
@@ -57,7 +57,7 @@ export function ChangePasswordForm({ disabled = false, onBusyChange }: { disable
       <div className="profile-fields">{inputs.map(input => <Input key={input.field} id={input.id} label={input.label} required
         type={visible[input.field] ? 'text' : 'password'} autoComplete={input.autoComplete} value={values[input.field]}
         disabled={busy || disabled} maxLength={input.field === 'currentPassword' ? 256 : 72} error={fields[input.field]}
-        hint={input.field === 'newPassword' ? 'Ít nhất 12 ký tự, tối đa 72 byte UTF-8; không cắt khoảng trắng.' : undefined}
+        hint={input.field === 'newPassword' ? 'Ít nhất 6 ký tự, tối đa 72 byte UTF-8; không cắt khoảng trắng.' : undefined}
         onChange={event => { setValues(current => ({ ...current, [input.field]: event.target.value })); setFields(current => ({ ...current, [input.field]: undefined })); setError('') }}
         endAdornment={<button type="button" className="password-toggle" disabled={busy || disabled} aria-controls={input.id}
           aria-label={`${visible[input.field] ? 'Ẩn' : 'Hiện'} ${input.label.toLocaleLowerCase('vi')}`} aria-pressed={!!visible[input.field]}

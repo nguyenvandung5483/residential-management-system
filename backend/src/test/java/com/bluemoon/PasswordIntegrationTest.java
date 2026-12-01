@@ -131,6 +131,14 @@ class PasswordIntegrationTest {
     }
 
     @Test
+    void sixCharacterPasswordCanBeSetAndUsedToLogin() throws Exception {
+        var session = login("STAFF", OLD, 200);
+        change(session, body(OLD, "abc123", "abc123")).andExpect(status().isNoContent());
+        login("STAFF", "abc123", 200);
+        login("STAFF", OLD, 401);
+    }
+
+    @Test
     void invalidPasswordsAreRejectedWithoutPartialWrites() throws Exception {
         var session = login("STAFF", OLD, 200);
         var before = snapshot("STAFF");
@@ -191,7 +199,7 @@ class PasswordIntegrationTest {
         mvc.perform(post("/api/auth/change-password").session(stale)
                 .header(token.get("headerName").asText(), token.get("token").asText())
                 .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body(OLD, "Blocked-password", "Blocked-password"))))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
         assertThat(stale.isInvalid()).isTrue();
         assertThat(snapshot("STAFF")).isEqualTo(after);
     }

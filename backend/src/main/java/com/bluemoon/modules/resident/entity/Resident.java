@@ -36,9 +36,6 @@ public class Resident {
     @Column(name = "national_id", unique = true, length = 20)
     private String nationalId;
 
-    @Column(length = 254)
-    private String email;
-
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ResidentStatus status = ResidentStatus.RESIDING;
@@ -57,7 +54,7 @@ public class Resident {
     public Resident() {}
 
     public Resident(Household household, String fullName, LocalDate dateOfBirth, Gender gender,
-            String relationship, String phone, String nationalId, String email, ResidentStatus status, String note) {
+            String relationship, String phone, String nationalId, ResidentStatus status, String note) {
         this.household = household;
         this.fullName = fullName;
         this.dateOfBirth = dateOfBirth;
@@ -65,23 +62,23 @@ public class Resident {
         this.relationship = relationship;
         this.phone = phone;
         this.nationalId = nationalId;
-        this.email = email;
         this.status = status;
         this.note = note;
     }
 
     public void updateProfile(String fullName, LocalDate dateOfBirth, Gender gender,
-            String relationship, String phone, String nationalId, String email, ResidentStatus status, String note) {
+            String relationship, String phone, String nationalId, ResidentStatus status, String note) {
         this.fullName = fullName;
         this.dateOfBirth = dateOfBirth;
         this.gender = gender;
         this.relationship = relationship;
         this.phone = phone;
         this.nationalId = nationalId;
-        this.email = email;
         this.status = status;
         this.note = note;
     }
+
+    public void changePhone(String phone) { this.phone = phone; }
 
     public void changeRelationship(String relationship) {
         this.relationship = relationship;
@@ -95,7 +92,6 @@ public class Resident {
     public String getRelationship() { return relationship; }
     public String getPhone() { return phone; }
     public String getNationalId() { return nationalId; }
-    public String getEmail() { return email; }
     public ResidentStatus getStatus() { return status; }
     public String getNote() { return note; }
     public Instant getCreatedAt() { return createdAt; }

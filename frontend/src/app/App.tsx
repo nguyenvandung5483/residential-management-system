@@ -1,3 +1,4 @@
+import { pageTitle } from './pageTitle'
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { LoginPage } from '../features/auth/pages/LoginPage'
@@ -14,20 +15,18 @@ import { ApartmentDetailPage } from '../features/apartments/pages/ApartmentDetai
 import { HouseholdsPage } from '../features/households/pages/HouseholdsPage'
 import { HouseholdDetailPage } from '../features/households/pages/HouseholdDetailPage'
 import { ResidentsPage } from '../features/residents/pages/ResidentsPage'
+import { ResidenceRequestsPage } from '../features/residents/pages/ResidenceRequestsPage'
 
-type Overview = {
+type Health = {
+  status: string
   application: string
   database: string
-  totalUsers: number
-  activeUsers: number
-  roles: { role: string; count: number }[]
 }
 
 export function App() {
   const location = useLocation()
   useEffect(() => {
-    const path = location.pathname.replace(/\/+$/, '') || '/'
-    document.title = `${path === '/dashboard' ? 'Tổng quan' : path === '/profile' ? 'Hồ sơ cá nhân' : path === '/users' ? 'Quản lý tài khoản' : path === '/apartments' ? 'Căn hộ' : /^\/apartments\/[^/]+$/.test(path) ? 'Chi tiết căn hộ' : path === '/households' ? 'Hộ gia đình' : /^\/households\/[^/]+$/.test(path) ? 'Chi tiết hộ gia đình' : path === '/residents' ? 'Cư dân' : path === '/login' ? 'Đăng nhập' : path === '/403' ? 'Không có quyền' : import.meta.env.DEV && path === '/dev/ui' ? 'Mẫu giao diện' : path === '/' ? 'Nền tảng' : 'Không tìm thấy trang'} | BlueMoon`
+    document.title = `${pageTitle(location.pathname, import.meta.env.DEV)} | BlueMoon`
     window.scrollTo(0, 0)
     document.getElementById('main-content')?.focus()
   }, [location.pathname])
@@ -39,17 +38,23 @@ export function App() {
       <Route element={<AppLayout />}>
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/profile" element={<ProfilePage />} />
-        <Route element={<ProtectedRoute roles={['ADMIN', 'STAFF', 'OWNER']} />}>
+        <Route element={<ProtectedRoute roles={['ADMIN', 'STAFF', 'RESIDENT']} />}>
+          <Route path="/residence-requests" element={<ResidenceRequestsPage />} />
+        </Route>
+        <Route element={<ProtectedRoute roles={['ADMIN', 'STAFF']} />}>
           <Route path="/apartments" element={<ApartmentsPage />} />
           <Route path="/apartments/:id" element={<ApartmentDetailPage />} />
           <Route path="/households" element={<HouseholdsPage />} />
           <Route path="/households/:id" element={<HouseholdDetailPage />} />
           <Route path="/residents" element={<ResidentsPage />} />
         </Route>
-        <Route element={<ProtectedRoute roles={['ADMIN']} />}>
-          {import.meta.env.DEV && <Route path="/dev/ui" element={<UiPreviewPage />} />}
+        <Route element={<ProtectedRoute roles={['ADMIN', 'STAFF']} />}>
           <Route path="/users" element={<UsersPage />} />
           <Route path="/users/*" element={<StatusPage code={404} />} />
+        </Route>
+        <Route element={<ProtectedRoute roles={['ADMIN']} />}>
+          {import.meta.env.DEV && <Route path="/dev/ui" element={<UiPreviewPage />} />}
+
         </Route>
       </Route>
     </Route>
@@ -58,7 +63,7 @@ export function App() {
 }
 
 function FoundationPage() {
-  const [data, setData] = useState<Overview | null>(null)
+  const [data, setData] = useState<Health | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [attempt, setAttempt] = useState(0)
@@ -67,8 +72,9 @@ function FoundationPage() {
     const controller = new AbortController()
     setLoading(true)
     setError('')
-    api<Overview>('/dev/overview', { signal: controller.signal })
-      .then(setData)
+    setData(null)
+    api<Health>('/health', { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setData(result) })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) {
           setError(cause instanceof Error ? cause.message : 'Không tải được dữ liệu.')
@@ -88,27 +94,27 @@ function FoundationPage() {
       </section>
       <section className="panel" aria-labelledby="status-title" aria-busy={loading}>
         <div className="panel-heading">
-          <div><p className="eyebrow">MÔI TRƯỜNG PHÁT TRIỂN</p><h2 id="status-title">Kết nối hệ thống</h2></div>
+          <div><p className="eyebrow">TRẠNG THÁI DỊCH VỤ</p><h2 id="status-title">Kết nối hệ thống</h2></div>
           <span className={`status ${error ? 'status-error' : ''}`}>{loading ? 'Đang kiểm tra' : error ? 'Cần kiểm tra' : 'Đã kết nối'}</span>
         </div>
         {loading ? <p role="status">Đang đọc dữ liệu từ máy chủ…</p> : error ? (
           <div className="error" role="alert">
             <p>{error}</p>
-            <p className="muted">Trang kiểm tra dữ liệu hoạt động khi backend chạy với profile dev.</p>
+            <p className="muted">Dịch vụ đang chưa sẵn sàng. Bạn có thể thử kiểm tra kết nối lại.</p>
             <button onClick={() => setAttempt(value => value + 1)}>Thử lại</button>
           </div>
         ) : data && (
           <>
             <div className="stats">
               <article><span>Database</span><strong>{data.database}</strong><small>Đã đọc dữ liệu thực</small></article>
-              <article><span>Tài khoản</span><strong>{data.totalUsers}</strong><small>{data.activeUsers} đang hoạt động</small></article>
-              <article><span>Vai trò</span><strong>{data.roles.length}</strong><small>{data.roles.map(item => `${item.role}: ${item.count}`).join(' · ')}</small></article>
+              <article><span>Ứng dụng</span><strong>{data.application}</strong><small>Máy chủ đã phản hồi</small></article>
+              <article><span>Trạng thái</span><strong>{data.status}</strong><small>Kết nối database đã được kiểm tra</small></article>
             </div>
-            <p className="footnote">Dữ liệu được đọc qua Spring Boot từ MySQL. Đây là trang kiểm tra nền tảng trước khi xây dựng các chức năng quản lý.</p>
+            <p className="footnote">Hệ thống đã sẵn sàng. Đăng nhập để sử dụng các chức năng quản lý.</p>
           </>
         )}
       </section>
-      <footer>BlueMoon · Phase 1</footer>
+      <footer>BlueMoon</footer>
     </main>
   )
 }

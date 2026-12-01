@@ -1,0 +1,202 @@
+# Kiểm thử BlueMoon
+
+## Cách chạy
+
+Khởi động MySQL, cấu hình DB_URL và TEST_DB_URL/TEST_DB_USERNAME/TEST_DB_PASSWORD trong môi trường backend. Tên schema test bắt buộc kết thúc `_test` và khác schema của DB_URL, kể cả khi chỉ đổi hoa/thường, host hoặc tham số kết nối. TestDatabaseGuard kiểm tra trước khi Spring tạo datasource/Flyway; yêu cầu profile test, datasource dùng đúng TEST_DB_URL và Flyway không trỏ sang kết nối khác. Không dùng database ứng dụng làm database test.
+
+Từ gốc dự án:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/frontend.ps1 -Task build
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/frontend.ps1 -Task test:format
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backend.ps1 -Task build
+```
+
+Backend build chạy Maven verify. Báo cáo chi tiết sinh tự động tại backend/target/surefire-reports, không commit. ContactMigrationTest chỉ chạy khi CONTACT_MIGRATION_TEST_DB_URL trỏ tới một schema test mới, rỗng, khác cả DB_URL và TEST_DB_URL; test dùng chung bộ chặn trước khi mở JDBC, dựng V1–V8 rồi nâng cấp, không reset/xóa schema đang dùng.
+
+Chạy riêng một hoặc nhiều lớp test từ gốc dự án:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backend.ps1 -Task test -TestClass TestDatabaseGuardTest
+```
+
+`-TestClass` chỉ dùng với `-Task test`; nhiều lớp ngăn bằng dấu phẩy. Lớp TestDatabaseGuardTest kiểm tra cấu hình trong bộ nhớ, không mở kết nối database và không yêu cầu MySQL đang chạy.
+
+## Các nhóm cần giữ
+
+- Authentication/session/CSRF, thu hồi phiên khi đổi mật khẩu, khóa hoặc đổi quyền; cách ly endpoint dev.
+- Hồ sơ và quản trị tài khoản, validation, bảo vệ ADMIN cuối cùng và thao tác đồng thời.
+- Căn hộ/hộ/nhân khẩu: lọc, phân trang, phạm vi OWNER cũ, HEAD, chống tạo trùng, rollback khi lỗi giữa transaction.
+- Tiếp nhận: email ở users, phone chỉ ở residents; không có residents.email hoặc bản sao phone tài khoản RESIDENT.
+- Liên hệ: sửa phone bản thân/thành viên đúng hộ; chặn hộ khác, thành viên chuyển đi, dữ liệu JSON dư và điện thoại sai.
+- Yêu cầu chính thức: chưa duyệt không đổi dữ liệu; cư dân không tự duyệt; STAFF duyệt được; từ chối/hủy; không duyệt lại; không ghi đè số điện thoại mới; tên HEAD đã duyệt hiển thị ở auth/me.
+- Database mới: dùng baseline duy nhất, đủ các bản ghi khóa/bộ đếm, Hibernate validate thành công. Database cũ vẫn nâng cấp và kiểm tra checksum bình thường.
+- Migration liên hệ: giữ giá trị cũ trong archive, không ghi đè email tài khoản khi xung đột; chặn phone trùng ở users và HEAD thứ hai.
+
+## Kết quả đợt hợp nhất schema/tài liệu — 01/12/2026
+
+- Sau khi gộp schema/tài liệu, Maven verify: **78 test, 0 failure, 0 error, 0 skip**, build JAR thành công trên MySQL 8.4. Test dùng schema riêng; không chạy trên database ứng dụng.
+- Database mới tạo thành công bằng đúng một baseline B10. Cấu trúc cột và khóa/index khớp với database dựng từ V1–V8 rồi nâng lên V10; dữ liệu liên hệ cũ được giữ đúng quy tắc. Bộ kiểm thử chức năng chạy trên database tạo bằng baseline đều qua.
+- File B10 đóng gói trong JAR giống byte-for-byte file schema nguồn ở thư mục database; không có bản schema nguồn thứ hai.
+- Frontend build và 6/6 test định dạng đã qua trong đợt chức năng liền trước; lần hợp nhất này không sửa frontend. Chưa kiểm thử thao tác UI bằng trình duyệt trong đợt liên hệ/xét duyệt.
+- Các liên kết tài liệu nội bộ đã kiểm tra, không còn trỏ tới hướng dẫn/schema cũ bị xóa. Tài liệu và seed cũ đã sao lưu ra ngoài dự án trước khi bỏ; không giữ một thư mục tài liệu cũ song song trong source.
+- Database local đã được sao lưu trước V9/V10. Đợt hợp nhất không reset hoặc sửa dữ liệu ứng dụng.
+
+## Kiểm tra thủ công
+
+1. ADMIN tạo căn hộ, tiếp nhận chủ hộ với username/password/email và phone riêng.
+2. Đăng nhập RESIDENT, mở /profile, đổi email và điện thoại bản thân/thành viên; reload kiểm tra dữ liệu.
+3. Mở /residence-requests, gửi đề nghị sửa họ tên/CCCD/thông tin cư trú; dữ liệu chính thức phải giữ nguyên trước khi duyệt.
+4. Đăng nhập STAFF, kiểm tra và duyệt hoặc từ chối; quay lại RESIDENT kiểm tra kết quả.
+5. Thử truy cập ID hộ khác, payload dư, phone sai, hủy/duyệt lại yêu cầu và thu hồi phiên tài khoản cũ khi đổi HEAD.
+
+## Rà soát P01.01 — nền tảng và API health (01/12/2026)
+
+Phát hiện trang gốc dùng dev/overview để kiểm tra kết nối, trong khi endpoint này không tồn tại ngoài profile dev. Trang đã chuyển sang /api/health, không còn yêu cầu thống kê tài khoản/vai trò để xác định kết nối thành công. Khi thử lại, dữ liệu cũ được xóa và request đã hủy không cập nhật kết quả.
+
+Kiểm chứng trong phạm vi P01.01:
+
+- Frontend build: PASS.
+- Maven `-Dtest=PhaseOneIntegrationTest,NonDevIsolationTest,HealthFailureTest test`: **7 test, 0 failure/error/skip**, trên schema MySQL test riêng. Health trả UP cả khi không bật dev; lỗi truy cập database trả 503 DATABASE_UNAVAILABLE và không lộ chuỗi kết nối/thông tin bí mật.
+- Chrome headless trên ứng dụng local: **5 kiểm tra PASS** — React hiển thị health/MySQL qua Vite proxy; gọi health và không gọi dev/overview; chặn request health thì hiện lỗi + nút thử lại; bỏ chặn và thử lại thì phục hồi; liên kết đăng nhập mở đúng form.
+- Lỗi mạng trên trình duyệt được mô phỏng bằng chặn request health, không dừng MySQL hoặc thay đổi dữ liệu ứng dụng. HealthFailureTest mô phỏng lỗi database ở mức test; không tuyên bố đã thử dừng database thật trong đợt này.
+- Log local: .local/p01-01-tests.log; kịch bản trình duyệt: .local/check-p01-01.mjs; ảnh: .local/p01-01-health.png. Các artifact này bị Git bỏ qua.
+
+Chủ dự án có thể mở http://127.0.0.1:5173/ để xem trạng thái kết nối, kiểm tra http://127.0.0.1:8080/api/health và bấm Đăng nhập. Trạng thái chờ kiểm tra và bước tiếp theo chỉ theo dõi trong TIEN_DO.md.
+
+## Rà soát P01.02 — cách ly database kiểm thử (01/12/2026)
+
+Mục đích: chạy test trên schema kiểm thử, không dùng nhầm schema ứng dụng. Phát hiện bộ chặn cũ chỉ yêu cầu hậu tố _test, nên không phát hiện khi DB_URL và TEST_DB_URL cùng trỏ tới schema có hậu tố này; test migration mở JDBC riêng cũng chưa dùng chung guard.
+
+Đã bổ sung:
+
+- TestDatabaseGuard yêu cầu profile test, datasource khớp TEST_DB_URL, tên schema kết thúc _test và khác schema DB_URL. So tên không phân biệt hoa/thường; cùng tên ở host khác vẫn bị chặn để tránh alias. Hỗ trợ URL jdbc:mysql một host với tên schema tường minh; từ chối đường dẫn mơ hồ/tham số đổi schema.
+- Nếu spring.flyway.url được cấu hình riêng thì phải giống datasource test. DB_URL cần có để đối chiếu, không chỉ cấu hình TEST_DB_URL.
+- ContactMigrationTest kiểm tra schema migration khác cả schema ứng dụng và schema test tích hợp trước khi mở JDBC, đồng thời vẫn yêu cầu schema migration rỗng.
+- scripts/backend.ps1 có -TestClass để chạy riêng bộ kiểm tra mà không phải chạy các test ghi dữ liệu.
+
+Kết quả:
+
+- `scripts/backend.ps1 -Task test -TestClass TestDatabaseGuardTest`: **22/22 qua**. Các ca gồm tên sai, cùng schema dù khác host/hoa thường/query, datasource/Flyway bị ghi đè, thiếu profile hoặc cấu hình cần thiết và schema migration trùng schema test.
+- Thử khởi động Spring test thật với DB_URL/TEST_DB_URL cùng tên guard_collision_test: bị từ chối đúng lỗi `Test database schema must differ from DB_URL`, trước khi tạo lịch sử/chạy migration. Đây là lỗi được mong đợi trong phép thử, không phải kết nối tới database ứng dụng để thử phá dữ liệu.
+- Maven verify trên hai schema tích hợp/migration mới, riêng biệt: **101 test, 0 failure/error/skip**, build thành công.
+- CHECKSUM TABLE của 9 bảng schema ứng dụng trước/sau toàn bộ suite giống nhau. Cấu hình .env.local không bị sửa. Đây là kết quả quan sát của lần chạy này, không thay thế việc phân quyền database nếu triển khai môi trường khác.
+- Artifact local: .local/p01-02-guard-tests.log, .local/p01-02-rejected-startup.log, .local/p01-02-tests.log, .local/p01-02-app-before.txt và .local/p01-02-app-after.txt; không commit.
+
+Tự kiểm tra từ gốc repo bằng lệnh -TestClass TestDatabaseGuardTest ở mục Cách chạy. Kết quả mong đợi: 22 test qua và BUILD SUCCESS; không cần MySQL đang chạy vì bộ test này không mở JDBC. Trường hợp thiếu file backend/.env.local vẫn cần hoàn thành setup theo README trước khi dùng script. Không sửa .env.local để thử trỏ test vào dữ liệu thật. Bước này không thay đổi giao diện; trạng thái chờ chủ dự án kiểm tra theo TIEN_DO.md.
+
+## Rà soát toàn bộ Phase 1 — P01.01 đến P01.05 (01/12/2026)
+
+Theo yêu cầu mới, kiểm tra/sửa toàn bộ Phase 1 trong một lượt, dừng trước Phase 2. Nội dung dưới đây là bằng chứng kiểm chứng, trạng thái chờ chủ dự án theo TIEN_DO.md.
+
+Thay đổi:
+
+- File nguồn schema đổi thành **database/database.sql**. Maven AntRun copy nguyên bytes vào tên kỹ thuật db/migration/B10__database.sql trong target/JAR, không sửa định danh/checksum lịch sử và không duy trì file B10 nguồn thứ hai.
+- Script MySQL chờ truy vấn SELECT 1 thành công thay vì chỉ chờ cổng mở. Cảnh báo native client trên stderr không bị coi là truy vấn thất bại khi exit code bằng 0. Stop chờ cổng đóng và không cưỡng bức dừng process khác.
+- Setup tôn trọng tên schema test local đã cấu hình và kiểm tra tài khoản kết nối theo quy tắc portable. Trên máy hiện tại, TEST_DB_URL chuyển sang bluemoon_v1_test để tránh lịch sử nhánh cũ; giữ nguyên schema bluemoon_test và cấu hình khác.
+- Launcher kiểm tra Node/dependency frontend trước khi khởi động, và báo rõ file stdout/stderr cần đọc nếu backend/frontend thoát.
+
+Kết quả kiểm chứng:
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Parse toàn bộ script PowerShell | PASS |
+| Setup trên cấu hình hiện hữu hai lần | PASS; hash .env.local giữ nguyên sau khi đã chọn schema test mới |
+| Dừng/khởi động lại MySQL của dự án | PASS; sau khởi động nhận được SELECT 1 |
+| Cài mới với thư mục dữ liệu MySQL rỗng, cấu hình/root/app account/schema mới trong workspace tạm | PASS; setup lần hai giữ nguyên credentials; server gốc được khôi phục và dữ liệu tạm đã dọn |
+| Maven verify qua scripts/backend.ps1 -Task build | **102 test, 0 failure/error/skip**, đóng gói JAR thành công |
+| Tạo schema mới và nâng cấp V1–V10 | PASS; cột/index khớp và kiểm tra dữ liệu migration qua |
+| SchemaResourceTest | PASS; database.sql được đóng gói nguyên bytes dưới tên B10 và không có bản nguồn B10 song song |
+| Build frontend | PASS |
+| Test định dạng frontend | **6/6 PASS**; chạy ngoài sandbox do Node cần tạo process con |
+| Cố tình chiếm 8080/5173 | PASS; chọn 8081/5174 và health qua proxy frontend trả UP/MySQL |
+| Khởi động mặc định sau khi giải phóng cổng | PASS; frontend 5173, backend 8080, health qua proxy UP |
+| Chrome headless: health thật, không dùng dev overview, lỗi mạng, thử lại và mở đăng nhập | **5/5 PASS** |
+| CHECKSUM TABLE của 9 bảng ứng dụng trước/sau toàn bộ đợt | Không đổi |
+
+Phép thử cài mới tái sử dụng binary Node/MySQL portable đã có (`-SkipDownloads`), nhưng dùng datadir và credentials được tạo mới hoàn toàn; không kiểm thử lại tải archive từ Internet. Không cài lại JDK trên máy. Các workspace dữ liệu tạm được dọn sau khi chắc chắn server tạm đã dừng và server gốc dùng đúng .local/mysql/data. Không reset database ứng dụng hoặc database test cũ.
+
+Artifact bị Git bỏ qua: .local/phase1-schema-resource.log, .local/phase1-backend-verify.log, .local/phase1-clean-setup.log, .local/phase1-port-fallback.log, .local/phase1-app-before.txt và .local/phase1-app-after.txt. Phép thử trình duyệt dùng .local/check-p01-01.mjs.
+
+Cách chủ dự án kiểm tra: mở http://127.0.0.1:5173/, xem Đã kết nối/MySQL, mở /api/health trên cùng URL frontend để kiểm tra proxy và bấm Đăng nhập. Schema nguồn phải là database/database.sql. Cách chạy setup/build/bộ chặn theo README và mục Cách chạy ở đầu tài liệu. Nếu chạy build không cung cấp CONTACT_MIGRATION_TEST_DB_URL tới một schema rỗng riêng thì ContactMigrationTest được skip theo thiết kế; đợt kiểm chứng ở trên đã cung cấp biến này để chạy đủ 102 test.
+
+## Rà soát toàn bộ Phase 2 — P02.01 đến P02.04 (01/12/2026)
+
+Phạm vi: form đăng nhập/đăng xuất, cookie/CSRF, giữ/thu hồi phiên và điều hướng frontend. Dừng sau Phase 2, không chuyển sang các thay đổi role/schema của Phase 5.
+
+Đã sửa:
+
+- LoginRequest từ chối trường dư như role/userId/active. Password được giữ nguyên; form chặn trường chỉ có khoảng trắng và giới hạn kích thước theo DTO.
+- AccountSessionFilter hủy phiên/cookie khi tài khoản bị khóa/thu hồi và trả 401 UNAUTHENTICATED trước khi CSRF che mất nguyên nhân trên yêu cầu ghi. Public CSRF/login vẫn cho phục hồi token/đăng nhập theo security policy.
+- Lỗi truy cập database trong bước xác thực phiên trả JSON 503, không hủy session hợp lệ; lỗi không lộ chi tiết kết nối. Ca này được mô phỏng bằng lỗi repository trong unit test, không dừng database thật để thử.
+- AuthProvider/API bỏ qua refresh/401 thuộc ngữ cảnh đăng nhập cũ; refresh trong cùng phiên không che mất 401 thu hồi phiên thật. Dùng thứ tự riêng cho các refresh đồng thời. Lỗi mạng khi kiểm tra phiên cho phép thử lại.
+- Login không có request CSRF phụ sau khi đã thành công; các form ghi tự lấy token mới. Logout chỉ xóa trạng thái sau khi server xác nhận; không gọi thêm request lấy token ẩn danh không cần thiết. Phiên mất khi đang dùng có thông báo, khách mở lần đầu không bị báo nhầm hết phiên.
+
+Kết quả:
+
+- Maven verify: **107 test, 0 failure/error/skip** trên schema test tích hợp và migration mới; JAR thành công. AuthIntegrationTest có 12 test, AccountSessionFilterTest có 1 test. Bổ sung RESIDENT login, khoảng trắng password, trường dư, stale write/cookie và phục hồi CSRF. Test stale password write được đổi kỳ vọng từ 403 sang 401 theo hợp đồng mới.
+- Frontend build: PASS.
+- Chrome headless: **27/27 kiểm tra PASS**, gồm 9 ca dùng React AuthProvider/API thật với fetch giả lập để điều khiển thứ tự phản hồi và 18 ca UI/API thật trên dịch vụ riêng trỏ tới database test. Không dùng tài khoản/dữ liệu ứng dụng để khóa hoặc đổi quyền trong các ca browser.
+- Các ca race: login thành công không cần post-login CSRF fetch; anonymous refresh tới muộn không xóa login mới; refresh cũ không phục hồi user sau logout; 401 của ngữ cảnh cũ không thu hồi login mới; 401 thật của cùng phiên vẫn có hiệu lực dù vừa refresh; mạng lỗi/thử lại; sai password không thành thông báo hết phiên. Fixture dùng StrictMode và cùng module API với provider để không tạo sai lệch do module cache/HMR.
+- UI thật: khách vào dashboard về login; khách mới không có cảnh báo hết phiên; form trống/sai password; khóa form/chặn gửi trùng; ADMIN login; cookie HttpOnly; reload giữ phiên; login khi đã có phiên về dashboard; logout lỗi mạng và thử lại; logout + Back; STAFF/RESIDENT login, bị chặn /users và được thông báo khi server session đã mất.
+- Tài khoản RESIDENT UI tạm chỉ tạo trong schema test và được dọn sau kiểm tra. Trang probe React tạm được xóa; dịch vụ test riêng được dừng. Ứng dụng chính được khởi động lại để nhận filter mới.
+
+Artifact local: .local/phase2-backend-tests.log, .local/phase2-browser.log, .local/check-phase2.mjs; không commit. Các trang probe không nằm trong source/bản build giao cho người dùng. Không thay đổi SQL/schema trong Phase 2.
+
+Cách chủ dự án kiểm tra thực tế nằm trong TIEN_DO.md. Không suy ra đã hoàn thành bỏ OWNER, tài khoản STAFF quản lý cư dân hoặc mọi nghiệp vụ cư trú từ kết quả Phase 2 này.
+# Rà soát Phase 3 — 01/12/2026
+
+Đã sửa header và tiêu đề tab dùng chung `pageTitle`, bổ sung icon/tên truy cập cho mục yêu cầu nhân khẩu trong navigation, cho sidebar desktop cuộn và phân trang xuống dòng khi hẹp. Không thay đổi backend hoặc database.
+
+- Production build frontend thành công.
+- 6 test định dạng qua. Node test runner bị sandbox chặn tạo tiến trình con (`spawn EPERM`); chạy lại cùng các test với `--experimental-test-isolation=none` thì 6/6 qua.
+- 25 kiểm tra Chrome headless qua: tiêu đề 10 route, menu thu gọn, phân trang, bảng tải/rỗng/lỗi/thử lại, focus Hủy khi mở modal, Escape và trả focus, xác nhận, menu mobile và đóng khi chuyển trang, không tràn ngang trang mẫu ở 360px, sidebar có cuộn.
+- Browser dùng React/router/CSS/component thật và API đọc giả lập, không truy cập tài khoản hoặc ghi dữ liệu thật. Trang chi tiết hộ/căn hộ nhận 404 giả lập để kiểm tra layout; không thay cho kiểm thử nghiệp vụ các phase sau. Script local: `.local/check-phase3.mjs` (ignored).
+- Hướng dẫn nghiệm thu thủ công và trạng thái phase chỉ theo `TIEN_DO.md`. Dừng ở Phase 3 chờ chủ dự án kiểm tra.
+
+# Rà soát Phase 4 — 01/12/2026
+
+Sửa frontend hồ sơ/liên hệ: lưu phone HEAD không tải lại toàn trang và không làm mất bản nháp phone thành viên khác; thêm Hủy cho từng thành viên; chống submit trùng bằng ref; trạng thái rỗng và ẩn liên hệ khi hồ sơ đang tải/lỗi. Không sửa backend, API hoặc schema.
+
+- Frontend production build qua.
+- 24 test backend liên quan qua: ProfileIntegrationTest (10), PasswordIntegrationTest (9), HouseholdContactIntegrationTest (5), 0 lỗi/thất bại. Kiểm tra nguồn email/phone, NULL, validation, CSRF, chống chèn trường, khác hộ, họ tên cư dân cần duyệt, đổi mật khẩu thu hồi phiên, giới hạn UTF-8 và cập nhật mật khẩu đồng thời. Không chạy lại toàn bộ suite trong đợt này.
+- 22 kiểm tra Chrome UI/API thật qua trên backend port 18084 và Vite port 18174 nối schema test riêng: ADMIN/STAFF sửa hồ sơ, Hủy, validate email, reload, cập nhật tên header; RESIDENT tên chỉ đọc, email sửa trực tiếp, phone HEAD/thành viên, giữ draft khác khi lưu HEAD, Hủy, lỗi phone, chống submit trùng; mật khẩu xác nhận sai/current sai/Hủy/đổi thành công/đăng nhập lại bằng mật khẩu mới.
+- Ca submit trùng cố ý làm chậm request phone; backend và nội dung phản hồi vẫn thật. Các ca khác không giả lập phản hồi API. Dữ liệu hộ/thành viên/tài khoản cư dân chỉ tạo trong schema test, đã dọn; dịch vụ test do đợt này khởi chạy đã dừng. App chính vẫn hoạt động tại port 5173.
+- Bằng chứng local (ignored): `.local/phase4-backend-tests.log`, `.local/phase4-browser.log`, `.local/check-phase4.mjs`. Quy trình tiến độ và test thủ công xem TIEN_DO.md; dừng ở Phase 4 chờ kiểm tra.
+
+# Điều chỉnh mật khẩu tối thiểu 6 ký tự — 01/12/2026
+
+Đồng bộ backend/frontend cho đổi mật khẩu, tạo tài khoản, tiếp nhận/đổi chủ hộ và seed dev: tối thiểu 6 ký tự, tối đa 72 byte UTF-8. Bổ sung ca đổi sang `abc123` và đăng nhập lại; test liên hệ/đổi chủ hộ cũng dùng mật khẩu 6 ký tự, mật khẩu 5 ký tự vẫn bị từ chối.
+
+Toàn bộ 108 test backend qua, 0 thất bại/lỗi/bỏ qua, gồm migration trên schema mới riêng. Frontend production build qua. App chính đã khởi động lại backend và health qua proxy port 5173 trả UP. Maven verify hoàn tất test nhưng bước repackage JAR bị khóa file JAR đang dùng trên Windows; không tuyên bố build JAR thành công. Lần chạy kiểm chứng dùng pool Hikari 2 kết nối/context để tránh chạm giới hạn MySQL khi nhiều app local cùng chạy. Log: `.local/password-min6-build.log`.
+
+
+
+Chặn cấp OWNER: UserManagementIntegrationTest 17/17 qua; frontend build qua. Ca mới xác nhận POST tạo OWNER và PATCH gán OWNER trả 400, không tạo/sửa user. Log .local/owner-rejection-tests.log. Đây là chặn cấp mới, chưa phải migration dữ liệu/schema 3 role.
+# Rà soát Phase 5 — 01/12/2026
+
+Kết quả cuối: **108 test backend qua, 0 thất bại/lỗi/bỏ qua**, frontend production build qua, **17 kiểm tra Chrome UI/API thật qua** trên database test riêng. Log ignored: `.local/phase5-backend-final.log`, `.local/phase5-migration-tests.log`, `.local/phase5-browser.log`; browser harness `.local/check-phase5.mjs`.
+
+- Chỉ còn ADMIN/STAFF/RESIDENT trong schema hiện tại, Java enum, TypeScript, security và lựa chọn giao diện. Test SQL xác nhận không ghi được OWNER, test DTO chặn payload role cũ. API gán OWNER vào căn hộ đã ngừng, trả 410, không ghi dữ liệu.
+- STAFF chỉ đọc danh sách RESIDENT, cấp RESIDENT với mật khẩu 6 ký tự, sửa email, khóa/mở trong phạm vi cư dân; bị chặn thao tác ADMIN/STAFF hoặc đổi quyền. Test request giả mạo role/ID, bảo vệ ADMIN cuối cùng và thao tác đồng thời. Cư dân không đổi trực tiếp họ tên qua quản lý tài khoản; phone đọc từ HEAD, không tạo bản sao trong users.
+- Theo quyết định mới của chủ dự án, hộ đang ACTIVE không được khóa tài khoản: cả ADMIN/STAFF nhận 409 HOUSEHOLD_STILL_RESIDING, active/auth_version không đổi, phiên vẫn hợp lệ. Backend fixture chuyển hộ sang INACTIVE rồi xác nhận khóa được và phiên cũ bị thu hồi. Đây không phải nghiệm thu luồng chuyển đi UI (Phase 7). Tài khoản chưa gắn hộ không có hộ ACTIVE để bảo vệ.
+- Migration: database mới dùng B11 từ database/database.sql nguyên bytes; B10 cũ chuyển vào lịch sử với nguyên nội dung để giữ checksum. ContactMigrationTest dựng V1–V8, nâng V10, tạo fixture OWNER để xác nhận V11 dừng và không tự chuyển/xóa; sau xử lý fixture rõ ràng mới nâng V11 và so cột/index với B11. Fixture dựng legacy loại B10 khỏi thư mục tạm để không vô tình dùng baseline thay vì V1–V8.
+- Database local đã backup vào `database/backups/phase5-before-role-migration.sql` trước nâng cấp. Đã xác nhận V11 success, cột role là enum('ADMIN','STAFF','RESIDENT'), bốn user được giữ nguyên (1 ADMIN, 2 STAFF, 1 RESIDENT), không còn OWNER hoặc liên kết owner_user_id. Không đoán/gán hộ cho vietanhcho.
+- Browser dùng backend thật port 18085 và frontend port 18175, schema test riêng; gồm 3 lựa chọn role, STAFF không thấy quản trị, cấp với 6 ký tự/loại 5 ký tự, email, khóa/mở tài khoản không gắn hộ, chặn khóa hộ đang cư trú, lỗi ADMIN cuối, chống payload nâng quyền và route 403 cho RESIDENT. Đã dọn các user/hộ/cư dân/căn hộ thử và dừng các dịch vụ do đợt này tạo; không dừng dịch vụ khác.
+- Full test cuối giới hạn Hikari pool 2 và Spring test context cache 2 để cùng tồn tại với app local trên MySQL max_connections=30. Không sửa giới hạn kết nối server. Các lượt lỗi fixture baseline và thiếu kết nối trước đó đã được xử lý, kết quả cuối ở log phase5-backend-final.
+- App chính đã khởi động lại và health qua proxy 5173 trả UP. Dừng ở Phase 5; title/portal RESIDENT, tầng/mã căn hộ, bỏ cột owner/payer/status và vòng đời hộ tiếp tục theo Phase 6–7. Tiến độ và hướng dẫn test thủ công chỉ ở TIEN_DO.md.
+
+# Phase 6, phần P06.01a — tra cứu căn hộ, 01/12/2026
+
+**Dọn workspace theo yêu cầu 01/12/2026:** đã xóa script kiểm tra tạm, profile Chrome, ảnh chụp và log cũ trong `.local`, cùng frontend/dist và output test Maven. Các đường dẫn `.local` nêu bên dưới là dấu vết lịch sử, không còn được lưu; kết quả kiểm thử vẫn ghi tại đây, các test chính thức vẫn trong source. Giữ log đang được tiến trình sử dụng, dữ liệu MySQL, cấu hình local và công cụ/dependency. Backup trước V11 hiện ở `database/backups/phase5-before-role-migration.sql` (ignored).
+
+Cập nhật bố cục bộ lọc theo góp ý: frontend build qua; 26 ca Chrome qua, gồm 16 ca tra cứu và 10 ca responsive/căn hàng/chiều cao/không tràn tại 1440, 1024 và 390px. Đã kiểm tra ảnh desktop/mobile. Log/harness: `.local/phase6-filters-browser.log`, `.local/check-phase6-filters.mjs`; ảnh `.local/phase6-filters-{desktop,tablet,mobile}.png`. Dùng API đọc giả lập; không đổi backend hoặc dữ liệu.
+
+Chỉ sửa frontend đọc/điều hướng: giữ query bộ lọc/trang/sắp xếp từ danh sách qua chi tiết và quay lại; hiển thị chủ hộ từ hộ đang cư trú theo DTO hiện tại, không từ owner cũ; không hiện đại diện hộ INACTIVE như chủ hộ hiện tại; bỏ hướng dẫn gán OWNER và xóa lỗi lọc tầng khi URL đổi. Không thay đổi API, database, quyền hoặc nghiệp vụ thêm/sửa.
+
+- Frontend production build qua.
+- ApartmentIntegrationTest 14/14 qua trên MySQL test: backend tra cứu, validation, quyền và các hồi quy căn hộ hiện có. Không chạy lại toàn bộ backend trong đợt nhỏ này.
+- 16 kiểm tra Chrome qua với React/router/component thật, API đọc giả lập: bộ lọc/trang từ URL, nguồn chủ hộ, link quay lại giữ ngữ cảnh, reload, tầng lỗi, đổi lọc về trang đầu, mạng lỗi/thử lại, tải, căn trống/hộ inactive, chi tiết không tồn tại, kết quả rỗng và trang vượt giới hạn.
+- Browser không ghi dữ liệu, không tạo user/hộ/căn hộ thật; không dùng để nghiệm thu dữ liệu cư trú hoặc form thêm/sửa mới. Log/harness ignored: `.local/phase6-01-backend.log`, `.local/phase6-01-browser.log`, `.local/check-phase6-01.mjs`.
+- Dừng ở P06.01a để chủ dự án test; hướng dẫn và phần tiếp theo chỉ theo TIEN_DO.md.
+
