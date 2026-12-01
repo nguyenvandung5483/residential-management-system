@@ -1,7 +1,6 @@
 package com.bluemoon;
 
 import com.bluemoon.modules.apartment.dto.ApartmentRequest;
-import com.bluemoon.modules.apartment.entity.ApartmentStatus;
 import com.bluemoon.modules.apartment.repository.ApartmentRepository;
 import com.bluemoon.modules.apartment.service.*;
 import com.bluemoon.modules.user.repository.UserRepository;
@@ -16,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
@@ -23,7 +23,6 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import java.math.BigDecimal;
 import java.util.*;
-import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -36,6 +35,7 @@ class ApartmentIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
     @Autowired JdbcTemplate jdbc;
+    @Autowired PasswordEncoder encoder;
     @Autowired ApartmentRepository apartments;
     @Autowired ApartmentService service;
     @Autowired UserRepository users;
@@ -45,56 +45,133 @@ class ApartmentIntegrationTest {
 
     @BeforeEach
     void setup() throws Exception {
-        prefix = "T6" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase(Locale.ROOT);
-        insert("A", 1, "70.00", "ACTIVE");
-        insert("B", 2, "80.50", "INACTIVE");
-        admin = login("admin"); staff = login("staff");
+        prefix = "T6" + UUID.randomUUID().toString().replace("-", "").substring(0, 14).toUpperCase(Locale.ROOT);
+        insert("A", 1, "70.00");
+        insert("B", 2, "80.50");
+        admin = login("test_admin", "Admin-Test-Only-2026");
+        staff = login("test_staff", "Staff-Test-Only-2026");
     }
+
     @AfterEach
     void cleanup() {
-        jdbc.update("delete from apartments where left(code,?)=?", prefix.length(), prefix);
-        jdbc.update("delete from users where left(username,?)=?", prefix.length(), prefix);
+        jdbc.update("update households h join apartments a on h.apartment_id = a.id set h.representative_resident_id = null where left(a.code, ?) = ?",
+                prefix.length(), prefix);
+        jdbc.update("update households set representative_resident_id = null where left(code, ?) = ?",
+                prefix.length(), prefix);
+        jdbc.update("delete r from residents r join households h on r.household_id = h.id join apartments a on h.apartment_id = a.id where left(a.code, ?) = ?",
+                prefix.length(), prefix);
+        jdbc.update("delete r from residents r join households h on r.household_id = h.id where left(h.code, ?) = ?",
+                prefix.length(), prefix);
+        jdbc.update("delete h from households h join apartments a on h.apartment_id = a.id where left(a.code, ?) = ?",
+                prefix.length(), prefix);
+        jdbc.update("delete from households where left(code, ?) = ?", prefix.length(), prefix);
+        jdbc.update("delete from apartments where left(code, ?) = ?", prefix.length(), prefix);
+        jdbc.update("delete from users where left(username, ?) = ?", prefix.length(), prefix);
     }
-    private void insert(String suffix, int floor, String area, String status) {
-        jdbc.update("insert into apartments (code,floor,area,status,created_at,updated_at) values (?,?,?,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",
-                prefix + suffix, floor, new BigDecimal(area), status);
+
+    private void insert(String suffix, int floor, String area) {
+        jdbc.update("insert into apartments (code,floor,area,created_at,updated_at) values (?,?,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",
+                prefix + suffix, floor, new BigDecimal(area));
     }
-    private Long id(String suffix) { return jdbc.queryForObject("select id from apartments where code=?", Long.class, prefix + suffix); }
-    private Map<String, Object> snapshot(String suffix) { return jdbc.queryForMap("select * from apartments where code=?", prefix + suffix); }
-    private MockHttpSession login(String role) throws Exception {
+
+    private Long id(String suffix) {
+        return jdbc.queryForObject("select id from apartments where code=?", Long.class, prefix + suffix);
+    }
+
+    private Map<String, Object> snapshot(String suffix) {
+        return jdbc.queryForMap("select * from apartments where code=?", prefix + suffix);
+    }
+
+    private Long createActiveHouseholdWithResidentAccount(String suffix, Long apartmentId, String householdStatus) {
+        String username = prefix + "_RES_" + suffix;
+        jdbc.update("insert into users (username,password_hash,full_name,role,active,auth_version,created_at,updated_at) "
+                + "values (?,?,'Resident User','RESIDENT',true,0,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",
+                username, encoder.encode("Resident-Test-Only-2026"));
+        Long userId = jdbc.queryForObject("select id from users where username=?", Long.class, username);
+        String hhCode = prefix + "H" + suffix;
+        jdbc.update("insert into households (code,apartment_id,user_id,status,created_at,updated_at) "
+                + "values (?,?,?,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",
+                hhCode, apartmentId, userId, householdStatus);
+        Long hhId = jdbc.queryForObject("select id from households where code=?", Long.class, hhCode);
+        jdbc.update("insert into residents (household_id,full_name,relationship,phone,status,created_at,updated_at) "
+                + "values (?,?,'HEAD','0901112233','RESIDING',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",
+                hhId, "Chủ hộ " + suffix);
+        Long repId = jdbc.queryForObject("select id from residents where household_id=? and relationship='HEAD'", Long.class, hhId);
+        jdbc.update("update households set representative_resident_id=? where id=?", repId, hhId);
+        return userId;
+    }
+
+    private MockHttpSession login(String username, String password) throws Exception {
         var result = mvc.perform(get("/api/auth/csrf")).andReturn();
         var session = (MockHttpSession) result.getRequest().getSession();
         var csrf = mapper.readTree(result.getResponse().getContentAsString());
         mvc.perform(post("/api/auth/login").session(session).header(csrf.get("headerName").asText(), csrf.get("token").asText())
-                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(Map.of("username", "test_" + role,
-                        "password", role.equals("admin") ? "Admin-Test-Only-2026" : "Staff-Test-Only-2026"))))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(Map.of("username", username, "password", password))))
                 .andExpect(status().isOk());
         return session;
     }
+
     private ResultActions write(MockHttpSession session, MockHttpServletRequestBuilder request, Map<String, ?> body) throws Exception {
         var result = mvc.perform(get("/api/auth/csrf").session(session)).andReturn();
         var csrf = mapper.readTree(result.getResponse().getContentAsString());
         return mvc.perform(request.session(session).header(csrf.get("headerName").asText(), csrf.get("token").asText())
                 .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body)));
     }
+
     private Map<String, Object> body(String suffix) {
-        return new HashMap<>(Map.of("code", prefix + suffix, "floor", 3, "area", "70.25", "status", "ACTIVE"));
+        return new HashMap<>(Map.of("code", prefix + suffix, "floor", 3, "area", "70.25"));
     }
 
     @Test
-    void bothRolesListFilterAndReadDetailsWithStringIdAndExactDecimal() throws Exception {
+    void adminAndStaffListFilterAndReadDetailsWithStringIdAndOccupancy() throws Exception {
+        createActiveHouseholdWithResidentAccount("OCC", id("A"), "ACTIVE");
+
         for (var session : List.of(admin, staff)) {
             mvc.perform(get("/api/apartments").session(session).param("q", prefix).param("size", "1"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2)).andExpect(jsonPath("$.totalPages").value(2))
-                    .andExpect(jsonPath("$.items[0].code").value(prefix + "A")).andExpect(jsonPath("$.items[0].id").isString());
+                    .andExpect(jsonPath("$.items[0].code").value(prefix + "A")).andExpect(jsonPath("$.items[0].id").isString())
+                    .andExpect(jsonPath("$.items[0].occupied").value(true))
+                    .andExpect(jsonPath("$.items[0].occupancyStatus").value("OCCUPIED"))
+                    .andExpect(jsonPath("$.items[0].household.representative.fullName").value("Chủ hộ OCC"));
+
             mvc.perform(get("/api/apartments").session(session).param("q", prefix).param("size", "1").param("page", "1"))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].code").value(prefix + "B"));
-            mvc.perform(get("/api/apartments").session(session).param("q", prefix.toLowerCase(Locale.ROOT)).param("floor", "2").param("status", "INACTIVE"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].code").value(prefix + "B"))
+                    .andExpect(jsonPath("$.items[0].occupied").value(false))
+                    .andExpect(jsonPath("$.items[0].occupancyStatus").value("VACANT"))
+                    .andExpect(jsonPath("$.items[0].household").doesNotExist());
+
+            mvc.perform(get("/api/apartments").session(session).param("q", prefix.toLowerCase(Locale.ROOT)).param("floor", "2").param("occupancy", "VACANT"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.items[0].area").value("80.50"));
+
+            mvc.perform(get("/api/apartments").session(session).param("q", prefix).param("occupancy", "OCCUPIED"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.items[0].code").value(prefix + "A"));
+
             mvc.perform(get("/api/apartments/" + id("A")).session(session)).andExpect(status().isOk())
                     .andExpect(jsonPath("$.area").value("70.00")).andExpect(jsonPath("$.id").isString())
-                    .andExpect(jsonPath("$.billingReady").value(false)).andExpect(jsonPath("$.payerName").isEmpty());
+                    .andExpect(jsonPath("$.occupied").value(true))
+                    .andExpect(jsonPath("$.household.representative.fullName").value("Chủ hộ OCC"))
+                    .andExpect(jsonPath("$.status").doesNotExist())
+                    .andExpect(jsonPath("$.payerName").doesNotExist())
+                    .andExpect(jsonPath("$.owner").doesNotExist());
         }
+    }
+
+    @Test
+    void inactiveHouseholdLeavesApartmentVacantWithoutLeakingOldRepresentative() throws Exception {
+        createActiveHouseholdWithResidentAccount("OLD", id("B"), "INACTIVE");
+
+        mvc.perform(get("/api/apartments").session(staff).param("q", prefix + "B").param("occupancy", "VACANT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].occupied").value(false))
+                .andExpect(jsonPath("$.items[0].occupancyStatus").value("VACANT"))
+                .andExpect(jsonPath("$.items[0].household").doesNotExist());
+
+        mvc.perform(get("/api/apartments/" + id("B")).session(staff))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.occupied").value(false))
+                .andExpect(jsonPath("$.occupancyStatus").value("VACANT"))
+                .andExpect(jsonPath("$.household").doesNotExist());
     }
 
     @Test
@@ -107,14 +184,77 @@ class ApartmentIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0)).andExpect(jsonPath("$.totalElements").value(2));
     }
 
+    @Test
+    void adminAndStaffCanCreateAndUpdateManualCodeAndAreaWithDuplicateRejection() throws Exception {
+        var createdByAdmin = write(admin, post("/api/apartments"), Map.of("code", "  " + prefix.toLowerCase(Locale.ROOT) + "c303 ", "floor", 30, "area", "95.5"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value(prefix + "C303"))
+                .andExpect(jsonPath("$.floor").value(30))
+                .andExpect(jsonPath("$.area").value("95.50"))
+                .andExpect(jsonPath("$.occupancyStatus").value("VACANT"))
+                .andReturn();
+        String c303Id = mapper.readTree(createdByAdmin.getResponse().getContentAsString()).get("id").asText();
+
+        write(staff, post("/api/apartments"), Map.of("code", prefix + "d404", "floor", 12, "area", "68.00"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value(prefix + "D404"));
+
+        // Duplicate code rejected on create (case-insensitive) and update
+        write(admin, post("/api/apartments"), Map.of("code", prefix.toLowerCase(Locale.ROOT) + "c303", "floor", 5, "area", "60.00"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("APARTMENT_CODE_TAKEN"))
+                .andExpect(jsonPath("$.fieldErrors.code").isNotEmpty());
+
+        write(staff, put("/api/apartments/" + c303Id), Map.of("code", prefix + "A", "floor", 10, "area", "88.00"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("APARTMENT_CODE_TAKEN"));
+
+        // Valid update by staff changes code, floor, and area cleanly
+        write(staff, put("/api/apartments/" + c303Id), Map.of("code", prefix + "c303b", "floor", 29, "area", "99.75"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(prefix + "C303B"))
+                .andExpect(jsonPath("$.floor").value(29))
+                .andExpect(jsonPath("$.area").value("99.75"));
+    }
 
     @Test
-    void staffCannotCreateEditOrDeleteApartments() throws Exception {
-        var before = snapshot("A");
-        write(staff, post("/api/apartments"), body("BLOCKED")).andExpect(status().isForbidden());
-        write(staff, put("/api/apartments/" + id("A")), body("A")).andExpect(status().isForbidden());
-        write(staff, delete("/api/apartments/" + id("A")), Map.of()).andExpect(status().isForbidden());
-        assertThat(snapshot("A")).isEqualTo(before);
+    void residentCanOnlyReadOwnActiveApartmentAndCannotMutateOrAccessOthers() throws Exception {
+        createActiveHouseholdWithResidentAccount("RESA", id("A"), "ACTIVE");
+        createActiveHouseholdWithResidentAccount("RESB", id("B"), "ACTIVE");
+        insert("INACT", 3, "65.00");
+        createActiveHouseholdWithResidentAccount("RES_OLD", id("INACT"), "INACTIVE");
+
+        MockHttpSession residentA = login(prefix + "_RES_RESA", "Resident-Test-Only-2026");
+        MockHttpSession residentOld = login(prefix + "_RES_RES_OLD", "Resident-Test-Only-2026");
+
+        // Own list shows ONLY apt A
+        mvc.perform(get("/api/apartments").session(residentA).param("q", prefix))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(id("A").toString()))
+                .andExpect(jsonPath("$.items[0].code").value(prefix + "A"));
+
+        // Own detail works
+        mvc.perform(get("/api/apartments/" + id("A")).session(residentA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id("A").toString()))
+                .andExpect(jsonPath("$.occupied").value(true));
+
+        // Other resident's apartment and nonexistent apartment return 403
+        mvc.perform(get("/api/apartments/" + id("B")).session(residentA)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/apartments/999999999").session(residentA)).andExpect(status().isForbidden());
+
+        // Inactive household resident sees empty list and 403 on detail (even for previously occupied apt)
+        mvc.perform(get("/api/apartments").session(residentOld))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get("/api/apartments/" + id("INACT")).session(residentOld)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/apartments/" + id("A")).session(residentOld)).andExpect(status().isForbidden());
+
+        // Resident cannot create, update, or delete apartments
+        write(residentA, post("/api/apartments"), body("BLOCKED")).andExpect(status().isForbidden());
+        write(residentA, put("/api/apartments/" + id("A")), body("A")).andExpect(status().isForbidden());
+        write(residentA, delete("/api/apartments/" + id("A")), Map.of()).andExpect(status().isForbidden());
         assertThat(apartments.existsByCode(prefix + "BLOCKED")).isFalse();
     }
 
@@ -130,76 +270,64 @@ class ApartmentIntegrationTest {
         assertThat(apartments.existsByCode(prefix + "BLOCKED")).isFalse();
     }
 
-
     @Test
-    void invalidAreaFloorAndCodeAreRejectedOnCreateAndUpdate() throws Exception {
+    void invalidCodeFloorAreaAndLegacyFieldsAreRejectedOnCreateAndUpdate() throws Exception {
         var before = snapshot("A");
-        var invalid = List.of(Map.entry("area", "-1"), Map.entry("area", "0"), Map.entry("area", "70.001"),
-                Map.entry("area", "100000.01"), Map.entry("floor", 0), Map.entry("floor", 101), Map.entry("floor", 1.5),
-                Map.entry("status", "WRONG"),
-                Map.entry("status", 0));
+        var invalid = List.of(
+                Map.entry("code", ""),
+                Map.entry("code", "   "),
+                Map.entry("code", "X".repeat(33)),
+                Map.entry("area", "-1"),
+                Map.entry("area", "0"),
+                Map.entry("area", "70.001"),
+                Map.entry("area", "100000000.00"),
+                Map.entry("floor", 0),
+                Map.entry("floor", 31),
+                Map.entry("floor", 1.5)
+        );
         for (var entry : invalid) {
-            var request = body("INVALID"); request.put(entry.getKey(), entry.getValue());
+            var request = body("INVALID");
+            request.put(entry.getKey(), entry.getValue());
             write(admin, post("/api/apartments"), request).andExpect(status().isBadRequest());
             write(admin, put("/api/apartments/" + id("A")), request).andExpect(status().isBadRequest());
             assertThat(snapshot("A")).isEqualTo(before);
         }
         write(admin, post("/api/apartments"), Map.of()).andExpect(status().isBadRequest());
         assertThat(apartments.existsByCode(prefix + "INVALID")).isFalse();
-    }
 
-    @Test
-    void decimalBoundariesAreNotRoundedAndRemainExact() throws Exception {
-        for (String value : List.of("0.01", "100000.00", "70.25")) {
-            var request = body("A"); request.put("area", value);
-            write(admin, put("/api/apartments/" + id("A")), request).andExpect(status().isOk()).andExpect(jsonPath("$.area").value(value));
-            assertThat((BigDecimal) snapshot("A").get("area")).isEqualByComparingTo(value);
-        }
-    }
-
-    @Test
-    void payerIsOptionalCanBeClearedAndReadinessIsDerivedFromActiveNameAndPhone() throws Exception {
-        var request = body("A");
-        request.put("payerName", "  Nguyễn Người Chịu Phí  "); request.put("payerPhone", " +84901234567 "); request.put("payerAddress", "  Hà Nội  ");
-        write(admin, put("/api/apartments/" + id("A")), request).andExpect(status().isOk())
-                .andExpect(jsonPath("$.payerName").value("Nguyễn Người Chịu Phí")).andExpect(jsonPath("$.payerPhone").value("+84901234567"))
-                .andExpect(jsonPath("$.payerAddress").value("Hà Nội")).andExpect(jsonPath("$.billingReady").value(true));
-        request.put("status", "INACTIVE");
-        write(admin, put("/api/apartments/" + id("A")), request).andExpect(status().isOk()).andExpect(jsonPath("$.billingReady").value(false));
-        request.put("status", "ACTIVE"); request.put("payerName", " "); request.put("payerPhone", ""); request.put("payerAddress", null);
-        write(admin, put("/api/apartments/" + id("A")), request).andExpect(status().isOk()).andExpect(jsonPath("$.payerName").isEmpty())
-                .andExpect(jsonPath("$.payerPhone").isEmpty()).andExpect(jsonPath("$.payerAddress").isEmpty()).andExpect(jsonPath("$.billingReady").value(false));
-    }
-
-    @Test
-    void invalidPayerAndInjectedFieldsCannotWritePartialChanges() throws Exception {
-        var before = snapshot("A");
-        for (var entry : Map.of("payerName", "N".repeat(121), "payerPhone", "123abc", "payerAddress", "X".repeat(256)).entrySet()) {
-            var request = body("A"); request.put(entry.getKey(), entry.getValue());
-            write(admin, put("/api/apartments/" + id("A")), request).andExpect(status().isBadRequest());
-        }
-        for (String field : List.of("id", "occupied", "householdId", "billingReady", "createdAt", "unknown")) {
-            var request = body("A"); request.put(field, "unexpected");
-            write(admin, put("/api/apartments/" + id("A")), request).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        for (String legacyField : List.of("id", "status", "payerName", "payerPhone", "payerAddress", "ownerUserId",
+                "occupied", "occupancyStatus", "householdId", "billingReady", "createdAt", "unknown")) {
+            var request = body("A");
+            request.put(legacyField, "unexpected");
+            write(admin, put("/api/apartments/" + id("A")), request)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
         }
         assertThat(snapshot("A")).isEqualTo(before);
     }
 
     @Test
-    void inactiveApartmentIsRetainedAndNoDeleteApiExists() throws Exception {
-        Long id = id("A"); var before = snapshot("A"); var request = body("A"); request.put("status", "INACTIVE");
-        write(admin, put("/api/apartments/" + id), request).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("INACTIVE"));
-        mvc.perform(get("/api/apartments/" + id).session(staff)).andExpect(status().isOk());
-        write(admin, delete("/api/apartments/" + id), Map.of()).andExpect(status().isMethodNotAllowed());
-        assertThat(snapshot("A").get("id")).isEqualTo(before.get("id"));
-        assertThat(snapshot("A").get("created_at")).isEqualTo(before.get("created_at"));
+    void decimalBoundariesAreNotRoundedAndRemainExact() throws Exception {
+        for (String value : List.of("0.01", "70.25", "123456.78", "99999999.99")) {
+            var request = body("A");
+            request.put("area", value);
+            write(admin, put("/api/apartments/" + id("A")), request)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.area").value(value));
+            assertThat((BigDecimal) snapshot("A").get("area")).isEqualByComparingTo(value);
+        }
     }
 
     @Test
-    void badFiltersIdentifiersAndMissingTargetsReturnClientErrors() throws Exception {
-        for (var entry : Map.of("q", "X".repeat(33), "floor", "101", "status", "WRONG", "page", "-1", "size", "101", "sort", "payerPhone,asc").entrySet()) {
+    void noDeleteApiExistsAndBadQueryParamsReturnClientErrors() throws Exception {
+        write(admin, delete("/api/apartments/" + id("A")), Map.of()).andExpect(status().isMethodNotAllowed());
+        write(staff, delete("/api/apartments/" + id("A")), Map.of()).andExpect(status().isMethodNotAllowed());
+        assertThat(apartments.existsByCode(prefix + "A")).isTrue();
+
+        for (var entry : Map.of("q", "X".repeat(33), "floor", "31", "occupancy", "ACTIVE", "page", "-1", "size", "101", "sort", "status,asc").entrySet()) {
             mvc.perform(get("/api/apartments").session(admin).param(entry.getKey(), entry.getValue())).andExpect(status().isBadRequest());
         }
+        mvc.perform(get("/api/apartments").session(admin).param("floor", "0")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/apartments").session(admin).param("floor", "1.5")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/apartments/bad").session(staff)).andExpect(status().isBadRequest());
         mvc.perform(get("/api/apartments/9223372036854775807").session(staff)).andExpect(status().isNotFound())
@@ -208,58 +336,28 @@ class ApartmentIntegrationTest {
     }
 
     @Test
-    void databaseEnforcesUniqueCodePositiveAreaAndFloorRange() {
-        assertThatThrownBy(() -> insert("A", 3, "70", "ACTIVE")).isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> insert("DB", 3, "0", "ACTIVE"))
+    void databaseEnforcesUniqueCodePositiveAreaAndFloorRange1To30() {
+        assertThatThrownBy(() -> insert("A", 3, "70")).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> insert("DB1", 3, "0"))
                 .hasRootCauseInstanceOf(java.sql.SQLException.class).hasMessageContaining("ck_apartments_area");
-        assertThatThrownBy(() -> insert("DB", 0, "70", "ACTIVE"))
+        assertThatThrownBy(() -> insert("DB2", 0, "70"))
+                .hasRootCauseInstanceOf(java.sql.SQLException.class).hasMessageContaining("ck_apartments_floor");
+        assertThatThrownBy(() -> insert("DB3", 31, "70"))
                 .hasRootCauseInstanceOf(java.sql.SQLException.class).hasMessageContaining("ck_apartments_floor");
     }
 
     @Test
-    void legacyOwnerAssignmentIsRetiredAndCannotChangeApartment() throws Exception {
-        var before = snapshot("A");
-        mvc.perform(get("/api/apartments/owner-candidates").session(admin)).andExpect(status().isGone());
-        write(admin, put("/api/apartments/" + id("A") + "/owner"), Map.of("userId", 1))
-                .andExpect(status().isGone());
-        var payload = new java.util.HashMap<String, Object>(body("X"));
-        payload.put("ownerUserId", 1);
-        write(admin, post("/api/apartments"), payload).andExpect(status().isGone());
-        assertThat(snapshot("A")).isEqualTo(before);
-    }
-
-    private SessionUser extraAdmin() {
-        jdbc.update("insert into users (username,password_hash,full_name,role,active,auth_version,created_at,updated_at) "
-                + "select ?,password_hash,'Apartment Test Admin','ADMIN',true,0,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6) from users where username='test_admin'", prefix + "_admin");
-        return SessionUser.from(users.findByUsername(prefix + "_admin").orElseThrow());
-    }
-
-    @Test
     void callerRevokedBeforeWriteCannotCreateOrEditApartment() {
-        var actor = extraAdmin();
+        jdbc.update("insert into users (username,password_hash,full_name,role,active,auth_version,created_at,updated_at) "
+                + "select ?,password_hash,'Apartment Test Staff','STAFF',true,0,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6) from users where username='test_staff'", prefix + "_staff");
+        var actor = SessionUser.from(users.findByUsername(prefix + "_staff").orElseThrow());
         var before = snapshot("A");
         jdbc.update("update users set auth_version=auth_version+1 where id=?", actor.id());
-        var request = new ApartmentRequest(prefix + "X", 1, new BigDecimal("70"), ApartmentStatus.ACTIVE, null, null, null);
+        var request = new ApartmentRequest(prefix + "X", 1, new BigDecimal("70"));
         assertThatThrownBy(() -> service.create(actor, request)).isInstanceOfSatisfying(ApartmentException.class,
                 error -> assertThat(error.status()).isEqualTo(HttpStatus.UNAUTHORIZED));
         assertThatThrownBy(() -> service.update(actor, id("A"), request)).isInstanceOf(ApartmentException.class);
         assertThat(snapshot("A")).isEqualTo(before);
         assertThat(apartments.existsByCode(prefix + "X")).isFalse();
     }
-
-
-    @Test
-    void generatesUniqueCodesAndPreservesCodeOnUpdate() throws Exception {
-        String firstCode = null;
-        for (int i = 0; i < 2; i++) {
-            var result = write(admin, post("/api/apartments"), body("IGNORED")).andExpect(status().isCreated()).andReturn();
-            var created = mapper.readTree(result.getResponse().getContentAsString());
-            String code = created.get("code").asText();
-            try {
-                assertThat(code).matches("CH-[0-9]{6,}").isNotEqualTo(firstCode);
-                write(admin, put("/api/apartments/" + created.get("id").asText()), body("CHANGED"))
-                        .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(code));
-                firstCode = code;
-            } finally { jdbc.update("delete from apartments where id=?", created.get("id").asLong()); }
-        }
-    }}
+}

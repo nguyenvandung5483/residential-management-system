@@ -71,7 +71,7 @@ class ContactMigrationTest {
             }
             assertThatThrownBy(() -> sql.executeUpdate("update users set phone='0900000002' where id=100001")).isInstanceOf(java.sql.SQLException.class);
             assertThatThrownBy(() -> sql.executeUpdate("update residents set relationship='HEAD' where id=100002")).isInstanceOf(java.sql.SQLException.class);
-            // B11 is the sole current schema; it must match the historical upgrade path.
+            // B12 is the sole current schema; it must match the historical upgrade path.
             try (var baseline = DriverManager.getConnection(System.getenv("TEST_DB_URL"), user, password)) {
                 assertThat(schemaColumns(baseline)).isEqualTo(schemaColumns(connection));
                 assertThat(schemaKeys(baseline)).isEqualTo(schemaKeys(connection));

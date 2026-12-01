@@ -47,7 +47,6 @@ export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreat
     status: 'RESIDING',
     note: '',
   })
-  const [repTouched, setRepTouched] = useState(false)
   const [fields, setFields] = useState<Record<string, string | undefined>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -66,15 +65,6 @@ export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreat
             : result.items.length === 1 ? result.items[0].id : ''
           if (chosenId) {
             setApartmentId(chosenId)
-            const apt = result.items.find(item => item.id === chosenId)
-            if (apt?.owner && !repTouched) {
-              setRep(current => ({
-                ...current,
-                fullName: apt.owner?.fullName || '',
-                phone: apt.owner?.phone || '',
-                email: apt.owner?.email || '',
-              }))
-            }
           }
         }
       })
@@ -85,37 +75,13 @@ export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreat
     return () => controller.abort()
   }, [initialApartmentId])
 
-  const selectedApartment = candidates.find(item => item.id === apartmentId) || null
-
   function selectApartment(nextId: string) {
     setApartmentId(nextId)
     setFields(current => ({ ...current, apartmentId: undefined }))
     setError('')
-    const apt = candidates.find(item => item.id === nextId)
-    if (apt?.owner && !repTouched) {
-      setRep(current => ({
-        ...current,
-        fullName: apt.owner?.fullName || '',
-        phone: apt.owner?.phone || '',
-        email: apt.owner?.email || '',
-      }))
-    }
-  }
-
-  function applyOwnerSuggestion() {
-    if (!selectedApartment?.owner) return
-    setRep(current => ({
-      ...current,
-      fullName: selectedApartment.owner?.fullName || '',
-      phone: selectedApartment.owner?.phone || '',
-      email: selectedApartment.owner?.email || '',
-    }))
-    setRepTouched(false)
-    setFields(current => ({ ...current, 'representative.fullName': undefined, 'representative.phone': undefined, 'representative.email': undefined }))
   }
 
   function changeRep<K extends keyof RepDraft>(field: K, value: RepDraft[K]) {
-    setRepTouched(true)
     setRep(current => ({ ...current, [field]: value }))
     setFields(current => ({ ...current, [`representative.${field}`]: undefined }))
     setError('')
@@ -197,16 +163,16 @@ export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreat
               disabled={busy || loadingApartments} value={apartmentId}
               aria-invalid={fields.apartmentId ? true : undefined}
               onChange={event => selectApartment(event.target.value)}>
-              <option value="">{loadingApartments ? 'Đang tải căn hộ trống…' : '-- Chọn căn hộ trống đang hoạt động --'}</option>
+              <option value="">{loadingApartments ? 'Đang tải căn hộ trống…' : '-- Chọn căn hộ trống --'}</option>
               {candidates.map(item => (
                 <option key={item.id} value={item.id}>
-                  {item.code} — Tầng {item.floor} ({formatArea(item.area)}){item.owner ? ` · Chủ hộ: ${item.owner.fullName}` : ''}
+                  {item.code} — Tầng {item.floor} ({formatArea(item.area)})
                 </option>
               ))}
             </select>
             {fields.apartmentId && <p className="field-error" role="alert">{fields.apartmentId}</p>}
             {!loadingApartments && !candidates.length && (
-              <p className="ui-hint">Không có căn hộ trống đang hoạt động. Tạo căn hộ mới hoặc kiểm tra danh sách căn hộ.</p>
+              <p className="ui-hint">Không có căn hộ trống. Tạo căn hộ mới hoặc kiểm tra danh sách căn hộ.</p>
             )}
           </div>
 
@@ -226,15 +192,6 @@ export function HouseholdCreateModal({ initialApartmentId = '', onClose, onCreat
           </fieldset>
           <fieldset className="apartment-payer-fields">
             <legend>Người đại diện hộ gia đình</legend>
-            {selectedApartment?.owner && (
-              <div className="household-owner-hint" role="status">
-                <p className="ui-hint">
-                  Căn hộ gắn tài khoản Chủ hộ <strong>{selectedApartment.owner.fullName}</strong> ({selectedApartment.owner.username}).
-                  Thông tin được gợi ý vào biểu mẫu và lưu độc lập trong hồ sơ cư dân.
-                </p>
-                <Button variant="secondary" disabled={busy} onClick={applyOwnerSuggestion}>Điền lại từ tài khoản chủ hộ</Button>
-              </div>
-            )}
 
             <Input id="household-representative-fullName" label="Họ và tên người đại diện" value={rep.fullName}
               required maxLength={120} disabled={busy} error={fields['representative.fullName']}

@@ -39,11 +39,11 @@ export function App() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route element={<ProtectedRoute roles={['ADMIN', 'STAFF', 'RESIDENT']} />}>
+          <Route path="/apartments" element={<ApartmentsPage />} />
+          <Route path="/apartments/:id" element={<ApartmentDetailPage />} />
           <Route path="/residence-requests" element={<ResidenceRequestsPage />} />
         </Route>
         <Route element={<ProtectedRoute roles={['ADMIN', 'STAFF']} />}>
-          <Route path="/apartments" element={<ApartmentsPage />} />
-          <Route path="/apartments/:id" element={<ApartmentDetailPage />} />
           <Route path="/households" element={<HouseholdsPage />} />
           <Route path="/households/:id" element={<HouseholdDetailPage />} />
           <Route path="/residents" element={<ResidentsPage />} />

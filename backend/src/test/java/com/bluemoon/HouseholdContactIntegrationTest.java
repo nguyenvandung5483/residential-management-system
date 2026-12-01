@@ -63,7 +63,7 @@ class HouseholdContactIntegrationTest {
     }
 
     JsonNode intake(String suffix) throws Exception {
-        jdbc.update("insert into apartments(code,floor,area,status,created_at,updated_at) values(?,1,80,'ACTIVE',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))", prefix+suffix);
+        jdbc.update("insert into apartments(code,floor,area,created_at,updated_at) values(?,1,80,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))", prefix+suffix);
         Long apartment = jdbc.queryForObject("select id from apartments where code=?", Long.class, prefix+suffix);
         var result = write(admin, post("/api/households"), Map.of("apartmentId", apartment,
             "representative", Map.of("fullName", "Head "+suffix, "phone", "0900000001"),

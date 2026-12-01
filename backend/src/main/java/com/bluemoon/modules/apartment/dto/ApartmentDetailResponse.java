@@ -13,16 +13,11 @@ public record ApartmentDetailResponse(
         String code,
         int floor,
         String area,
-        String status,
-        String payerName,
-        String payerPhone,
-        String payerAddress,
-        boolean billingReady,
         boolean occupied,
+        String occupancyStatus,
         HouseholdDetail household,
         Instant createdAt,
-        Instant updatedAt,
-        ApartmentResponse.OwnerResponse owner) {
+        Instant updatedAt) {
 
     public record HouseholdDetail(
             String id,
@@ -36,7 +31,7 @@ public record ApartmentDetailResponse(
 
     public static ApartmentDetailResponse from(Apartment apartment, Household household, List<Resident> memberEntities) {
         ApartmentResponse base = ApartmentResponse.from(apartment, household, memberEntities.size());
-        HouseholdDetail householdDetail = household == null ? null : new HouseholdDetail(
+        HouseholdDetail householdDetail = !base.occupied() ? null : new HouseholdDetail(
                 base.household().id(),
                 base.household().code(),
                 base.household().status(),
@@ -51,16 +46,11 @@ public record ApartmentDetailResponse(
                 base.code(),
                 base.floor(),
                 base.area(),
-                base.status(),
-                base.payerName(),
-                base.payerPhone(),
-                base.payerAddress(),
-                base.billingReady(),
                 base.occupied(),
+                base.occupancyStatus(),
                 householdDetail,
                 base.createdAt(),
-                base.updatedAt(),
-                base.owner()
+                base.updatedAt()
         );
     }
 }

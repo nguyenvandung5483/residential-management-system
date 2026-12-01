@@ -1,13 +1,5 @@
 import type { Resident } from '../residents/types'
 
-export type OwnerAccount = {
-  id: string
-  username: string
-  fullName: string
-  phone: string | null
-  active: boolean
-}
-
 export type ApartmentHouseholdSummary = {
   id: string
   code: string
@@ -28,17 +20,12 @@ export type ApartmentHouseholdDetail = ApartmentHouseholdSummary & {
 }
 
 export type Apartment = {
-  owner: OwnerAccount | null
   id: string
   code: string
   floor: number
   area: string
-  status: 'ACTIVE' | 'INACTIVE'
-  payerName: string | null
-  payerPhone: string | null
-  payerAddress: string | null
-  billingReady: boolean
   occupied: boolean
+  occupancyStatus: 'VACANT' | 'OCCUPIED'
   household: ApartmentHouseholdSummary | null
   createdAt: string
   updatedAt: string

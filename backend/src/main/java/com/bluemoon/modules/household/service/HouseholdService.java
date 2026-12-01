@@ -3,7 +3,6 @@ package com.bluemoon.modules.household.service;
 import com.bluemoon.common.QueryUtils;
 import com.bluemoon.common.dto.PageResponse;
 import com.bluemoon.common.exception.BusinessException;
-import com.bluemoon.modules.apartment.entity.ApartmentStatus;
 import com.bluemoon.modules.apartment.repository.ApartmentRepository;
 import com.bluemoon.modules.household.dto.*;
 import com.bluemoon.modules.household.entity.Household;
@@ -84,7 +83,7 @@ public class HouseholdService {
         }
         String pattern = QueryUtils.toLikePattern(q, 32, "q", "Tìm kiếm mã căn tối đa 32 ký tự", true);
         var pageable = PageRequest.of(page, 20, Sort.by("code").and(Sort.by("id")));
-        return PageResponse.from(apartments.searchVacantActive(pattern, pageable).map(ApartmentCandidateResponse::from));
+        return PageResponse.from(apartments.searchVacant(pattern, pageable).map(ApartmentCandidateResponse::from));
     }
 
     @Transactional
@@ -94,11 +93,6 @@ public class HouseholdService {
         var apartment = apartments.findLockedById(body.apartmentId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "APARTMENT_NOT_FOUND",
                         "Không tìm thấy căn hộ", Map.of("apartmentId", "Không tìm thấy căn hộ")));
-        if (apartment.getStatus() != ApartmentStatus.ACTIVE) {
-            throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY, "APARTMENT_INACTIVE",
-                    "Căn hộ đã ngừng sử dụng, không thể lập hộ gia đình mới",
-                    Map.of("apartmentId", "Căn hộ đã ngừng sử dụng"));
-        }
         if (households.existsByApartmentId(apartment.getId())) {
             throw new BusinessException(HttpStatus.CONFLICT, "HOUSEHOLD_APARTMENT_OCCUPIED",
                     "Căn hộ đã có hộ gia đình hiện tại",

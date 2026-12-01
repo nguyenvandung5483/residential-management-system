@@ -20,14 +20,12 @@ import java.util.Set;
 public class UserManagementService {
     private final UserRepository users;
     private final PasswordEncoder encoder;
-    private final com.bluemoon.modules.apartment.repository.ApartmentRepository apartments;
     private final com.bluemoon.modules.household.repository.HouseholdRepository households;
     private final ProfileService profiles;
-    public UserManagementService(UserRepository users, PasswordEncoder encoder, com.bluemoon.modules.apartment.repository.ApartmentRepository apartments,
+    public UserManagementService(UserRepository users, PasswordEncoder encoder,
             com.bluemoon.modules.household.repository.HouseholdRepository households, ProfileService profiles) {
         this.users = users;
         this.encoder = encoder;
-        this.apartments = apartments;
         this.households = households;
         this.profiles = profiles;
     }
@@ -100,9 +98,6 @@ public class UserManagementService {
         if (role != Role.ADMIN) protectLastAdmin(user);
         if (role != Role.RESIDENT && households.findByUserId(id).isPresent()) {
             throw new UserManagementException(HttpStatus.CONFLICT, "RESIDENT_HAS_HOUSEHOLD", "Tài khoản đang đại diện hộ gia đình; cần xử lý liên kết hộ trước khi đổi vai trò", Map.of());
-        }
-        if (role != user.getRole() && apartments.existsByOwnerId(id)) {
-            throw new UserManagementException(HttpStatus.CONFLICT, "LEGACY_APARTMENT_LINK", "Cần xử lý liên kết căn hộ cũ trước khi đổi vai trò", Map.of());
         }
         user.changeRole(role);
         return ManagedUserResponse.from(users.saveAndFlush(user));

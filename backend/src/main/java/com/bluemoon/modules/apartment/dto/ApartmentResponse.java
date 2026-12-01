@@ -1,7 +1,6 @@
 package com.bluemoon.modules.apartment.dto;
 
 import com.bluemoon.modules.apartment.entity.Apartment;
-import com.bluemoon.modules.apartment.entity.ApartmentStatus;
 import com.bluemoon.modules.household.entity.Household;
 import com.bluemoon.modules.household.entity.HouseholdStatus;
 import java.time.Instant;
@@ -12,18 +11,11 @@ public record ApartmentResponse(
         String code,
         int floor,
         String area,
-        String status,
-        String payerName,
-        String payerPhone,
-        String payerAddress,
-        boolean billingReady,
         boolean occupied,
+        String occupancyStatus,
         HouseholdSummary household,
         Instant createdAt,
-        Instant updatedAt,
-        OwnerResponse owner) {
-
-    public record OwnerResponse(String id, String username, String fullName, String phone, boolean active) {}
+        Instant updatedAt) {
 
     public record HouseholdSummary(
             String id,
@@ -39,9 +31,13 @@ public record ApartmentResponse(
         return from(apartment, null, 0L);
     }
 
+    public static boolean isCurrentOccupancy(Household household) {
+        return household != null && household.getStatus() == HouseholdStatus.ACTIVE;
+    }
+
     public static ApartmentResponse from(Apartment apartment, Household household, long memberCount) {
-        boolean isOccupied = household != null && household.getStatus() == HouseholdStatus.ACTIVE;
-        HouseholdSummary householdSummary = household == null ? null : new HouseholdSummary(
+        boolean isOccupied = isCurrentOccupancy(household);
+        HouseholdSummary householdSummary = !isOccupied ? null : new HouseholdSummary(
                 household.getId().toString(),
                 household.getCode(),
                 household.getStatus().name(),
@@ -59,23 +55,11 @@ public record ApartmentResponse(
                 apartment.getCode(),
                 apartment.getFloor(),
                 apartment.getArea().toPlainString(),
-                apartment.getStatus().name(),
-                apartment.getPayerName(),
-                apartment.getPayerPhone(),
-                apartment.getPayerAddress(),
-                apartment.getStatus() == ApartmentStatus.ACTIVE && apartment.getPayerName() != null
-                        && apartment.getPayerPhone() != null,
                 isOccupied,
+                isOccupied ? "OCCUPIED" : "VACANT",
                 householdSummary,
                 apartment.getCreatedAt(),
-                apartment.getUpdatedAt(),
-                apartment.getOwner() == null ? null : new OwnerResponse(
-                        apartment.getOwner().getId().toString(),
-                        apartment.getOwner().getUsername(),
-                        apartment.getOwner().getFullName(),
-                        apartment.getOwner().getPhone(),
-                        apartment.getOwner().isActive()
-                )
+                apartment.getUpdatedAt()
         );
     }
 }

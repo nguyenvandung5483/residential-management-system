@@ -48,29 +48,14 @@ CREATE TABLE `apartments` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `code` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL,
   `floor` int NOT NULL,
-  `area` decimal(8,2) NOT NULL,
-  `status` enum('ACTIVE','INACTIVE') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ACTIVE',
-  `payer_name` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `payer_phone` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `payer_address` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `area` decimal(10,2) NOT NULL,
   `created_at` datetime(6) NOT NULL,
   `updated_at` datetime(6) NOT NULL,
-  `owner_user_id` bigint DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_apartments_code` (`code`),
   KEY `ix_apartments_floor` (`floor`),
-  KEY `ix_apartment_owner` (`owner_user_id`),
-  CONSTRAINT `fk_apartment_owner` FOREIGN KEY (`owner_user_id`) REFERENCES `users` (`id`),
-  CONSTRAINT `ck_apartments_area` CHECK (((`area` > 0) and (`area` <= 100000))),
-  CONSTRAINT `ck_apartments_floor` CHECK ((`floor` between 1 and 100))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `apartment_code_sequence` (
-  `id` int NOT NULL,
-  `next_value` bigint NOT NULL,
-  PRIMARY KEY (`id`)
+  CONSTRAINT `ck_apartments_area` CHECK ((`area` > 0)),
+  CONSTRAINT `ck_apartments_floor` CHECK ((`floor` between 1 and 30))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -185,5 +170,4 @@ CREATE TABLE `residence_requests` (
 
 -- Du lieu ky thuat bat buoc; du lieu nghiep vu va tai khoan do ung dung tao.
 INSERT INTO account_management_lock(id) VALUES (1);
-INSERT INTO apartment_code_sequence(id,next_value) VALUES (1,1);
 INSERT INTO household_code_sequence(id,next_value) VALUES (1,1);

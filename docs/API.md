@@ -45,17 +45,24 @@ Chỉ có ADMIN/STAFF/RESIDENT từ DB đến DTO. ADMIN quản lý cả ba role
 
 Bảo vệ ADMIN hoạt động cuối cùng kể cả thao tác đồng thời; đổi quyền/trạng thái tăng auth_version. RESIDENT đang gắn hộ không được đổi sang role khác. Khóa RESIDENT có hộ ACTIVE trả 409 HOUSEHOLD_STILL_RESIDING; chỉ cho khóa sau khi hộ INACTIVE. Không tự chuyển trạng thái cư trú khi khóa tài khoản. Tài khoản chưa gắn hộ không có hộ ACTIVE để bảo vệ.
 
-## Căn hộ — mô hình đang triển khai
+## Căn hộ — mô hình độc lập (Phase 6)
 
-| Method | URL | Quyền |
+| Method | URL | Quyền / nội dung |
 |---|---|---|
-| GET | `/apartments`, `/apartments/{id}` | ADMIN/STAFF; cổng RESIDENT triển khai ở Phase 6–7 |
-| POST, PUT | `/apartments`, `/apartments/{id}` | ADMIN |
-| GET | `/apartments/owner-candidates` | ADMIN; route cũ đã ngừng, trả 410 LEGACY_OWNER_REMOVED |
-| PUT | `/apartments/{id}/owner` | ADMIN; route cũ đã ngừng, trả 410 LEGACY_OWNER_REMOVED |
-| POST | `/apartments/{id}/copy-representative-payer` | ADMIN; sao chép tên/điện thoại đại diện |
+| GET | `/apartments` | ADMIN/STAFF tra cứu toàn bộ; RESIDENT chỉ nhận căn hộ thuộc hộ ACTIVE của chính mình (hoặc rỗng nếu chưa gắn hộ) |
+| GET | `/apartments/{id}` | ADMIN/STAFF xem mọi căn hộ; RESIDENT chỉ xem đúng căn hộ của hộ ACTIVE mình (ID khác hoặc không có hộ ACTIVE trả `403 FORBIDDEN`) |
+| POST | `/apartments` | ADMIN/STAFF tạo căn hộ độc lập mới (`201 Created`) |
+| PUT | `/apartments/{id}` | ADMIN/STAFF cập nhật `code`, `floor`, `area` |
 
-Query: q, floor, status, page, size, sort. Code hiện còn tự sinh mã CH-xxxxxx, tầng 1–100, diện tích >0 và <=100000 với tối đa 2 số thập phân, trạng thái ACTIVE/INACTIVE, owner và payer. Đây là phần cần chuyển tiếp sang quy tắc căn hộ độc lập/tầng 1–30 trong spec; không dùng phần mô tả hiện trạng này để thay đổi nghiệp vụ đã chốt.
+- Query danh sách: `q` (mã căn tối đa 32 ký tự, escape wildcard `%`/`_`), `floor` (`1..30`), `occupancy` (`VACANT` hoặc `OCCUPIED`), `page`, `size`, `sort` (`code|floor|area|createdAt|updatedAt,asc|desc`). RESIDENT không được dùng tham số client để mở rộng phạm vi khỏi `actor.id()` từ phiên đăng nhập.
+- Payload tạo/sửa chỉ nhận `{code, floor, area}`:
+  - `code`: bắt buộc, `1..32` ký tự sau trim, chuẩn hóa in hoa, `UNIQUE` (trùng trả `409 APARTMENT_CODE_TAKEN`, `fieldErrors.code`).
+  - `floor`: số nguyên từ `1` đến `30`.
+  - `area`: số dương `> 0`, tối đa `99999999.99` (`DECIMAL(10,2)`), tối đa 2 chữ số thập phân (trả chuỗi chính xác như `"36.00"`).
+  - Gửi các trường cũ (`status`, `payerName`, `payerPhone`, `payerAddress`, `ownerUserId`) hoặc trường lạ bị từ chối `400 INVALID_REQUEST`.
+- Response trả `occupied` (`boolean`), `occupancyStatus` (`"OCCUPIED"` | `"VACANT"`) và `household` suy ra động từ hộ đang cư trú tại một điểm truy vấn dùng chung (hiện tại `households.status = 'ACTIVE'`, sẵn sàng đổi sang `move_out_date IS NULL` tại P07.02). Khi căn trống (`VACANT`) hoặc chỉ có hộ `INACTIVE`, `household` luôn là `null`.
+- **Quy tắc bảo vệ xóa & sửa lịch sử:** không cung cấp endpoint `DELETE /apartments/{id}` (`ADMIN`/`STAFF` nhận `405 Method Not Allowed`, `RESIDENT` nhận `403 Forbidden`), kết hợp khóa ngoại `households.apartment_id -> apartments.id` để chống xóa cứng căn hộ có dữ liệu hộ/cư trú. Khi căn hộ đã gắn hộ gia đình, vẫn cho phép sửa `code`, `floor`, `area` qua `PUT /apartments/{id}` vì quan hệ dùng surrogate `id`; ở các phase hóa đơn (Phase 9–11), hóa đơn đã phát hành phải snapshot `code` và `area` tại thời điểm lập hóa đơn để bảo toàn lịch sử kỳ cũ.
+- Các route cũ `/apartments/owner-candidates`, `/apartments/{id}/owner`, `/apartments/{id}/copy-representative-payer` và DTO `owner`/`payer*`/`status` đã được gỡ bỏ hoàn toàn.
 
 ## Hộ, tiếp nhận và nhân khẩu
 

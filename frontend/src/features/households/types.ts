@@ -6,7 +6,6 @@ export type HouseholdApartmentSummary = {
   id: string
   code: string
   floor: number
-  status: 'ACTIVE' | 'INACTIVE'
 }
 
 export type HouseholdRepresentativeSummary = {
@@ -46,11 +45,4 @@ export type ApartmentCandidate = {
   code: string
   floor: number
   area: string
-  owner: {
-    id: string
-    username: string
-    fullName: string
-    phone: string | null
-    email: string | null
-  } | null
 }

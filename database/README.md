@@ -2,13 +2,13 @@
 
 ## Một schema hiện tại
 
-[**database.sql**](database.sql) là file duy nhất mô tả đầy đủ cấu trúc **hiện tại sau V11**, với role chỉ gồm ADMIN/STAFF/RESIDENT. Không chứa bảng dự kiến, tài khoản mẫu hay dữ liệu cá nhân. Thiết kế mục tiêu v1.0 nằm trong [spec](../BlueMoon_v1.0_Codex_Spec.md).
+[**database.sql**](database.sql) là file duy nhất mô tả đầy đủ cấu trúc **hiện tại sau V12**, với role chỉ gồm ADMIN/STAFF/RESIDENT và bảng `apartments` chuẩn hóa độc lập theo spec. Không chứa bảng dự kiến, tài khoản mẫu hay dữ liệu cá nhân. Thiết kế mục tiêu v1.0 nằm trong [spec](../BlueMoon_v1.0_Codex_Spec.md).
 
-File nguồn luôn tên database.sql. Maven sinh `B11__database.sql` trong target/JAR bằng nguyên bytes file này. Database mới dùng B11; database đã có lịch sử dùng V11 để nâng cấp. Không import database.sql lên database đang có dữ liệu.
+File nguồn luôn tên database.sql. Maven sinh `B12__database.sql` trong target/JAR bằng nguyên bytes file này. Database mới dùng B12; database đã có lịch sử dùng V1–V12 để nâng cấp. Không import database.sql lên database đang có dữ liệu.
 
-V1–V11 và B10 trong `backend/src/main/resources/db/migration/` là lịch sử kỹ thuật, không phải schema hiện tại để team chọn/sửa. B10 được chuyển vào lịch sử với nguyên bytes/checksum để các database đã cài bằng baseline cũ tiếp tục validate được. Chỉ sửa database/database.sql khi thiết kế schema hiện tại, đồng thời thêm migration nâng cấp; không sửa lịch sử đã áp dụng.
+V1–V12 và B10 trong `backend/src/main/resources/db/migration/` là lịch sử kỹ thuật, không phải schema hiện tại để team chọn/sửa. B10 được chuyển vào lịch sử với nguyên bytes/checksum để các database đã cài bằng baseline cũ tiếp tục validate được. Chỉ sửa database/database.sql khi thiết kế schema hiện tại, đồng thời thêm migration nâng cấp; không sửa lịch sử đã áp dụng.
 
-V11 dừng với lỗi rõ ràng nếu còn user role OWNER, không tự chuyển tài khoản hoặc xóa dữ liệu. Phải xác định và xử lý từng tài khoản trước khi nâng cấp; nếu lần migration đã thất bại, kiểm tra lỗi/dữ liệu rồi mới repair mục thất bại và chạy lại. Các cột liên kết owner/payer cũ của căn hộ được xử lý ở Phase 6, không phải role được hỗ trợ.
+V11 dừng với lỗi rõ ràng nếu còn user role OWNER, không tự chuyển tài khoản hoặc xóa dữ liệu. Phải xác định và xử lý từng tài khoản trước khi nâng cấp; nếu lần migration đã thất bại, kiểm tra lỗi/dữ liệu rồi mới repair mục thất bại và chạy lại. V12 (`V12__independent_apartments.sql`) chuẩn hóa `apartments` về đúng 6 cột (`id`, `code`, `floor` 1–30, `area` `DECIMAL(10,2) > 0`, `created_at`, `updated_at`), bỏ các cột `status`, `payer_*`, `owner_user_id` cùng khóa ngoại `fk_apartment_owner` và bỏ bảng kỹ thuật `apartment_code_sequence` (trước khi áp dụng trên database local đã sao lưu tại `database/backups/bluemoon-before-phase6-independent-apartments.sql` và xóa bản ghi test `CH-000002` tầng 32).
 
 Cơ chế baseline: [tài liệu Flyway](https://documentation.red-gate.com/fd/baseline-migrations-273973336.html).
 
@@ -34,7 +34,6 @@ Database kiểm thử có schema riêng kết thúc `_test`, khác tên schema �
 
 ```mermaid
 erDiagram
-  USERS ||--o{ APARTMENTS : owner_legacy
   USERS o|--o| HOUSEHOLDS : login
   APARTMENTS o|--o| HOUSEHOLDS : apartment
   HOUSEHOLDS o|--o{ RESIDENTS : members
@@ -45,7 +44,7 @@ erDiagram
   USERS o|--o{ RESIDENCE_REQUESTS : reviewer
 ```
 
-Ngoài 5 bảng nghiệp vụ users/apartments/households/residents/residence_requests, schema có account_management_lock, apartment_code_sequence, household_code_sequence và legacy_contact_archive. Flyway tự quản lý bảng lịch sử của nó. Các bảng kỹ thuật không phải dữ liệu nghiệp vụ hiển thị cho cư dân. ERD mục tiêu v1.0 nằm trong spec, không được dùng để khẳng định các module tài chính đã triển khai.
+Ngoài 5 bảng nghiệp vụ users/apartments/households/residents/residence_requests, schema có account_management_lock, household_code_sequence và legacy_contact_archive. Flyway tự quản lý bảng lịch sử của nó. Các bảng kỹ thuật không phải dữ liệu nghiệp vụ hiển thị cho cư dân. ERD mục tiêu v1.0 nằm trong spec, không được dùng để khẳng định các module tài chính đã triển khai.
 
 ## Database test có lịch sử của nhánh cũ
 

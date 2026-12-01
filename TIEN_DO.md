@@ -4,18 +4,18 @@ Cập nhật: **01/12/2026**. Đây là **file duy nhất theo dõi tiến độ
 
 ## 1. Hiện đang ở đâu?
 
-**Đang rà soát Phase 6 theo từng phần nhỏ: đã sửa P06.01a (tra cứu căn hộ), dừng chờ chủ dự án kiểm tra.** Nền chức năng đã có đến một phần Phase 7–8, nhưng mô hình căn hộ và vòng đời cư trú vẫn cần hoàn thiện theo spec mới.
+**Đã hoàn tất triển khai trọn bộ Phase 6 (`P06.02` → `P06.06` — Căn hộ độc lập) và khảo sát chỉ đọc `P07.01`; đang dừng lại chờ chủ dự án nghiệm thu Phase 6 trước khi thực hiện `P07.02`.**
 
 Đánh giá dựa trên mã nguồn và schema hiện tại, không dựa vào số thứ tự migration hoặc số test:
 
-- Đã có: đăng nhập/session/CSRF, hồ sơ/đổi mật khẩu, quản trị tài khoản, căn hộ, hộ/nhân khẩu, tiếp nhận RESIDENT–hộ–HEAD, liên hệ thành viên và xét duyệt sửa hồ sơ.
-- Còn lệch spec: căn hộ còn owner/payer/status và tầng 1–100; hộ còn code/status/representative_resident_id, chưa có move_out_date và chưa lưu nhiều đợt cư trú đúng mô hình mục tiêu.
-- Schema hiện có 9 bảng, trong đó residence_requests chỉ hỗ trợ UPDATE_RESIDENT. Chưa có bảng nghiệp vụ đăng ký/lịch sử cư trú riêng, phí, kỳ thu, hóa đơn, thanh toán hoặc đóng góp.
-- Kiểm chứng gần nhất: 108 test backend qua sau Phase 5, không lỗi/bỏ qua; frontend build qua và 17 kiểm tra UI/API thật Phase 5 qua trên database test riêng. Phase 4 đã kiểm tra UI liên hệ/đổi mật khẩu. Đây là bằng chứng cho phần đã có, không phải nghiệm thu toàn bộ v1.0.
+- Đã có: đăng nhập/session/CSRF, hồ sơ/đổi mật khẩu, quản trị tài khoản 3 role, **căn hộ độc lập** (`V12`, 6 cột, tầng `1..30`, diện tích `DECIMAL(10,2)`, mã phòng nhập tay, trạng thái `VACANT`/`OCCUPIED` động, `ADMIN`/`STAFF` quản lý, `RESIDENT` chỉ xem căn hộ của hộ ACTIVE mình), tiếp nhận `RESIDENT`–hộ–`HEAD`, danh sách/chi tiết hộ & nhân khẩu, liên hệ thành viên và xét duyệt sửa hồ sơ (`UPDATE_RESIDENT`).
+- Phần còn lại cho Phase 7–15: hộ vẫn còn `code`/`status`/`representative_resident_id`, chưa có `move_out_date` và chưa lưu nhiều đợt cư trú (`P07.02`–`P07.13`); `residence_requests` chưa có các loại yêu cầu bổ sung của Phase 8; chưa có bảng/API phí, kỳ thu, hóa đơn, thanh toán và đóng góp (Phase 9–15).
+- Schema hiện có **8 bảng** (gồm 5 bảng nghiệp vụ và 3 bảng kỹ thuật `account_management_lock`, `household_code_sequence`, `legacy_contact_archive`; đã bỏ `apartment_code_sequence` ở `V12`).
+- Kiểm chứng Phase 6 gần nhất: `backend verify` đạt 105 test chạy / 104 pass (gồm 11 test `ApartmentIntegrationTest` mới) và 1 test skip khi không bật `CONTACT_MIGRATION_TEST_DB_URL`; chạy riêng `ContactMigrationTest` trên schema rỗng riêng đạt 1/1 PASS (khớp từng cột và index giữa `V1..V12` và `database/database.sql`/`B12`); frontend `tests/format.test.ts` đạt 6/6 pass và production build thành công. Đây là bằng chứng kỹ thuật phần đã làm, chờ chủ dự án test tay nghiệm thu Phase 6.
 
 ### Đợt rà soát lại theo nghiệp vụ mới
 
-Mỗi phần phải nói rõ làm gì, kết quả cần đạt và cách chủ dự án kiểm tra. Đã gộp và rà soát toàn bộ Phase 1; theo yêu cầu tiếp theo, đã rà soát toàn bộ **Phase 2 — P02.01 đến P02.04**. Theo yêu cầu tiếp theo, đã rà soát/sửa toàn bộ **Phase 3 — P03.01 đến P03.04**; Phase 3 đã được chủ dự án cho chuyển tiếp. Đã rà soát/sửa **Phase 4 — P04.01 đến P04.05**; Phase 4 đã được chủ dự án cho chuyển tiếp. Đã rà soát/sửa **Phase 5 — P05.01 đến P05.07**, chủ dự án đã cho chuyển tiếp Phase 6 từng phần nhỏ. **Đã sửa P06.01a, dừng chờ kiểm tra trước phần kế tiếp.** Checkbox triển khai không đồng nghĩa chủ dự án đã nghiệm thu.
+Mỗi phần phải nói rõ làm gì, kết quả cần đạt và cách chủ dự án kiểm tra. Đã gộp và rà soát toàn bộ Phase 1, Phase 2 (`P02.01–P02.04`), Phase 3 (`P03.01–P03.04`), Phase 4 (`P04.01–P04.05`), Phase 5 (`P05.01–P05.07`), và **đã hoàn tất Phase 6 (`P06.01–P06.06`) cùng khảo sát chỉ đọc `P07.01`**, dừng chờ chủ dự án nghiệm thu Phase 6 trước `P07.02`. Checkbox triển khai không đồng nghĩa chủ dự án đã nghiệm thu.
 
 | Phase / phần | Kết quả rà soát | Trạng thái |
 |---|---|---|
@@ -64,8 +64,8 @@ Giữ khung **16 phase** để tiếp nối cách gọi trước đây. Trạng 
 | 3 | Layout, điều hướng, UI dùng chung | Đã rà soát/sửa; chủ dự án cho chuyển tiếp Phase 4 | 2 |
 | 4 | Hồ sơ và đổi mật khẩu | Đã rà soát/sửa; chủ dự án cho chuyển tiếp Phase 5 | 2–3 |
 | 5 | Tài khoản và quyền ADMIN/STAFF/RESIDENT | Đã rà soát/sửa; chủ dự án cho chuyển tiếp Phase 6 | 2–4 và thiết kế P07.01 |
-| 6 | Căn hộ độc lập | Đã sửa P06.01a; chờ kiểm tra, còn các phần tiếp theo | Hợp đồng quyền của 5 |
-| 7 | Tiếp nhận, hộ, nhân khẩu và vòng đời cư trú | **Đang hoàn thiện** | Chốt thiết kế P07.01; tích hợp 5–6 |
+| 6 | Căn hộ độc lập | Đã hoàn tất P06.01–P06.06; chờ chủ dự án nghiệm thu | Hợp đồng quyền của 5 |
+| 7 | Tiếp nhận, hộ, nhân khẩu và vòng đời cư trú | Đã khảo sát chỉ đọc P07.01; chờ nghiệm thu Phase 6 để làm P07.02+ | Chốt thiết kế P07.01; tích hợp 5–6 |
 | 8 | Yêu cầu, đăng ký và lịch sử cư trú | Có UPDATE_RESIDENT; còn phần lớn nghiệp vụ | 7 |
 | 9 | Danh mục khoản phí | Chưa triển khai | Hợp đồng quyền của 5; có thể song song 7–8 |
 | 10 | Kỳ thu, giá và Settings lịch thu | Chưa triển khai | 9 |
@@ -191,40 +191,37 @@ Xong khi: ba role nhất quán từ DB tới UI, STAFF chỉ quản lý tài kho
 
 ### Phase 6 — Căn hộ độc lập
 
-**Đang rà soát từng phần nhỏ. Đã sửa P06.01a — tra cứu căn hộ; dừng chờ chủ dự án test. Chưa rà soát phần thêm/sửa theo nghiệp vụ mới hoặc P06.02–P06.06.** Checkbox P06.01 bên dưới ghi nhận chức năng nền đã có, không phải đã nghiệm thu toàn bộ phần thêm/sửa.
+**Đã hoàn tất triển khai toàn bộ P06.01–P06.06 (01/12/2026); dừng lại chờ chủ dự án nghiệm thu Phase 6 trước khi thực hiện P07.02.**
 
-**P06.01a làm gì:** ADMIN/STAFF xem danh sách và chi tiết, tìm mã/lọc tầng/sắp xếp/phân trang; chuyển qua lại không mất ngữ cảnh. Chưa mở quyền RESIDENT xem căn hộ trong đợt này.
+- **Database & Schema (`V12__independent_apartments.sql` + `database/database.sql` / `B12`):** trước khi áp dụng, đã sao lưu `bluemoon` tại `database/backups/bluemoon-before-phase6-independent-apartments.sql` và xóa an toàn bản ghi test `id = 2` (`CH-000002`, tầng 32) theo xác nhận của chủ dự án (giữ nguyên `id = 1`, `CH-000001`). Chuẩn hóa `apartments` còn đúng 6 cột (`id`, `code`, `floor` `BETWEEN 1 AND 30`, `area` `DECIMAL(10,2) NOT NULL CHECK (area > 0)`, `created_at`, `updated_at`), bỏ các cột `status`, `payer_*`, `owner_user_id` (cùng FK/index cũ) và xóa bảng kỹ thuật `apartment_code_sequence`.
+- **Trạng thái ở (`VACANT` / `OCCUPIED`):** đóng gói tại một điểm dùng chung ở `ApartmentRepository` / `HouseholdRepository` / `ApartmentResponse.isCurrentOccupancy` dựa trên hộ đang cư trú (`households.status = 'ACTIVE'`), trả `household: null` khi căn trống hoặc chỉ có hộ `INACTIVE`. Khi triển khai `P07.02` chỉ cập nhật điều kiện này sang `move_out_date IS NULL` tại một chỗ.
+- **API & phân quyền:** `ADMIN` và `STAFF` đều có quyền xem danh sách/chi tiết, lọc theo mã căn `q`, tầng `1..30`, tình trạng `occupancy` (`VACANT`/`OCCUPIED`), thêm mới (`POST /api/apartments`) và sửa `code`, `floor`, `area` (`PUT /api/apartments/{id}`), từ chối trùng mã `409 APARTMENT_CODE_TAKEN` và từ chối trường cũ `400 INVALID_REQUEST`. `RESIDENT` có quyền xem chỉ đọc căn hộ thuộc hộ ACTIVE của chính tài khoản đăng nhập (`GET /api/apartments` chỉ trả 0 hoặc 1 bản ghi của mình; `GET /api/apartments/{id}` khác hoặc chưa có hộ ACTIVE trả `403 FORBIDDEN`); mọi thao tác ghi/xóa của `RESIDENT` trả `403`. Không cung cấp `DELETE /api/apartments/{id}` (`405` cho `ADMIN`/`STAFF`) để bảo vệ lịch sử hộ/hóa đơn.
+- **Frontend:** form tạo/sửa căn hộ gồm `code`, `floor` (`1–30`), `area` (`> 0`), giữ ngữ cảnh bộ lọc URL qua trang chi tiết, bỏ hoàn toàn UI `owner`, `payer`, `status` ngừng dùng; mở mục menu & trang `/apartments` chế độ chỉ đọc cho `RESIDENT`.
 
-Điều chỉnh theo góp ý: ô tra cứu ghi “Tìm theo số phòng”, cột danh sách ghi “Số phòng”. Tìm trên apartments.code hiện tại, cho phép nhập đầy đủ hoặc một phần (ví dụ phòng 36ABCD tìm bằng 36 hoặc 36ABCD); vẫn kết hợp được lọc tầng. Không thêm cột số phòng trùng dữ liệu. Luồng nhập số phòng thực tế khi thêm căn hộ sẽ hoàn thiện ở P06.02.
+**Cách test tay trên trình duyệt cho 3 role tại http://127.0.0.1:5173/apartments:**
 
-Chỉnh giao diện bộ lọc: bốn ô đều hàng/cao 48px ở desktop; hướng dẫn nằm dưới cả nhóm, hai nút thao tác gom bên phải với Tìm kiếm là nút chính. Tablet chia hai cột, điện thoại một cột và hai nút đều chiều rộng. Đã xem ảnh chụp desktop/mobile; frontend build qua và 26 kiểm tra trình duyệt qua (16 ca tra cứu cũ + 10 ca bố cục tại 1440/1024/390px, không tràn ngang trang). Không thay đổi API hay nghiệp vụ.
-
-- Sửa link mở chi tiết và quay lại danh sách để giữ q/floor/status/page/size/sort, kể cả tải lại trang chi tiết.
-- Chủ hộ trên danh sách/chi tiết lấy từ người đại diện của hộ đang cư trú theo API hiện tại, không lấy apartments.owner_user_id cũ. Căn trống hoặc hộ INACTIVE không hiển thị người đại diện cũ thành chủ hộ hiện tại.
-- Bỏ hướng dẫn tạo/gán OWNER đã ngừng; dẫn người dùng tiếp nhận tại phần Hộ gia đình. Xóa lỗi lọc tầng cũ khi chuyển URL/bộ lọc.
-- Không sửa backend, schema hoặc dữ liệu. Mã CH tự sinh, tầng 1–100, owner/payer/status còn là mô hình cũ, sẽ xử lý ở các phần kế tiếp. Thêm/sửa sẽ kiểm tra cùng P06.02 để áp dụng mã phòng thực tế và tầng 1–30.
-
-**Cách test tại http://127.0.0.1:5173/apartments:**
-
-1. Dùng ADMIN/STAFF tìm mã căn, lọc tầng, chọn sắp xếp và số bản ghi/trang. Nếu đủ dữ liệu, chuyển sang trang 2; bấm mã căn hoặc Chi tiết rồi bấm “Danh sách căn hộ”: phải giữ nguyên bộ lọc, thứ tự và trang. F5 trang chi tiết rồi quay lại vẫn phải giữ.
-2. Căn đã có hộ ACTIVE: tên/số chủ hộ phải khớp người đại diện trong chi tiết hộ. Căn trống không hiện chủ hộ cũ hoặc hướng dẫn gán OWNER.
-3. Tìm mã không tồn tại phải hiện danh sách rỗng. Nhập tầng 0 phải báo lỗi. Xóa bộ lọc phải đưa về danh sách mặc định.
-4. Mở `/apartments/999999999` khi ID không tồn tại: phải hiện “Không tìm thấy căn hộ”, vẫn có link quay lại.
-
-**Kiểm chứng:** 14 test ApartmentIntegrationTest qua; frontend production build qua; 16 kiểm tra Chrome qua trên React/router/component thật với API đọc giả lập (bao gồm lỗi mạng, thử lại, tải, rỗng, URL trang vượt giới hạn). Chưa kiểm tra lại ghi dữ liệu/thêm/sửa trong đợt nhỏ này. Bằng chứng ở docs/TESTING.md.
+1. **ADMIN (`admin`):** vào Căn hộ → kiểm tra danh sách chỉ còn cột `Mã căn hộ`, `Tầng`, `Diện tích`, `Tình trạng ở`, `Chủ hộ đang cư trú`, `Thao tác` (không còn người chịu phí / trạng thái ngừng dùng / gắn chủ hộ). Bấm **Thêm căn hộ**: nhập mã trùng `CH-000001` (kể cả viết thường `ch-000001`) phải báo trùng mã; nhập tầng `0` hoặc `31`, diện tích `0` hoặc `-5` hoặc quá 2 chữ số thập phân phải báo lỗi. Tạo căn hợp lệ (ví dụ `A101`, tầng `10`, `72.50`) → hiển thị badge `Còn trống`. Thử lọc `Tình trạng ở = Còn trống / Có hộ đang ở`, lọc tầng, giữ ngữ cảnh khi vào chi tiết và bấm quay lại. Mở **Sửa** căn hộ để đổi mã/tầng/diện tích và kiểm tra lưu đúng.
+2. **STAFF (`staff`):** kiểm tra thấy đủ nút **Thêm căn hộ** và **Sửa** trên danh sách/chi tiết; thử thêm căn mới hoặc sửa diện tích căn trống vừa tạo phải lưu thành công; thử lọc/tra cứu và vào chi tiết căn hộ có hộ `HG-000001` phải xem được thành viên (và có thể click sang Hộ gia đình).
+3. **RESIDENT (`chuho1`):** đăng nhập và kiểm tra sidebar có mục **Căn hộ** → mở ra chỉ thấy đúng 1 căn hộ của hộ `HG-000001` (không có nút Thêm/Sửa, không có bộ lọc toàn tòa nhà, mã hộ chỉ hiển thị text không dẫn sang route `/households/:id`). Vào chi tiết căn hộ xem thông tin phòng và thành viên; tự sửa URL trên thanh địa chỉ sang `/apartments/<id_căn_trống_vừa_tạo>` hoặc `/apartments/999999999` → phải hiện thông báo không có quyền xem căn hộ này. Thử gửi POST/PUT sang `/api/apartments` phải bị từ chối `403`.
 
 - [x] **P06.01 — BE/FE:** Danh sách/chi tiết, tìm kiếm/lọc/phân trang và thêm/sửa căn hộ theo mô hình hiện tại.
-- [ ] **P06.02 — BE/FE:** Tạo căn hộ với mã phòng thực tế, tầng 1–30 và diện tích dương; thống nhất quy tắc sửa mã và bảo vệ lịch sử liên quan.
-- [ ] **P06.03 — DB/BE:** Bỏ mô hình owner/payer/status trên căn hộ theo spec; sao lưu và đối chiếu dữ liệu trước khi bỏ cột/API cũ.
-- [ ] **P06.04 — DB/BE:** Tính VACANT/OCCUPIED từ hộ chưa có move_out_date; không lưu thêm cột trạng thái trùng lặp. Tích hợp sau P07.02.
-- [ ] **P06.05 — BE/FE:** ADMIN/STAFF thêm/sửa/tra cứu; RESIDENT chỉ xem căn của hộ mình; bỏ giao diện gắn OWNER/ngừng quản lý căn hộ.
-- [ ] **P06.06 — QA:** Mã trùng, tầng sai, diện tích sai, dữ liệu cũ ngoài giới hạn, truy cập căn khác và chống xóa căn có lịch sử.
+- [x] **P06.02 — BE/FE:** Tạo căn hộ với mã phòng thực tế, tầng 1–30 và diện tích dương; thống nhất quy tắc sửa mã và bảo vệ lịch sử liên quan (`docs/API.md`).
+- [x] **P06.03 — DB/BE:** Bỏ mô hình owner/payer/status trên căn hộ theo spec; đã sao lưu `bluemoon`, xóa bản ghi test `CH-000002` và chuẩn hóa schema/V12.
+- [x] **P06.04 — DB/BE:** Đóng gói tính `VACANT`/`OCCUPIED` tại một điểm dùng chung dựa trên hộ `ACTIVE`, trả `household: null` khi trống; sẵn sàng chuyển sang `move_out_date IS NULL` sau `P07.02`.
+- [x] **P06.05 — BE/FE:** ADMIN/STAFF thêm/sửa/tra cứu; RESIDENT chỉ xem căn của hộ mình; bỏ giao diện gắn OWNER/ngừng quản lý/chịu phí căn hộ.
+- [x] **P06.06 — QA:** Đã kiểm thử tự động mã trùng, tầng `1–30`, diện tích `DECIMAL(10,2)`, trường cũ bị từ chối, quyền 3 role (kể cả RESIDENT truy cập căn khác/hộ INACTIVE) và chống xóa căn.
 
 Xong khi: căn hộ tồn tại độc lập, không cần người chịu phí/tài khoản lúc tạo và dùng đúng giới hạn 30 tầng.
 
 ### Phase 7 — Hộ, nhân khẩu và vòng đời cư trú
 
 - [ ] **P07.01 — DB/BE:** Chốt thiết kế chuyển đổi households/residents theo spec; khảo sát dữ liệu cũ, liên kết tài khoản, HEAD, ngày đến/đi và CCCD. Xuất các dòng cần xác nhận. Đây là task mở đầu, có thể làm trước khi đóng Phase 5–6.
+  - **Kết quả khảo sát chỉ đọc `P07.01` trên database `bluemoon` (01/12/2026):**
+    - `apartments`: sau sao lưu và xóa bản ghi test `id = 2` (`CH-000002`, tầng 32), còn 1 căn hộ `id = 1` (`code = CH-000001`, `floor = 1`, `area = 36.00`).
+    - `households`: 1 hộ (`id = 1`, `code = HG-000001`, `apartment_id = 1`, `user_id = 3`, `representative_resident_id = 1`, `status = ACTIVE`, `move_in_date = NULL`, `note = 'hộ mẫu'`, `created_at = 2026-11-30 14:36:17`). `0` hộ `INACTIVE`, `0` hộ thiếu `user_id`/`apartment_id`/`representative_resident_id`. **Lưu ý cho `P07.02`:** `HG-000001` đang có `move_in_date = NULL`, dự kiến backfill bằng `DATE(created_at) = 2026-11-30` trước khi đặt `move_in_date NOT NULL` và bổ sung `move_out_date`.
+    - `residents`: 2 nhân khẩu thuộc `household_id = 1`, đều `status = RESIDING` và đều có `date_of_birth`: `id = 1` (`Nguyễn Văn A`, `2026-11-20`, `MALE`, `HEAD`, `phone = 0340934943`, `national_id = 48932984932`) và `id = 2` (`Nguyễn Văn Dũng`, `2026-10-29`, `MALE`, `Vợ`, `phone = 0858347373`, `national_id = 0093929349`). `0` nhân khẩu mồ côi, `0` hộ có số `HEAD` đang cư trú khác `1`, `0` trùng lặp `national_id`. **Lưu ý cho `P07.02`:** đối chiếu đúng tên cột hiện tại `date_of_birth`, `national_id`, `status` khi viết migration chuyển đổi.
+    - `legacy_contact_archive`: 1 bản ghi (`RESIDENT id = 1`, email `adjs@gmail.com`, phone `0340934943`).
+    - `users`: 3 tài khoản đều `active = 1`, đúng 3 role (`1: admin/ADMIN`, `2: staff/STAFF`, `3: chuho1/RESIDENT`, `email/phone = NULL`).
 - [ ] **P07.02 — DB/BE:** Migration mô hình mỗi đợt cư trú: move_in_date/move_out_date, unique hộ hiện tại/căn hộ, tài khoản hộ và các constraint; bỏ liên kết/cột đại diện/mã hộ dư sau chuyển đổi an toàn.
 - [x] **P07.03 — BE/FE:** Tiếp nhận tạo RESIDENT–hộ–HEAD trong cùng transaction; chống hai người tiếp nhận cùng căn hộ.
 - [x] **P07.04 — BE/FE:** Danh sách/chi tiết hộ, thành viên, tìm kiếm và chỉnh sửa bởi quản trị theo mô hình hiện tại.
@@ -350,7 +347,7 @@ Xong khi: các chức năng trong phạm vi v1.0 đạt tiêu chí spec và có 
 |---|---|---|---|---|---|
 | A — Thiết kế chuyển đổi | P07.01, chuẩn bị P05.03/P06.03/P07.02 | DB + BE | Danh sách dữ liệu lệch, mapping, DTO mới, kế hoạch migration có backup | Chưa giao | Chưa bắt đầu |
 | B — Quyền tài khoản | P05.03–P05.07 | BE + FE + QA | 3 role, STAFF chỉ quản lý cư dân, bảo vệ khóa hộ đang cư trú | Codex theo yêu cầu | Đã sửa/kiểm chứng; chờ chủ dự án test |
-| C — Căn hộ | P06.02–P06.06 | BE + FE + QA | Theo hợp đồng A/B; OCCUPIED tích hợp sau P07.02 | Chưa giao | Có thể chuẩn bị form/ca kiểm thử |
+| C — Căn hộ | P06.02–P06.06 | BE + FE + QA | Căn hộ độc lập 6 cột, tầng 1–30, quyền ADMIN/STAFF/RESIDENT | Codex theo yêu cầu | Đã triển khai P06.02–P06.06; chờ chủ dự án nghiệm thu |
 | D — Hộ và vòng đời | P07.02, P07.07–P07.13 | DB + BE + FE | Theo A và tích hợp B/C; service/events dùng lại cho yêu cầu | Chưa giao | Chưa bắt đầu |
 | E — Khoản phí | P09.01–P09.04 | DB + BE + FE | Có thể song song B–D khi quyền/DTO đã chốt | Chưa giao | Chưa bắt đầu |
 | F — Kiểm thử hồi quy | P05.07, P06.06, P07.13, P16.02 phần liên quan | QA + FE | Chuẩn bị dữ liệu/ca kiểm thử ngay, nghiệm thu khi tích hợp | Chưa giao | Chưa bắt đầu |

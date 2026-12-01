@@ -23,7 +23,7 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
     @Query("select r from Resident r where r.id = :id")
     Optional<Resident> findLockedById(@Param("id") Long id);
 
-    @Query("select r from Resident r left join fetch r.household h left join fetch h.apartment a left join fetch a.owner left join fetch h.representative where r.id = :id")
+    @Query("select r from Resident r left join fetch r.household h left join fetch h.apartment a left join fetch h.representative where r.id = :id")
     Optional<Resident> findDetailedById(@Param("id") Long id);
 
     @Query("select r from Resident r where r.household.id = :householdId and r.status <> com.bluemoon.modules.resident.entity.ResidentStatus.MOVED_OUT order by r.id asc")
@@ -43,8 +43,7 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
             + "or lower(coalesce(a.code, '')) like :pattern escape '!') "
             + "and (:apartmentId is null or a.id = :apartmentId) "
             + "and (:householdId is null or h.id = :householdId) "
-            + "and (:status is null or r.status = :status) "
-            + "and (:ownerId is null or a.owner.id = :ownerId)",
+            + "and (:status is null or r.status = :status)",
             countQuery = "select count(r) from Resident r left join r.household h left join h.apartment a where "
             + "(:pattern is null or lower(r.fullName) like :pattern escape '!' "
             + "or lower(coalesce(r.phone, '')) like :pattern escape '!' "
@@ -53,8 +52,7 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
             + "or lower(coalesce(a.code, '')) like :pattern escape '!') "
             + "and (:apartmentId is null or a.id = :apartmentId) "
             + "and (:householdId is null or h.id = :householdId) "
-            + "and (:status is null or r.status = :status) "
-            + "and (:ownerId is null or a.owner.id = :ownerId)")
+            + "and (:status is null or r.status = :status)")
     Page<Resident> search(@Param("pattern") String pattern, @Param("apartmentId") Long apartmentId,
             @Param("householdId") Long householdId, @Param("status") ResidentStatus status,
             @Param("ownerId") Long ownerId, Pageable pageable);

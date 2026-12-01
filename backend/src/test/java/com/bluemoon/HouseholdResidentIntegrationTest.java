@@ -76,10 +76,10 @@ class HouseholdResidentIntegrationTest {
         jdbc.update("delete from users where left(username, ?) = ?", prefix.length(), prefix);
     }
 
-    private Long insertApartment(String suffix, int floor, String area, String status, Long ownerUserId) {
+    private Long insertApartment(String suffix, int floor, String area) {
         String code = prefix + suffix;
-        jdbc.update("insert into apartments (code,floor,area,status,owner_user_id,created_at,updated_at) values (?,?,?,?,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",
-                code, floor, new BigDecimal(area), status, ownerUserId);
+        jdbc.update("insert into apartments (code,floor,area,created_at,updated_at) values (?,?,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",
+                code, floor, new BigDecimal(area));
         return jdbc.queryForObject("select id from apartments where code=?", Long.class, code);
     }
 
@@ -135,14 +135,13 @@ class HouseholdResidentIntegrationTest {
 
     @Test
     void createsHouseholdWithThreeMembersAndSyncsApartmentAndResidentLists() throws Exception {
-        Long ownerId = createOwner("ownerA");
-        Long aptId = insertApartment("A101", 1, "70.25", "ACTIVE", ownerId);
+        Long aptId = insertApartment("A101", 1, "70.25");
 
-        // Verify vacant active apartment appears in candidates
+        // Verify vacant apartment appears in candidates
         mvc.perform(get("/api/households/apartment-candidates").session(admin).param("q", prefix + "A101"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.items[0].owner.id").value(ownerId.toString()));
+                .andExpect(jsonPath("$.items[0].id").value(aptId.toString()));
 
         // Create household with representative (auto-generated code if omitted)
         String natId1 = prefix.substring(0, 8) + "0001";
@@ -225,15 +224,9 @@ class HouseholdResidentIntegrationTest {
         mvc.perform(get("/api/apartments/" + aptId).session(staff))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.occupied").value(true))
+                .andExpect(jsonPath("$.occupancyStatus").value("OCCUPIED"))
                 .andExpect(jsonPath("$.household.id").value(hhId.toString()))
                 .andExpect(jsonPath("$.household.members.length()").value(4));
-
-        // Copy representative to apartment payer
-        write(admin, post("/api/apartments/" + aptId + "/copy-representative-payer"), Map.of())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.payerName").value("Nguyễn Văn An"))
-                .andExpect(jsonPath("$.payerPhone").value("0901234567"))
-                .andExpect(jsonPath("$.billingReady").value(true));
 
         // Resident list filters and wildcard escaping
         mvc.perform(get("/api/residents").session(staff).param("householdId", hhId.toString()).param("status", "TEMPORARY_ABSENT"))
@@ -251,7 +244,7 @@ class HouseholdResidentIntegrationTest {
 
     @Test
     void rollsBackHouseholdCreationWhenFailureOccursMidTransaction() throws Exception {
-        Long aptId = insertApartment("RB1", 2, "65.00", "ACTIVE", null);
+        Long aptId = insertApartment("RB1", 2, "65.00");
 
         // 1. Validation error on representative leaves 0 households
         Map<String, Object> futureDobPayload = householdPayload("RBFAIL1", aptId, "Người Sai Ngày", null, null);
@@ -287,15 +280,8 @@ class HouseholdResidentIntegrationTest {
     }
 
     @Test
-    void preventsTwoHouseholdsInSameApartmentIncludingInactiveAndConcurrent() throws Exception {
-        Long activeAptId = insertApartment("DUP1", 3, "80.00", "ACTIVE", null);
-        Long inactiveAptId = insertApartment("INACT", 3, "80.00", "INACTIVE", null);
-
-        // Cannot create household in INACTIVE apartment
-        write(admin, post("/api/households"), householdPayload("H_INACT", inactiveAptId, "Người Ở Tạm", null, null))
-                .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value("APARTMENT_INACTIVE"));
-        assertThat(households.existsByApartmentId(inactiveAptId)).isFalse();
+    void preventsTwoHouseholdsInSameApartmentIncludingConcurrent() throws Exception {
+        Long activeAptId = insertApartment("DUP1", 3, "80.00");
 
         // Create first household
         write(admin, post("/api/households"), householdPayload("H_FIRST", activeAptId, "Chủ Thứ Nhất", "0900000001", null))
@@ -307,7 +293,7 @@ class HouseholdResidentIntegrationTest {
                 .andExpect(jsonPath("$.code").value("HOUSEHOLD_APARTMENT_OCCUPIED"));
 
         // Concurrent creation race on a fresh vacant apartment: strictly 1 succeeds
-        Long raceAptId = insertApartment("RACE", 4, "75.00", "ACTIVE", null);
+        Long raceAptId = insertApartment("RACE", 4, "75.00");
         SessionUser adminUser = SessionUser.from(users.findByUsername("test_admin").orElseThrow());
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CountDownLatch ready = new CountDownLatch(2);
@@ -343,8 +329,8 @@ class HouseholdResidentIntegrationTest {
 
     @Test
     void changesRepresentativeWithinHouseholdAndRejectsInvalidCandidates() throws Exception {
-        Long apt1 = insertApartment("REP1", 5, "72.00", "ACTIVE", null);
-        Long apt2 = insertApartment("REP2", 5, "72.00", "ACTIVE", null);
+        Long apt1 = insertApartment("REP1", 5, "72.00");
+        Long apt2 = insertApartment("REP2", 5, "72.00");
 
         var hh1Res = write(admin, post("/api/households"), householdPayload("HREP1", apt1, "Đại Diện Cũ", "0901111111", null))
                 .andExpect(status().isCreated()).andReturn();
@@ -403,8 +389,8 @@ class HouseholdResidentIntegrationTest {
 
     @Test
     void cannotChangeApartmentOrHouseholdViaNormalUpdateEndpoints() throws Exception {
-        Long apt1 = insertApartment("UPD1", 6, "70.00", "ACTIVE", null);
-        Long apt2 = insertApartment("UPD2", 6, "75.00", "ACTIVE", null);
+        Long apt1 = insertApartment("UPD1", 6, "70.00");
+        Long apt2 = insertApartment("UPD2", 6, "75.00");
 
         var hhRes = write(admin, post("/api/households"), householdPayload("HUPD1", apt1, "Trần Văn A", "0903333333", null))
                 .andExpect(status().isCreated()).andReturn();
@@ -456,9 +442,8 @@ class HouseholdResidentIntegrationTest {
     @Test
     void enforcesAdminStaffAndOwnerPermissionsAndRevocation() throws Exception {
         Long ownerAId = createOwner("ownerPermA");
-        Long ownerBId = createOwner("ownerPermB");
-        Long aptAId = insertApartment("PA", 7, "70.00", "ACTIVE", ownerAId);
-        Long aptBId = insertApartment("PB", 7, "70.00", "ACTIVE", ownerBId);
+        Long aptAId = insertApartment("PA", 7, "70.00");
+        Long aptBId = insertApartment("PB", 7, "70.00");
 
         var hhARes = write(admin, post("/api/households"), householdPayload("HPA", aptAId, "Chủ Hộ A", null, null))
                 .andExpect(status().isCreated()).andReturn();
@@ -485,7 +470,6 @@ class HouseholdResidentIntegrationTest {
         write(staff, put("/api/households/" + hhAId + "/representative"), Map.of("residentId", repAId)).andExpect(status().isForbidden());
         write(staff, post("/api/residents"), Map.of("householdId", hhAId, "fullName", "X", "relationship", "Con")).andExpect(status().isForbidden());
         write(staff, put("/api/residents/" + repAId), Map.of("fullName", "X", "relationship", "Chủ hộ")).andExpect(status().isForbidden());
-        write(staff, post("/api/apartments/" + aptAId + "/copy-representative-payer"), Map.of()).andExpect(status().isForbidden());
 
         // Resident portal is implemented through household identity in phases 6/7.
         mvc.perform(get("/api/households").session(ownerA)).andExpect(status().isForbidden());

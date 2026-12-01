@@ -17,7 +17,7 @@ public record HouseholdResponse(
         Instant createdAt,
         Instant updatedAt) {
 
-    public record ApartmentSummary(String id, String code, int floor, String status) {}
+    public record ApartmentSummary(String id, String code, int floor) {}
     public record RepresentativeSummary(String id, String fullName, String phone, String nationalId) {}
 
     public static HouseholdResponse from(Household household, long memberCount) {
@@ -29,7 +29,7 @@ public record HouseholdResponse(
                 household.getStatus().name(),
                 household.getMoveInDate(),
                 household.getNote(),
-                apt == null ? null : new ApartmentSummary(apt.getId().toString(), apt.getCode(), apt.getFloor(), apt.getStatus().name()),
+                apt == null ? null : new ApartmentSummary(apt.getId().toString(), apt.getCode(), apt.getFloor()),
                 rep == null ? null : new RepresentativeSummary(rep.getId().toString(), rep.getFullName(), rep.getPhone(), rep.getNationalId()),
                 memberCount,
                 household.getCreatedAt(),
