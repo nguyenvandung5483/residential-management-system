@@ -17,6 +17,11 @@ public interface HouseholdRepository extends JpaRepository<Household, Long> {
     @Query("select h from Household h join fetch h.apartment a join fetch h.user u where h.id = :id")
     Optional<Household> findByIdForUpdate(@Param("id") Long id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select h from Household h join fetch h.apartment a join fetch h.user u "
+            + "where h.id = (select r.household.id from Resident r where r.id = :residentId)")
+    Optional<Household> findByResidentIdForUpdate(@Param("residentId") Long residentId);
+
     @Query("select h from Household h join fetch h.apartment a join fetch h.user u where h.id = :id")
     Optional<Household> findByIdWithDetails(@Param("id") Long id);
 

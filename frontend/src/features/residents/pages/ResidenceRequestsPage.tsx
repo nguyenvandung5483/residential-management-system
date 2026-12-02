@@ -1,57 +1,52 @@
-import { ActionButton } from '../../../components/ui/ActionButton'
-import { ListPageLayout, DataTableCard, RowActions } from '../../../components/ui/ListPageLayout'
-import { PageHeader } from '../../../components/ui/PageHeader'
-import { Table } from '../../../components/ui/Table'
-import { Badge } from '../../../components/ui/Badge'
-import { Pagination } from '../../../components/ui/Pagination'
-import { Modal } from '../../../components/ui/Modal'
-import { AppIcon } from '../../../components/ui/AppIcon'
-import { REQUEST_LABELS, REQUEST_TONES } from '../ownRequests'
-import type { RequestStatus } from '../ownRequests'
-import { SelectControl } from '../../../components/ui/SelectControl'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
-import { api } from '../../../lib/api'
-import { formatDate } from '../../../lib/format'
-import { useAuth } from '../../auth/hooks/AuthProvider'
+import { useSearchParams } from 'react-router'
+import { ActionButton } from '../../../components/ui/ActionButton'
+import { AppIcon } from '../../../components/ui/AppIcon'
+import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
+import { DataTableCard, FilterBar, ListPageLayout, RowActions, SearchInput, StatCardGroup } from '../../../components/ui/ListPageLayout'
+import { Modal } from '../../../components/ui/Modal'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import { Pagination } from '../../../components/ui/Pagination'
+import { Select } from '../../../components/ui/Select'
+import { StatCard } from '../../../components/ui/StatCard'
+import { Table } from '../../../components/ui/Table'
+import { api, ApiError } from '../../../lib/api'
+import { formatDateTime } from '../../../lib/format'
+import { RequestDetailsBody } from '../components/OwnRequestDetails'
+import {
+  parseRequestPayload,
+  REQUEST_LABELS,
+  REQUEST_TONES,
+  REQUEST_TYPE_LABELS,
+  REQUEST_TYPE_TONES,
+} from '../ownRequests'
+import type { OwnRequest, RequestStatus, RequestType } from '../ownRequests'
 import { todayIsoVietnam } from '../types'
 
-type Details = {
-  fullName: string
-  birthDate: string | null
-  gender: string | null
-  relationship: string
-  identityNumber: string | null
-  dateOfBirth?: string | null
-  nationalId?: string | null
-}
-type Addition = { data: Details; phone: string | null; reason: string; startDate?: string; note?: string | null }
-type Request = { id: string; residentName: string; requestType?: string; data: string | Details | Addition; reason: string; status: string; reviewNote: string | null }
-type Member = { id: string; fullName: string }
-const fields: { key: 'fullName' | 'birthDate' | 'identityNumber' | 'relationship'; label: string; type?: string; max?: number }[] = [
-  { key: 'fullName', label: 'Họ và tên đề nghị', max: 120 },
-  { key: 'birthDate', label: 'Ngày sinh', type: 'date' },
-  { key: 'identityNumber', label: 'CCCD / Định danh', max: 20 },
-  { key: 'relationship', label: 'Quan hệ với chủ hộ', max: 60 },
-]
+const REQUEST_TYPES = Object.keys(REQUEST_TYPE_LABELS) as RequestType[]
 
 export function ResidenceRequestsPage() {
-  const { user } = useAuth()
-  const resident = user?.role === 'RESIDENT'
-  const [items, setItems] = useState<Request[]>([])
-  const [selectedRequest, setSelectedRequest] = useState<Request | null>(null)
-  const [members, setMembers] = useState<Member[]>([])
   const [params, setParams] = useSearchParams()
-  const selected = params.get('memberId') || ''
-  const adding = resident && params.get('action') === 'add-member'
-  const [phone, setPhone] = useState('')
-  const [startDate, setStartDate] = useState(todayIsoVietnam())
-  const [details, setDetails] = useState<Details | null>(null)
-  const [reason, setReason] = useState('')
-  const [notes, setNotes] = useState<Record<string, string>>({})
-  const [page, setPage] = useState(0)
+  const status = params.get('status') || ''
+  const requestType = params.get('requestType') || ''
+  const q = params.get('q') || ''
+  const page = Math.max(0, Number(params.get('page')) || 0)
+
+  const [queryInput, setQueryInput] = useState(q)
+  const [items, setItems] = useState<OwnRequest[]>([])
+  const [stats, setStats] = useState<Record<RequestStatus, number> | null>(null)
+  const [selectedRequest, setSelectedRequest] = useState<OwnRequest | null>(null)
+
+  const [reviewNote, setReviewNote] = useState('')
+  const [effectiveDate, setEffectiveDate] = useState('')
+  const [repUsername, setRepUsername] = useState('')
+  const [repPassword, setRepPassword] = useState('')
+  const [repEmail, setRepEmail] = useState('')
+  const [modalError, setModalError] = useState('')
+  const [modalFields, setModalFields] = useState<Record<string, string>>({})
+
   const [attempt, setAttempt] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -59,140 +54,392 @@ export function ResidenceRequestsPage() {
   const [busy, setBusy] = useState(false)
   const sending = useRef(false)
 
+  useEffect(() => { setQueryInput(q) }, [q])
+
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true); setError('')
-    api<Request[]>(`/residence-requests?page=${page}`, { signal: controller.signal })
-      .then(data => { if (!controller.signal.aborted) setItems(data) })
-      .catch(cause => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Không tải được yêu cầu.') })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
-    if (resident) api<Member[]>('/household-contacts', { signal: controller.signal })
-      .then(data => { if (!controller.signal.aborted) setMembers(data) })
-      .catch(cause => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Không tải được thành viên.') })
-    return () => controller.abort()
-  }, [resident, page, attempt])
-
-  useEffect(() => {
-    setDetails(null)
-    setReason('')
-    setPhone('')
-    setStartDate(todayIsoVietnam())
-    if (adding) { setDetails({ fullName: '', birthDate: null, gender: null, relationship: '', identityNumber: null }); return }
-    if (!selected || !resident) return
-    const controller = new AbortController()
-    api<Details>(`/residence-requests/members/${selected}`, { signal: controller.signal })
-      .then(data => {
-        if (!controller.signal.aborted) {
-          setDetails({
-            fullName: data.fullName,
-            birthDate: data.birthDate ?? data.dateOfBirth ?? null,
-            gender: data.gender ?? null,
-            relationship: data.relationship,
-            identityNumber: data.identityNumber ?? data.nationalId ?? null,
-          })
-        }
+    const listParams = new URLSearchParams({
+      status,
+      requestType,
+      q,
+      page: String(page),
+    })
+    Promise.all([
+      api<OwnRequest[]>(`/residence-requests?${listParams}`, { signal: controller.signal }),
+      api<Record<RequestStatus, number>>('/residence-requests/statistics', { signal: controller.signal }),
+    ])
+      .then(([listData, statData]) => {
+        if (controller.signal.aborted) return
+        setItems(listData)
+        setStats(statData)
       })
-      .catch(cause => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Không tải được hồ sơ.') })
+      .catch(cause => {
+        if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Không tải được yêu cầu.')
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [selected, resident, adding])
+  }, [status, requestType, q, page, attempt])
 
-  async function write(path: string, body: unknown, method: 'POST' | 'PUT' = 'PUT') {
-    if (sending.current) return
-    sending.current = true
-    setBusy(true); setError(''); setNotice('')
-    try {
-      const csrf = await api<{ headerName: string; token: string }>('/auth/csrf')
-      await api(path, { method, headers: { [csrf.headerName]: csrf.token }, body: JSON.stringify(body) })
-      setSelectedRequest(null)
-      setNotice('Đã lưu yêu cầu.'); setAttempt(value => value + 1)
-      if (path === '/residence-requests/add-member') { setParams({}); setDetails(null) }
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Không lưu được yêu cầu.') }
-    finally { sending.current = false; setBusy(false) }
+  function updateFilters(patch: Record<string, string>) {
+    const next = new URLSearchParams(params)
+    for (const [k, v] of Object.entries(patch)) {
+      if (v) next.set(k, v)
+      else next.delete(k)
+    }
+    if (!('page' in patch)) next.delete('page')
+    setParams(next)
   }
 
-  function change(field: keyof Details, value: string) {
-    setDetails(current => current ? { ...current, [field]: value || null } : null)
-  }
-
-  function submitPayload() {
-    if (!details) return null
-    return {
-      fullName: details.fullName.trim(),
-      birthDate: details.birthDate,
-      gender: details.gender,
-      relationship: details.relationship,
-      identityNumber: details.identityNumber?.trim() || null,
+  function openReview(item: OwnRequest) {
+    setSelectedRequest(item)
+    setReviewNote('')
+    setRepUsername('')
+    setRepPassword('')
+    setRepEmail('')
+    setModalError('')
+    setModalFields({})
+    const parsed = parseRequestPayload(item)
+    if (parsed.moveOutHousehold) {
+      setEffectiveDate(parsed.moveOutHousehold.moveOutDate || todayIsoVietnam())
+    } else if (parsed.changeRepresentative) {
+      setEffectiveDate(parsed.changeRepresentative.effectiveDate || todayIsoVietnam())
+    } else if (parsed.removeMember) {
+      setEffectiveDate(parsed.removeMember.effectiveDate || todayIsoVietnam())
+    } else {
+      setEffectiveDate('')
     }
   }
 
-  return <ListPageLayout>
-    <PageHeader title="Yêu cầu nhân khẩu" description="Kiểm tra thông tin đề nghị trước khi xét duyệt." />
-    {notice && <p className="profile-success" role="status">{notice}</p>}
-    {resident && error && <p className="login-error" role="alert">{error}</p>}
-    {resident && <section className="panel"><div className="panel-heading"><h2>{adding ? 'Đề nghị thêm thành viên vào hộ' : 'Cập nhật thông tin thành viên'}</h2><Link className="apartment-link" to="/profile"><AppIcon name="back" />Hồ sơ cá nhân</Link></div>
-      {!adding && <><div className="profile-actions"><Button disabled={busy} onClick={() => { setError(''); setNotice(''); setParams({ action: 'add-member' }) }}><AppIcon name="addMember" />Thêm thành viên</Button></div>
-      <div className="ui-field"><label htmlFor="request-member">Thành viên</label><SelectControl id="request-member" className="ui-input" disabled={busy} value={selected} onChange={event => { setError(''); setParams(event.target.value ? { memberId: event.target.value } : {}) }}>
-        <option value="">Chọn thành viên</option>{members.map(member => <option key={member.id} value={member.id}>{member.fullName}</option>)}
-      </SelectControl></div></>}
-      {adding && <p className="description">Thành viên chỉ được thêm chính thức sau khi Ban quản trị duyệt. Không tạo tài khoản đăng nhập cho thành viên mới.</p>}
-      {details && <form className="profile-fields" onSubmit={event => {
-        event.preventDefault()
-        const normalized = submitPayload()
-        if (!normalized) return
-        void write(
-          adding ? '/residence-requests/add-member' : '/residence-requests',
-          adding
-            ? { reason: reason.trim(), data: normalized, phone: phone.trim() || null, startDate }
-            : { residentId: Number(selected), reason: reason.trim(), data: normalized },
-          'POST',
-        )
-      }}>
-        {fields.map(field => <Input key={field.key} id={`request-${field.key}`} label={field.label} type={field.type || 'text'} value={details[field.key] || ''} maxLength={field.max}
-          required={field.key === 'fullName' || field.key === 'relationship' || field.key === 'birthDate'}
-          readOnly={field.key === 'relationship' && details.relationship === 'HEAD'} disabled={busy} onChange={event => change(field.key, event.target.value)} />)}
-        <div className="ui-field"><label htmlFor="request-gender">Giới tính *</label><SelectControl id="request-gender" className="ui-input" required value={details.gender || ''} disabled={busy} onChange={event => change('gender', event.target.value)}><option value="">Chọn giới tính</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option><option value="OTHER">Khác</option></SelectControl></div>
-        {adding && <Input id="request-startDate" label="Ngày bắt đầu sinh sống *" type="date" required max={todayIsoVietnam()} value={startDate} disabled={busy} onChange={event => setStartDate(event.target.value)} />}
-        {adding && <Input id="request-phone" label="Số điện thoại thành viên" type="tel" maxLength={20} value={phone} disabled={busy} onChange={event => setPhone(event.target.value)} />}
-        <Input id="request-reason" label={adding ? 'Lý do thêm thành viên' : 'Lý do thay đổi'} value={reason} required maxLength={500} disabled={busy} onChange={event => setReason(event.target.value)} />
-        <div className="profile-actions">{adding && <Button variant="secondary" disabled={busy} onClick={() => setParams({})}>Hủy</Button>}<Button type="submit" busy={busy}>Gửi Ban quản trị xét duyệt</Button></div>
-      </form>}
-    </section>}
-    <DataTableCard title={resident ? 'Yêu cầu của bạn' : 'Danh sách yêu cầu'}>
-      <Table caption="Danh sách yêu cầu nhân khẩu" rows={items} rowKey={item => item.id}
-        loading={loading} error={error} onRetry={() => setAttempt(value => value + 1)} columns={[
-          { key: 'id', title: 'Mã yêu cầu', render: item => <strong>#{item.id}</strong> },
-          { key: 'name', title: 'Thành viên', render: item => <strong className="ui-row-name">{item.residentName || '—'}</strong> },
-          { key: 'type', title: 'Loại yêu cầu', render: item => item.requestType === 'ADD_RESIDENT' ? 'Thêm thành viên' : 'Cập nhật nhân khẩu' },
-          { key: 'status', title: 'Trạng thái', render: item => <Badge tone={REQUEST_TONES[item.status as RequestStatus] || 'neutral'}>{REQUEST_LABELS[item.status as RequestStatus] || item.status}</Badge> },
-          { key: 'actions', title: 'Thao tác', render: item => <RowActions><ActionButton action="view" variant="secondary" aria-label={`Chi tiết yêu cầu #${item.id}`} onClick={() => { setError(''); setSelectedRequest(item) }}>Chi tiết</ActionButton></RowActions> },
-        ]} />
-      {!loading && !error && (!!items.length || page > 0) && <Pagination page={page + 1} pageSize={20} itemCount={items.length} hasNext={items.length === 20} disabled={busy} onPageChange={next => setPage(next - 1)} />}
-    </DataTableCard>
-    {selectedRequest && (() => {
-        const item = selectedRequest
-        const payload = typeof item.data === 'string' ? JSON.parse(item.data) as Details | Addition : item.data
-        const raw = 'data' in payload ? payload.data : payload
-        const data: Details = {
-          fullName: raw.fullName,
-          birthDate: raw.birthDate ?? raw.dateOfBirth ?? null,
-          gender: raw.gender ?? null,
-          relationship: raw.relationship,
-          identityNumber: raw.identityNumber ?? raw.nationalId ?? null,
+  async function submitDecision(approved: boolean) {
+    if (!selectedRequest || sending.current) return
+    setModalError(''); setModalFields({})
+
+    if (!approved && !reviewNote.trim()) {
+      setModalFields({ note: 'Vui lòng nhập lý do từ chối.' })
+      return
+    }
+
+    if (approved && selectedRequest.requestType === 'CHANGE_REPRESENTATIVE') {
+      const next: Record<string, string> = {}
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$/.test(repUsername.trim())) {
+        next['account.username'] = 'Tên đăng nhập gồm 3–64 chữ/số hoặc dấu . _ -; bắt đầu bằng chữ/số.'
+      }
+      if (repPassword.length < 6) {
+        next['account.password'] = 'Mật khẩu cần ít nhất 6 ký tự.'
+      }
+      if (Object.keys(next).length) {
+        setModalFields(next)
+        return
+      }
+    }
+
+    sending.current = true
+    setBusy(true); setNotice('')
+    try {
+      const csrf = await api<{ headerName: string; token: string }>('/auth/csrf')
+      const body: Record<string, unknown> = {
+        approved,
+        note: reviewNote.trim() || null,
+      }
+      if (approved && effectiveDate) {
+        body.effectiveDate = effectiveDate
+      }
+      if (approved && selectedRequest.requestType === 'CHANGE_REPRESENTATIVE') {
+        body.account = {
+          username: repUsername.trim(),
+          password: repPassword,
+          email: repEmail.trim() || null,
         }
-        return <Modal open title={`Yêu cầu #${item.id}`} busy={busy} onClose={() => setSelectedRequest(null)}>
-          <Badge tone={REQUEST_TONES[item.status as RequestStatus] || 'neutral'}>{REQUEST_LABELS[item.status as RequestStatus] || item.status}</Badge>
-          <p>{item.requestType === 'ADD_RESIDENT' ? 'Thêm thành viên' : 'Cập nhật nhân khẩu'}: {item.residentName}</p>
-          <p>Lý do: {item.reason || '—'}</p>
-          {error && <p className="login-error" role="alert">{error}</p>}
-          <dl className="account-details">{fields.map(field => <div key={field.key}><dt>{field.label}</dt><dd>{field.key === 'birthDate' ? formatDate(data.birthDate) : field.key === 'relationship' && data.relationship === 'HEAD' ? 'Chủ hộ' : data[field.key] || 'Chưa có'}</dd></div>)}
-            <div><dt>Giới tính</dt><dd>{data.gender === 'MALE' ? 'Nam' : data.gender === 'FEMALE' ? 'Nữ' : data.gender === 'OTHER' ? 'Khác' : 'Chưa có'}</dd></div>
-            {'data' in payload && <><div><dt>Số điện thoại</dt><dd>{payload.phone || 'Chưa có'}</dd></div><div><dt>Ngày bắt đầu sinh sống</dt><dd>{formatDate(payload.startDate)}</dd></div><div><dt>Ghi chú</dt><dd>{payload.note || 'Không có'}</dd></div></>}</dl>
-          {item.reviewNote && <p>Ý kiến Ban quản trị: {item.reviewNote}</p>}
-          {item.status === 'PENDING' && (resident ? <ActionButton action="cancel" disabled={busy} onClick={() => void write(`/residence-requests/${item.id}/cancel`, {})}>Hủy yêu cầu</ActionButton> : <>
-            <Input id={`review-note-${item.id}`} label="Ý kiến / lý do từ chối" maxLength={500} value={notes[item.id] || ''} disabled={busy} onChange={event => setNotes(current => ({ ...current, [item.id]: event.target.value }))} />
-            <div className="profile-actions"><ActionButton action="approve" disabled={busy} onClick={() => void write(`/residence-requests/${item.id}/review`, { approved: true, note: notes[item.id] || null })}>Duyệt</ActionButton><ActionButton action="reject" variant="secondary" disabled={busy || !notes[item.id]?.trim()} onClick={() => void write(`/residence-requests/${item.id}/review`, { approved: false, note: notes[item.id] })}>Từ chối</ActionButton></div>
-          </>)}
+      }
+      await api(`/residence-requests/${selectedRequest.id}/review`, {
+        method: 'PUT',
+        headers: { [csrf.headerName]: csrf.token },
+        body: JSON.stringify(body),
+      })
+      setSelectedRequest(null)
+      setNotice(approved ? 'Đã phê duyệt yêu cầu và ghi nhận biến động cư trú.' : 'Đã từ chối yêu cầu.')
+      setAttempt(value => value + 1)
+    } catch (cause) {
+      if (cause instanceof ApiError) {
+        setModalError(cause.message)
+        setModalFields(cause.fieldErrors)
+      } else {
+        setModalError(cause instanceof Error ? cause.message : 'Không xử lý được yêu cầu.')
+      }
+    } finally {
+      sending.current = false
+      setBusy(false)
+    }
+  }
+
+  const totalStats = stats ? Object.values(stats).reduce((sum, n) => sum + n, 0) : null
+  const hasFilters = Boolean(status || requestType || q)
+
+  return (
+    <ListPageLayout>
+      <PageHeader
+        title="Yêu cầu nhân khẩu"
+        description="Kiểm tra, đối chiếu và xét duyệt đề nghị thay đổi cư trú của hộ gia đình."
+      />
+      {notice && <p className="profile-success" role="status">{notice}</p>}
+
+      <StatCardGroup label="Thống kê yêu cầu" className="ui-stat-group--dense">
+        <StatCard
+          label="Tổng yêu cầu"
+          value={totalStats === null ? '—' : totalStats.toLocaleString('vi-VN')}
+          icon={<AppIcon name="requests" />}
+        />
+        {(Object.keys(REQUEST_LABELS) as RequestStatus[]).map(key => (
+          <StatCard
+            key={key}
+            label={REQUEST_LABELS[key]}
+            value={stats ? stats[key].toLocaleString('vi-VN') : '—'}
+            tone={REQUEST_TONES[key]}
+            icon={<AppIcon name={key === 'PENDING' ? 'history' : key === 'APPROVED' ? 'approve' : 'reject'} />}
+          />
+        ))}
+      </StatCardGroup>
+
+      <DataTableCard
+        title="Danh sách yêu cầu"
+        toolbar={
+          <FilterBar onSubmit={e => { e.preventDefault(); updateFilters({ q: queryInput.trim() }) }}>
+            <div className="ui-filter-fields">
+              <SearchInput
+                id="req-admin-search"
+                label="Tìm kiếm"
+                placeholder="Căn hộ, thành viên, người gửi, lý do…"
+                value={queryInput}
+                onChange={e => setQueryInput(e.target.value)}
+              />
+              <Select
+                id="req-admin-status"
+                label="Trạng thái"
+                value={status}
+                onChange={e => updateFilters({ status: e.target.value })}
+              >
+                <option value="">Tất cả trạng thái</option>
+                {(Object.keys(REQUEST_LABELS) as RequestStatus[]).map(key => (
+                  <option key={key} value={key}>{REQUEST_LABELS[key]}</option>
+                ))}
+              </Select>
+              <Select
+                id="req-admin-type"
+                label="Loại yêu cầu"
+                value={requestType}
+                onChange={e => updateFilters({ requestType: e.target.value })}
+              >
+                <option value="">Tất cả loại yêu cầu</option>
+                {REQUEST_TYPES.map(type => (
+                  <option key={type} value={type}>{REQUEST_TYPE_LABELS[type]}</option>
+                ))}
+              </Select>
+            </div>
+            <div className="ui-filter-actions">
+              <ActionButton action="search" type="submit" variant="secondary">Tìm kiếm</ActionButton>
+              {hasFilters && (
+                <ActionButton
+                  action="clearFilters"
+                  variant="secondary"
+                  onClick={() => { setQueryInput(''); setParams({}) }}
+                >
+                  Xóa lọc
+                </ActionButton>
+              )}
+            </div>
+          </FilterBar>
+        }
+      >
+        <Table
+          caption="Danh sách yêu cầu cư dân"
+          rows={items}
+          rowKey={item => item.id}
+          loading={loading}
+          error={error}
+          onRetry={() => setAttempt(value => value + 1)}
+          columns={[
+            { key: 'id', title: 'Mã', render: item => <strong>#{item.id}</strong> },
+            {
+              key: 'household',
+              title: 'Căn hộ / Chủ hộ',
+              render: item => (
+                <div>
+                  <strong>{item.apartmentCode || '—'}</strong>
+                  <div className="muted">{item.headName || item.requestedByName || '—'}</div>
+                </div>
+              ),
+            },
+            {
+              key: 'type',
+              title: 'Loại yêu cầu',
+              render: item => (
+                <Badge tone={REQUEST_TYPE_TONES[item.requestType] || 'neutral'}>
+                  {REQUEST_TYPE_LABELS[item.requestType] || item.requestType}
+                </Badge>
+              ),
+            },
+            {
+              key: 'name',
+              title: 'Đối tượng & Lý do',
+              render: item => (
+                <div>
+                  <strong className="ui-row-name">{item.residentName || 'Toàn hộ gia đình'}</strong>
+                  <div className="muted event-reason-cell">{item.reason}</div>
+                </div>
+              ),
+            },
+            {
+              key: 'createdAt',
+              title: 'Ngày gửi',
+              render: item => formatDateTime(item.createdAt),
+            },
+            {
+              key: 'status',
+              title: 'Trạng thái',
+              render: item => (
+                <Badge tone={REQUEST_TONES[item.status] || 'neutral'}>
+                  {REQUEST_LABELS[item.status] || item.status}
+                </Badge>
+              ),
+            },
+            {
+              key: 'actions',
+              title: 'Thao tác',
+              render: item => (
+                <RowActions>
+                  <ActionButton
+                    action="view"
+                    variant="secondary"
+                    aria-label={`Chi tiết yêu cầu #${item.id}`}
+                    onClick={() => openReview(item)}
+                  >
+                    {item.status === 'PENDING' ? 'Xem & duyệt' : 'Chi tiết'}
+                  </ActionButton>
+                </RowActions>
+              ),
+            },
+          ]}
+        />
+        {!loading && !error && (!!items.length || page > 0) && (
+          <Pagination
+            page={page + 1}
+            pageSize={20}
+            itemCount={items.length}
+            hasNext={items.length === 20}
+            disabled={busy}
+            onPageChange={next => updateFilters({ page: String(next - 1) })}
+          />
+        )}
+      </DataTableCard>
+
+      {selectedRequest && (
+        <Modal
+          open
+          title={`Yêu cầu #${selectedRequest.id}`}
+          busy={busy}
+          onClose={() => setSelectedRequest(null)}
+        >
+          <RequestDetailsBody request={selectedRequest} />
+          {modalError && <p className="login-error" role="alert">{modalError}</p>}
+
+          {selectedRequest.status === 'PENDING' ? (
+            <>
+              {(selectedRequest.requestType === 'REMOVE_RESIDENT'
+                || selectedRequest.requestType === 'CHANGE_REPRESENTATIVE'
+                || selectedRequest.requestType === 'MOVE_OUT_HOUSEHOLD') && (
+                <Input
+                  id="review-effective-date"
+                  label={
+                    selectedRequest.requestType === 'MOVE_OUT_HOUSEHOLD'
+                      ? 'Ngày chuyển đi thực tế xác nhận *'
+                      : 'Ngày hiệu lực xác nhận *'
+                  }
+                  type="date"
+                  value={effectiveDate}
+                  error={modalFields.effectiveDate || modalFields.moveOutDate}
+                  hint={
+                    selectedRequest.requestType === 'MOVE_OUT_HOUSEHOLD'
+                      ? 'Chỉ phê duyệt được khi ngày chuyển đi thực tế không ở tương lai.'
+                      : undefined
+                  }
+                  disabled={busy}
+                  onChange={e => setEffectiveDate(e.target.value)}
+                />
+              )}
+
+              {selectedRequest.requestType === 'CHANGE_REPRESENTATIVE' && (
+                <fieldset className="resident-form-group" disabled={busy}>
+                  <legend>Cấp tài khoản đăng nhập cho chủ hộ mới</legend>
+                  <div className="resident-form-grid">
+                    <Input
+                      id="review-rep-username"
+                      label="Tên đăng nhập mới *"
+                      maxLength={64}
+                      value={repUsername}
+                      error={modalFields['account.username']}
+                      onChange={e => setRepUsername(e.target.value)}
+                    />
+                    <Input
+                      id="review-rep-password"
+                      label="Mật khẩu khởi tạo *"
+                      type="password"
+                      maxLength={72}
+                      value={repPassword}
+                      error={modalFields['account.password']}
+                      onChange={e => setRepPassword(e.target.value)}
+                    />
+                    <Input
+                      id="review-rep-email"
+                      label="Email chủ hộ mới (tùy chọn)"
+                      type="email"
+                      maxLength={254}
+                      value={repEmail}
+                      error={modalFields['account.email']}
+                      onChange={e => setRepEmail(e.target.value)}
+                    />
+                  </div>
+                </fieldset>
+              )}
+
+              <Input
+                id={`review-note-${selectedRequest.id}`}
+                label="Ý kiến / lý do từ chối"
+                maxLength={500}
+                value={reviewNote}
+                error={modalFields.note}
+                disabled={busy}
+                onChange={e => setReviewNote(e.target.value)}
+              />
+
+              <div className="ui-modal-actions">
+                <Button variant="secondary" disabled={busy} onClick={() => setSelectedRequest(null)}>
+                  Đóng
+                </Button>
+                <ActionButton
+                  action="reject"
+                  variant="secondary"
+                  disabled={busy || !reviewNote.trim()}
+                  onClick={() => void submitDecision(false)}
+                >
+                  Từ chối
+                </ActionButton>
+                <ActionButton
+                  action="approve"
+                  disabled={busy}
+                  onClick={() => void submitDecision(true)}
+                >
+                  Duyệt yêu cầu
+                </ActionButton>
+              </div>
+            </>
+          ) : (
+            <div className="ui-modal-actions">
+              <Button onClick={() => setSelectedRequest(null)}>Đóng</Button>
+            </div>
+          )}
         </Modal>
-    })()}
-  </ListPageLayout>
+      )}
+    </ListPageLayout>
+  )
 }

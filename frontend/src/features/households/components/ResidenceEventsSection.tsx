@@ -7,14 +7,25 @@ import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
 import { Modal } from '../../../components/ui/Modal'
 import { PageState } from '../../../components/ui/PageState'
-import { EVENT_TYPE_LABELS, EVENT_TYPE_TONES, GENDER_LABELS } from '../../residents/types'
-import type { Gender, ResidenceEvent } from '../../residents/types'
+import {
+  EVENT_TYPE_LABELS,
+  EVENT_TYPE_TONES,
+  GENDER_LABELS,
+  REGISTRATION_TYPE_LABELS,
+} from '../../residents/types'
+import type { Gender, RegistrationType, ResidenceEvent } from '../../residents/types'
 
 const SNAPSHOT_LABELS: Record<string, string> = {
   residentId: 'Mã nhân khẩu',
   householdId: 'Mã hộ',
   apartmentId: 'Mã căn hộ',
   apartmentCode: 'Căn hộ',
+  registrationId: 'Mã đăng ký cư trú',
+  registrationType: 'Loại đăng ký',
+  status: 'Trạng thái',
+  startDate: 'Ngày bắt đầu',
+  endDate: 'Ngày kết thúc',
+  addressOrDestination: 'Địa chỉ / Nơi đến',
   fullName: 'Họ và tên',
   birthDate: 'Ngày sinh',
   gender: 'Giới tính',
@@ -39,11 +50,23 @@ const SNAPSHOT_LABELS: Record<string, string> = {
   memberCount: 'Số thành viên',
 }
 
+const REGISTRATION_STATUS_TEXT: Record<string, string> = {
+  ACTIVE: 'Đang mở',
+  ENDED: 'Đã kết thúc',
+  CANCELLED: 'Đã hủy',
+}
+
 function formatSnapshotValue(key: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return 'Không có'
   if (typeof value === 'boolean') return value ? 'Có / Đang hoạt động' : 'Không / Đã dừng'
   if (key === 'gender' && typeof value === 'string' && value in GENDER_LABELS) {
     return GENDER_LABELS[value as Gender]
+  }
+  if (key === 'registrationType' && typeof value === 'string' && value in REGISTRATION_TYPE_LABELS) {
+    return REGISTRATION_TYPE_LABELS[value as RegistrationType]
+  }
+  if (key === 'status' && typeof value === 'string' && value in REGISTRATION_STATUS_TEXT) {
+    return REGISTRATION_STATUS_TEXT[value]
   }
   if (key === 'relationship' && value === 'HEAD') return 'Chủ hộ'
   if ((key.endsWith('Date') || key === 'birthDate') && typeof value === 'string') {

@@ -1,5 +1,5 @@
--- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V15.
--- Backend dong goi file nay thanh Flyway baseline B15 khi build.
+-- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V17.
+-- Backend dong goi file nay thanh Flyway baseline B17 khi build.
 -- Dung cho database MOI. Database da co Flyway history tiep tuc dung migration nang cap.
 -- Khong import file nay len database dang co du lieu; khong chua seed tai khoan/du lieu ca nhan.
 -- Thiet ke muc tieu va cac module chua trien khai: BlueMoon_v1.0_Codex_Spec.md.
@@ -122,7 +122,7 @@ CREATE TABLE `residence_requests` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `household_id` bigint NOT NULL,
   `resident_id` bigint DEFAULT NULL,
-  `request_type` enum('UPDATE_RESIDENT','ADD_RESIDENT') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UPDATE_RESIDENT',
+  `request_type` enum('UPDATE_RESIDENT','ADD_RESIDENT','REMOVE_RESIDENT','CHANGE_REPRESENTATIVE','PERMANENT_RESIDENCE','TEMPORARY_RESIDENCE','TEMPORARY_ABSENCE','MOVE_OUT_HOUSEHOLD') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UPDATE_RESIDENT',
   `request_data` json NOT NULL,
   `before_snapshot` json NOT NULL,
   `reason` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -176,4 +176,28 @@ CREATE TABLE residence_events (
     CONSTRAINT ck_residence_events_subject CHECK (resident_id IS NOT NULL OR household_id IS NOT NULL OR apartment_id IS NOT NULL),
     INDEX ix_residence_events_household_date (household_id,effective_date),
     INDEX ix_residence_events_apartment_date (apartment_id,effective_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE residence_registrations (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    resident_id BIGINT NOT NULL,
+    household_id BIGINT NOT NULL,
+    registration_type ENUM('PERMANENT_RESIDENCE','TEMPORARY_RESIDENCE','TEMPORARY_ABSENCE') NOT NULL,
+    status ENUM('ACTIVE','ENDED','CANCELLED') NOT NULL DEFAULT 'ACTIVE',
+    start_date DATE NOT NULL,
+    end_date DATE NULL,
+    address_or_destination VARCHAR(255) NULL,
+    reason VARCHAR(500) NOT NULL,
+    registered_by BIGINT NOT NULL,
+    ended_by BIGINT NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    CONSTRAINT fk_reg_resident FOREIGN KEY (resident_id) REFERENCES residents(id),
+    CONSTRAINT fk_reg_household FOREIGN KEY (household_id) REFERENCES households(id),
+    CONSTRAINT fk_reg_registered_by FOREIGN KEY (registered_by) REFERENCES users(id),
+    CONSTRAINT fk_reg_ended_by FOREIGN KEY (ended_by) REFERENCES users(id),
+    CONSTRAINT ck_reg_dates CHECK (end_date IS NULL OR end_date >= start_date),
+    CONSTRAINT ck_reg_temp_end_date CHECK (registration_type = 'PERMANENT_RESIDENCE' OR end_date IS NOT NULL),
+    INDEX ix_reg_household_type_status (household_id, registration_type, status),
+    INDEX ix_reg_resident_type_status_dates (resident_id, registration_type, status, start_date, end_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -45,6 +45,14 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
           <NavLink className="sidebar-link" to={user?.role === 'RESIDENT' ? '/my-requests' : '/residence-requests'} aria-label={user?.role === 'RESIDENT' ? 'Yêu cầu của tôi' : 'Yêu cầu nhân khẩu'} title={user?.role === 'RESIDENT' ? 'Yêu cầu của tôi' : 'Yêu cầu nhân khẩu'}>
             <AppIcon name="requests" /><span className="sidebar-label">{user?.role === 'RESIDENT' ? 'Yêu cầu của tôi' : 'Yêu cầu nhân khẩu'}</span>
           </NavLink>}
+        {user?.role !== 'RESIDENT' && <>
+          <NavLink className="sidebar-link" to="/residence-registrations" aria-label="Đăng ký cư trú" title="Đăng ký cư trú">
+            <AppIcon name="registrations" /><span className="sidebar-label">Đăng ký cư trú</span>
+          </NavLink>
+          <NavLink className="sidebar-link" to="/residence-events" aria-label="Biến động cư trú" title="Biến động cư trú">
+            <AppIcon name="history" /><span className="sidebar-label">Biến động cư trú</span>
+          </NavLink>
+        </>}
       </nav>
       <div className="sidebar-bottom">
         <p className="sidebar-label">BlueMoon<br /><span>Hệ thống quản lý nội bộ</span></p>

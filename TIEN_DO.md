@@ -281,16 +281,16 @@ Xong khi: vòng đời cư trú hoạt động đúng spec (`V15` + BE + FE), c�
 
 ### Phase 8 — Yêu cầu, đăng ký và lịch sử cư trú
 
-- [x] **P08.01 — DB/BE/FE:** UPDATE_RESIDENT: gửi/xem/hủy, duyệt/từ chối, khóa yêu cầu, kiểm tra snapshot và quyền, không ghi đè phone mới.
-- [ ] **P08.02 — BE/FE:** ADD_RESIDENT/REMOVE_RESIDENT: thành viên chính thức chỉ thay đổi sau duyệt, không tạo tài khoản cho thành viên thường.
-  - [x] **P08.02a:** ADD_RESIDENT từ hồ sơ cư dân, danh sách yêu cầu, duyệt/từ chối/hủy và V13; đã kiểm chứng kỹ thuật, chờ chủ dự án kiểm tra.
-  - [ ] **P08.02b:** REMOVE_RESIDENT; lịch sử sự kiện theo nền tảng P07.07 khi triển khai, không coi cả P08.02 đã xong.
-- [ ] **P08.03 — BE/FE:** CHANGE_REPRESENTATIVE/MOVE_OUT_HOUSEHOLD: nối yêu cầu với các service Phase 7, kiểm tra lại dữ liệu khi duyệt.
-- [ ] **P08.04 — DB/BE:** residence_registrations cho thường trú/tạm trú/tạm vắng, khoảng ngày, actor và ngữ cảnh hộ/căn hộ tại thời điểm ghi nhận.
-- [ ] **P08.05 — BE/QA:** Chống chồng chéo không hợp lệ cùng loại; cho phép thường trú và tạm vắng đồng thời; tính hiệu lực theo ngày, không chỉ theo status.
-- [ ] **P08.06 — BE/FE:** Gửi/duyệt và ghi nhận/kết thúc đăng ký; người tạm trú mới được tạo nhân khẩu và đăng ký nguyên tử khi duyệt.
-- [ ] **P08.07 — BE/FE:** Trang đăng ký và lịch sử biến động, tìm/lọc/phân trang; nối mọi thay đổi đã duyệt vào residence_events.
-- [ ] **P08.08 — QA:** Hai nhân viên duyệt cùng lúc, yêu cầu cũ sau đổi chủ hộ/chuyển đi, từ chối/hủy, quyền đọc CCCD/ngày sinh/lịch sử.
+- [x] **P08.01 — DB/BE/FE:** UPDATE_RESIDENT: gửi/xem/hủy, duyệt/từ chối, khóa yêu cầu, kiểm tra snapshot và quyền, không ghi đè phone mới; đối chiếu trước/sau khi xét duyệt.
+- [x] **P08.02 — BE/FE:** ADD_RESIDENT/REMOVE_RESIDENT: thành viên chính thức chỉ thay đổi sau duyệt, không tạo tài khoản cho thành viên thường.
+  - [x] **P08.02a:** ADD_RESIDENT từ hồ sơ cư dân, danh sách yêu cầu, duyệt/từ chối/hủy và V13.
+  - [x] **P08.02b:** REMOVE_RESIDENT qua `/api/residence-requests/remove-member`, tự động đóng đăng ký tạm trú/tạm vắng còn mở khi duyệt và ghi sự kiện `MOVE_OUT`/`END_REGISTRATION`.
+- [x] **P08.03 — BE/FE:** CHANGE_REPRESENTATIVE/MOVE_OUT_HOUSEHOLD: nối yêu cầu với service Phase 7 (`HouseholdService.changeRepresentative`, `HouseholdService.moveOut`), cấp tài khoản chủ hộ mới khi duyệt, chặn duyệt trước ngày chuyển đi thực tế (`T14`), kiểm tra dữ liệu gốc trước khi duyệt.
+- [x] **P08.04 — DB/BE:** `V17__residence_registrations_and_requests.sql` & `B17__database.sql`: bảng `residence_registrations` cho thường trú/tạm trú/tạm vắng, ràng buộc `end_date >= start_date`, actor và ngữ cảnh hộ/căn hộ tại thời điểm ghi nhận.
+- [x] **P08.05 — BE/QA:** Khóa `Household -> Resident -> FOR UPDATE` chống chồng chéo `ACTIVE` cùng loại; cho phép `PERMANENT_RESIDENCE` và `TEMPORARY_ABSENCE` đồng thời (`T11`); tính `effectiveState` (`EFFECTIVE`/`UPCOMING`/`EXPIRED`/`ENDED`/`CANCELLED`) theo `asOfDate`.
+- [x] **P08.06 — BE/FE:** Gửi/duyệt yêu cầu đăng ký từ hộ gia đình và tạo/kết thúc trực tiếp từ `/residence-registrations`; người tạm trú mới được tạo nhân khẩu 12 số và đăng ký nguyên tử kèm `MOVE_IN` + `REGISTER_RESIDENCE`.
+- [x] **P08.07 — BE/FE:** Trang `/residence-registrations` và `/residence-events` (`GET /api/residence-registrations`, `GET /api/residence-events`) tìm/lọc/phân trang đầy đủ theo BlueMoon Modern UI; nối toàn bộ thay đổi đã duyệt vào `residence_events`.
+- [x] **P08.08 — QA:** `ResidenceLifecyclePhase8IntegrationTest` (5 test kịch bản đầy đủ + đồng thời `CyclicBarrier`), `ContactMigrationTest` đối chiếu `V1–V17` vs `B17`, cùng hồi quy backend 130 test và build frontend đạt chuẩn (chờ chủ dự án nghiệm thu tay trên trình duyệt cho 3 role).
 
 Xong khi: các luồng cư trú trong NV06–NV08 hoạt động, không gộp thường trú/tạm vắng thành một trạng thái nhân khẩu.
 

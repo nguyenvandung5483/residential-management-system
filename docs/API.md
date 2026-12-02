@@ -137,16 +137,33 @@ Payload đổi chủ hộ (`PUT /households/{id}/representative`):
 | GET | `/residence-requests/members/{id}` | `RESIDENT` đọc thông tin chuẩn hóa (`fullName`, `birthDate`, `gender`, `relationship`, `identityNumber`) của thành viên đang `active` thuộc hộ mình |
 | POST | `/residence-requests/add-member` | `RESIDENT` gửi đề nghị thêm thành viên mới `{reason, data, phone, startDate, note}` -> tạo yêu cầu `PENDING`, chưa tạo nhân khẩu |
 | POST | `/residence-requests` | `RESIDENT` gửi đề nghị sửa hồ sơ thành viên `{residentId, reason, data}` -> tạo yêu cầu `PENDING` |
-| GET | `/residence-requests/mine` | `RESIDENT` xem `{ items, statistics: { PENDING, APPROVED, REJECTED, CANCELLED }, totalElements, totalPages, page, size }` trong phạm vi hộ đang cư trú |
-| GET | `/residence-requests` | `ADMIN`/`STAFF` xem tất cả yêu cầu để xét duyệt; `RESIDENT` chỉ xem yêu cầu mình gửi trong hộ hiện tại |
-| PUT | `/residence-requests/{id}/review` | `ADMIN`/`STAFF` duyệt hoặc từ chối (`{approved, note?}`); duyệt `ADD_RESIDENT`/`UPDATE_RESIDENT` cập nhật `residents` + ghi `residence_events` nguyên tử |
+| POST | `/residence-requests/remove-member` | `RESIDENT` gửi đề nghị báo thành viên rời hộ / qua đời `{residentId, effectiveDate, reason}` (chặn `HEAD`) -> `PENDING` |
+| POST | `/residence-requests/change-representative` | `RESIDENT` gửi đề nghị đổi chủ hộ `{residentId, previousHeadMoveOut, previousHeadRelationship?, effectiveDate, reason}` -> `PENDING` |
+| POST | `/residence-requests/move-out-household` | `RESIDENT` gửi đề nghị xác nhận cả hộ chuyển đi `{moveOutDate, reason}` (cho phép đề xuất ngày dự kiến tương lai) -> `PENDING` |
+| POST | `/residence-requests/registrations` | `RESIDENT` gửi đề nghị `PERMANENT_RESIDENCE` / `TEMPORARY_RESIDENCE` / `TEMPORARY_ABSENCE` (`residentId` hoặc `newResident` khi tạm trú mới, `startDate`, `endDate?`, `addressOrDestination?`, `reason`) -> `PENDING` |
+| GET | `/residence-requests/mine` | `RESIDENT` xem `{ items, statistics: { PENDING, APPROVED, REJECTED, CANCELLED }, totalElements, totalPages, page, size }` hỗ trợ lọc `status`, `requestType`, `q` |
+| GET | `/residence-requests` | `ADMIN`/`STAFF` xem/lọc (`status`, `requestType`, `q`, `page`) tất cả yêu cầu để xét duyệt; `RESIDENT` chỉ xem yêu cầu mình gửi trong hộ hiện tại |
+| GET | `/residence-requests/statistics` | `ADMIN`/`STAFF` đọc thống kê tổng số yêu cầu theo `PENDING`, `APPROVED`, `REJECTED`, `CANCELLED` |
+| PUT | `/residence-requests/{id}/review` | `ADMIN`/`STAFF` duyệt hoặc từ chối (`{approved, note?, account?, effectiveDate?}`); duyệt nguyên tử cho cả 8 loại yêu cầu + ghi `residence_events` / `residence_registrations`. Riêng `CHANGE_REPRESENTATIVE` yêu cầu `account`; `MOVE_OUT_HOUSEHOLD` từ chối duyệt nếu ngày hiệu lực ở tương lai |
 | PUT | `/residence-requests/{id}/cancel` | `RESIDENT` hủy yêu cầu `PENDING` của chính mình |
 
-`data` trong `ADD_RESIDENT` và `UPDATE_RESIDENT` sử dụng bộ trường `{ fullName, birthDate, gender, relationship, identityNumber }` (không chứa `status` hay `dateOfBirth`/`nationalId`; `birthDate` không ở tương lai và `gender` bắt buộc). Không dùng luồng này để gán `HEAD`, đổi chủ hộ hoặc chuyển cả hộ đi.
+## Đăng ký thường trú / tạm trú / tạm vắng (`/api/residence-registrations`)
+
+| Method | URL | Quyền / nội dung |
+|---|---|---|
+| GET | `/residence-registrations` | `ADMIN`/`STAFF` tra cứu phân trang toàn khu (`q`, `householdId`, `residentId`, `registrationType`, `status`, `effectiveState`, `asOfDate`, `page`, `size`, `sort`); `RESIDENT` chỉ xem đăng ký thuộc hộ đang cư trú của mình (trả `403` nếu truy vấn hộ/nhân khẩu khác) |
+| GET | `/residence-registrations/{id}` | Xem chi tiết hồ sơ đăng ký; `RESIDENT` bị chặn nếu thuộc hộ khác |
+| POST | `/residence-registrations` | `ADMIN`/`STAFF` tạo trực tiếp hồ sơ `PERMANENT_RESIDENCE`, `TEMPORARY_RESIDENCE` (chọn `residentId` có sẵn hoặc `newResident` tạm trú mới với CCCD 12 số) hoặc `TEMPORARY_ABSENCE`; chặn chồng lấn `ACTIVE` cùng loại + cùng nhân khẩu; ghi `REGISTER_RESIDENCE` (và `MOVE_IN` nếu có người tạm trú mới) |
+| POST | `/residence-requests/registrations` | Luồng cư dân gửi yêu cầu tạo đăng ký để Ban quản trị duyệt |
+| POST | `/residence-registrations/{id}/end` | `ADMIN`/`STAFF` kết thúc/hủy đăng ký đang `ACTIVE` (`{effectiveDate, reason}`) -> đặt `ENDED` (hoặc `CANCELLED` nếu `effectiveDate < startDate`), ghi `ended_by` và sự kiện `END_REGISTRATION` |
+
+Cho phép cùng một nhân khẩu đồng thời giữ đăng ký `PERMANENT_RESIDENCE` và `TEMPORARY_ABSENCE` đang hiệu lực mà không tự đặt `residents.active = FALSE`. Khi thành viên rời hộ hoặc cả hộ chuyển đi, các đăng ký `TEMPORARY_RESIDENCE` / `TEMPORARY_ABSENCE` đang `ACTIVE` sẽ tự động đóng và ghi `END_REGISTRATION`, đồng thời giữ nguyên lịch sử thường trú pháp lý.
+
+`data` trong `ADD_RESIDENT` và `UPDATE_RESIDENT` sử dụng bộ trường `{ fullName, birthDate, gender, relationship, identityNumber }` (không chứa `status` hay `dateOfBirth`/`nationalId`; `birthDate` không ở tương lai và `gender` bắt buộc). Không dùng luồng `ADD_RESIDENT`/`UPDATE_RESIDENT` để gán `HEAD`, đổi chủ hộ hoặc chuyển cả hộ đi.
 
 ## Biến động cư trú (`ResidenceEventResponse`)
 
-Các endpoint `GET /api/households/{id}/events`, `GET /api/residents/{id}/events` (`ADMIN`/`STAFF`) và `GET /api/apartments/{id}/events` (`ADMIN`/`STAFF`) trả danh sách biến động theo thứ tự `effectiveDate DESC, recordedAt DESC, id DESC`:
+Các endpoint `GET /api/residence-events` (`ADMIN`/`STAFF` tra cứu phân trang toàn khu theo `q`, `eventType`, `householdId`, `apartmentId`, `residentId`, `fromDate`, `toDate`, `page`, `size`, `sort`), `GET /api/households/{id}/events`, `GET /api/residents/{id}/events` (`ADMIN`/`STAFF`) và `GET /api/apartments/{id}/events` (`ADMIN`/`STAFF`) trả danh sách biến động theo thứ tự mặc định `effectiveDate DESC, recordedAt DESC, id DESC`:
 
 ```json
 {

@@ -5,6 +5,7 @@ import com.bluemoon.common.exception.BusinessException;
 import com.bluemoon.modules.household.entity.Household;
 import com.bluemoon.modules.household.repository.HouseholdRepository;
 import com.bluemoon.modules.household.service.ResidenceEventService;
+import com.bluemoon.modules.household.service.ResidenceRegistrationService;
 import com.bluemoon.modules.resident.dto.CreateResidentRequest;
 import com.bluemoon.modules.resident.dto.MoveOutResidentRequest;
 import com.bluemoon.modules.resident.dto.ResidentResponse;
@@ -36,18 +37,21 @@ public class ResidentService {
     private final ResidentValidator validator;
     private final UserRepository users;
     private final ResidenceEventService events;
+    private final ResidenceRegistrationService registrations;
 
     public ResidentService(
             ResidentRepository residents,
             HouseholdRepository households,
             ResidentValidator validator,
             UserRepository users,
-            ResidenceEventService events) {
+            ResidenceEventService events,
+            ResidenceRegistrationService registrations) {
         this.residents = residents;
         this.households = households;
         this.validator = validator;
         this.users = users;
         this.events = events;
+        this.registrations = registrations;
     }
 
     @Transactional(readOnly = true)
@@ -137,6 +141,16 @@ public class ResidentService {
     @Transactional
     public ResidentResponse moveOut(SessionUser actor, Long id, MoveOutResidentRequest body) {
         UserAccount manager = authorizeManagement(actor, "Chỉ quản trị viên hoặc nhân viên được ghi nhận thành viên chuyển đi");
+        return ResidentResponse.from(performMoveOut(manager, id, body));
+    }
+
+    @Transactional
+    public Resident moveOutReviewed(SessionUser actor, Long id, MoveOutResidentRequest body) {
+        UserAccount manager = authorizeManagement(actor, "Chỉ quản trị viên hoặc nhân viên được duyệt yêu cầu rời hộ");
+        return performMoveOut(manager, id, body);
+    }
+
+    private Resident performMoveOut(UserAccount manager, Long id, MoveOutResidentRequest body) {
         Resident resident = residents.findByIdForUpdate(id).orElseThrow(ResidentService::notFound);
         Household household = resident.getHousehold();
         if (!household.isResiding()) {
@@ -162,6 +176,7 @@ public class ResidentService {
         Map<String, Object> beforeSnapshot = events.residentSnapshot(resident);
         resident.deactivate(body.reason());
         Resident saved = residents.saveAndFlush(resident);
+        registrations.closeActiveTempRegistrationsForResident(saved, body.effectiveDate(), body.reason(), manager);
         events.record(
                 saved.getId(),
                 household.getId(),
@@ -172,7 +187,7 @@ public class ResidentService {
                 beforeSnapshot,
                 events.residentSnapshot(saved),
                 manager.getId());
-        return ResidentResponse.from(saved);
+        return saved;
     }
 
     private Resident persistNewResident(CreateResidentRequest body) {

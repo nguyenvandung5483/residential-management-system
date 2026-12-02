@@ -16,18 +16,23 @@ public class AdminWriteGuard {
     }
 
     public void authorizeAdmin(SessionUser actor, String forbiddenMessage) {
-        authorize(actor, forbiddenMessage, false);
+        authorize(actor, forbiddenMessage, false, true);
     }
 
     public void authorizeManagement(SessionUser actor, String forbiddenMessage) {
-        authorize(actor, forbiddenMessage, true);
+        authorize(actor, forbiddenMessage, true, true);
     }
 
-    private void authorize(SessionUser actor, String forbiddenMessage, boolean allowStaff) {
+    public void authorizeManagementRead(SessionUser actor, String forbiddenMessage) {
+        authorize(actor, forbiddenMessage, true, false);
+    }
+
+    private void authorize(SessionUser actor, String forbiddenMessage, boolean allowStaff, boolean writeLock) {
         if (actor == null) {
             throw expired();
         }
-        var current = users.findLockedById(actor.id()).orElseThrow(AdminWriteGuard::expired);
+        var current = (writeLock ? users.findLockedById(actor.id()) : users.findById(actor.id()))
+                .orElseThrow(AdminWriteGuard::expired);
         if (!current.isActive() || current.getAuthVersion() != actor.authVersion()) {
             throw expired();
         }

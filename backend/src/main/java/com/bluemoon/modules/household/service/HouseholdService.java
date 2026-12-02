@@ -52,6 +52,7 @@ public class HouseholdService {
     private final UserRepository users;
     private final PasswordEncoder encoder;
     private final ResidenceEventService events;
+    private final ResidenceRegistrationService registrations;
 
     public HouseholdService(
             HouseholdRepository households,
@@ -61,7 +62,8 @@ public class HouseholdService {
             AdminWriteGuard adminGuard,
             UserRepository users,
             PasswordEncoder encoder,
-            ResidenceEventService events) {
+            ResidenceEventService events,
+            ResidenceRegistrationService registrations) {
         this.households = households;
         this.residents = residents;
         this.apartments = apartments;
@@ -70,6 +72,7 @@ public class HouseholdService {
         this.users = users;
         this.encoder = encoder;
         this.events = events;
+        this.registrations = registrations;
     }
 
     @Transactional(readOnly = true)
@@ -356,8 +359,11 @@ public class HouseholdService {
         if (previousHead != null) {
             Map<String, Object> prevHeadBefore = events.residentSnapshot(previousHead);
             if (body.previousHeadMoveOut()) {
+                UserAccount manager = users.findLockedById(actor.id()).orElseThrow();
                 previousHead.deactivate(body.reason());
                 residents.saveAndFlush(previousHead);
+                registrations.closeActiveTempRegistrationsForResident(
+                        previousHead, effectiveDate, body.reason(), manager);
                 events.record(
                         previousHead.getId(),
                         household.getId(),
@@ -430,6 +436,10 @@ public class HouseholdService {
                 residents.saveAndFlush(member);
             }
         }
+
+        UserAccount manager = users.findLockedById(actor.id()).orElseThrow();
+        registrations.closeActiveTempRegistrationsForHousehold(
+                household, body.moveOutDate(), body.reason(), manager);
 
         UserAccount account = users.findLockedById(household.getUser().getId()).orElseThrow();
         account.changeActive(false);

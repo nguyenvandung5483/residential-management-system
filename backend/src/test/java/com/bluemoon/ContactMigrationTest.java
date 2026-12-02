@@ -60,8 +60,8 @@ class ContactMigrationTest {
                 .hasStackTraceContaining("Resolve households missing apartment_id, user_id, or move_in_date before applying V15");
         try (var connection = DriverManager.getConnection(url,user,password); var sql = connection.createStatement()) {
             sql.executeUpdate("update households set move_in_date='2026-01-01' where id=100001");
-            sql.executeUpdate("update residents set date_of_birth='1990-01-01',gender='MALE' where id=100001");
-            sql.executeUpdate("update residents set date_of_birth='2015-05-05',gender='FEMALE' where id=100002");
+            sql.executeUpdate("update residents set date_of_birth='1990-01-01',gender='MALE',national_id='090000100001' where id=100001");
+            sql.executeUpdate("update residents set date_of_birth='2015-05-05',gender='FEMALE',national_id='090000100002' where id=100002");
         }
         Flyway.configure().dataSource(url,user,password).load().repair();
         Flyway.configure().dataSource(url,user,password).load().migrate();

@@ -14,6 +14,8 @@ const shortcuts = [
   { to: '/households', title: 'Hộ gia đình', description: 'Xem hồ sơ hộ và tiếp nhận hộ mới.', icon: 'house' },
   { to: '/residents', title: 'Cư dân', description: 'Tra cứu nhân khẩu và lịch sử cư trú.', icon: 'people' },
   { to: '/residence-requests', title: 'Yêu cầu nhân khẩu', description: 'Xem và xử lý đề nghị của cư dân.', icon: 'requests' },
+  { to: '/residence-registrations', title: 'Đăng ký cư trú', description: 'Quản lý thường trú, tạm trú và tạm vắng.', icon: 'registrations' },
+  { to: '/residence-events', title: 'Biến động cư trú', description: 'Tra cứu nhật ký biến động toàn khu.', icon: 'history' },
 ] as const
 
 export function ManagementDashboard({ fullName }: { fullName: string }) {

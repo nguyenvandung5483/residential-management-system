@@ -55,6 +55,49 @@ export type ResidenceEvent = {
   recordedAt: string
 }
 
+export type ResidenceEventPage = {
+  items: ResidenceEvent[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
+export type RegistrationType = 'PERMANENT_RESIDENCE' | 'TEMPORARY_RESIDENCE' | 'TEMPORARY_ABSENCE'
+export type RegistrationStatus = 'ACTIVE' | 'ENDED' | 'CANCELLED'
+export type EffectiveRegistrationState = 'EFFECTIVE' | 'UPCOMING' | 'EXPIRED' | 'ENDED' | 'CANCELLED'
+
+export type ResidenceRegistration = {
+  id: string
+  residentId: string
+  residentName: string
+  residentIdentityNumber: string | null
+  householdId: string
+  apartmentId: string
+  apartmentCode: string
+  registrationType: RegistrationType
+  status: RegistrationStatus
+  effectiveState: EffectiveRegistrationState
+  startDate: string
+  endDate: string | null
+  addressOrDestination: string | null
+  reason: string
+  registeredById: string
+  registeredByName: string
+  endedById: string | null
+  endedByName: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type ResidenceRegistrationPage = {
+  items: ResidenceRegistration[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
 export const GENDER_LABELS: Record<Gender, string> = {
   MALE: 'Nam',
   FEMALE: 'Nữ',
@@ -81,6 +124,34 @@ export const EVENT_TYPE_TONES: Record<ResidenceEventType, 'success' | 'neutral' 
   CHANGE_REPRESENTATIVE: 'warning',
   REGISTER_RESIDENCE: 'success',
   END_REGISTRATION: 'neutral',
+}
+
+export const REGISTRATION_TYPE_LABELS: Record<RegistrationType, string> = {
+  PERMANENT_RESIDENCE: 'Đăng ký thường trú',
+  TEMPORARY_RESIDENCE: 'Đăng ký tạm trú',
+  TEMPORARY_ABSENCE: 'Khai báo tạm vắng',
+}
+
+export const REGISTRATION_TYPE_TONES: Record<RegistrationType, 'success' | 'warning' | 'neutral'> = {
+  PERMANENT_RESIDENCE: 'success',
+  TEMPORARY_RESIDENCE: 'warning',
+  TEMPORARY_ABSENCE: 'neutral',
+}
+
+export const EFFECTIVE_STATE_LABELS: Record<EffectiveRegistrationState, string> = {
+  EFFECTIVE: 'Đang hiệu lực',
+  UPCOMING: 'Sắp hiệu lực',
+  EXPIRED: 'Đã hết hạn',
+  ENDED: 'Đã kết thúc',
+  CANCELLED: 'Đã hủy',
+}
+
+export const EFFECTIVE_STATE_TONES: Record<EffectiveRegistrationState, 'success' | 'warning' | 'danger' | 'neutral'> = {
+  EFFECTIVE: 'success',
+  UPCOMING: 'warning',
+  EXPIRED: 'danger',
+  ENDED: 'neutral',
+  CANCELLED: 'neutral',
 }
 
 export function todayIsoVietnam(): string {
