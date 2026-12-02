@@ -31,7 +31,9 @@ export function App() {
   useEffect(() => {
     document.title = `${pageTitle(location.pathname, import.meta.env.DEV)} | BlueMoon`
     window.scrollTo(0, 0)
-    document.getElementById('main-content')?.focus()
+    const main = document.getElementById('main-content')
+    main?.scrollTo(0, 0)
+    main?.focus({ preventScroll: true })
   }, [location.pathname])
   return <Routes>
     <Route path="/" element={<FoundationPage />} />

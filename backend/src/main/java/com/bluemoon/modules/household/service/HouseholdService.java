@@ -126,6 +126,52 @@ public class HouseholdService {
         return PageResponse.from(apartments.searchVacant(pattern, pageable).map(ApartmentCandidateResponse::from));
     }
 
+    /** Advisory checks only; create rechecks under the apartment lock before writing. */
+    @Transactional
+    public void validateIntakeStep(SessionUser actor, CreateHouseholdRequest body, int step) {
+        adminGuard.authorizeManagement(actor, "Chỉ quản trị viên hoặc nhân viên được tiếp nhận hộ gia đình");
+        Map<String, String> errors = new LinkedHashMap<>();
+        if (body.apartmentId() == null || !apartments.existsById(body.apartmentId())) {
+            errors.put("apartmentId", "Không tìm thấy căn hộ");
+        } else if (households.existsActiveByApartmentId(body.apartmentId())) {
+            errors.put("apartmentId", "Căn hộ đã có hộ gia đình đang cư trú");
+        }
+        if (step >= 1) {
+            if (users.existsByUsername(body.account().username())) {
+                errors.put("account.username", "Tên đăng nhập đã được sử dụng");
+            }
+            if (body.account().password().getBytes(StandardCharsets.UTF_8).length > 72) {
+                errors.put("account.password", "Mật khẩu tối đa 72 byte UTF-8");
+            }
+            checkIntakeIdentity(body.representative().identityNumber(), "representative.identityNumber", errors);
+        }
+        if (step >= 2) {
+            var identities = new java.util.HashSet<String>();
+            identities.add(body.representative().identityNumber());
+            for (int i = 0; i < body.members().size(); i++) {
+                var member = body.members().get(i);
+                String prefix = "members[" + i + "].";
+                checkIntakeIdentity(member.identityNumber(), prefix + "identityNumber", errors);
+                if (!identities.add(member.identityNumber())) {
+                    errors.put(prefix + "identityNumber", "Số định danh trùng trong danh sách tiếp nhận");
+                }
+                if (ResidentValidator.isHeadRelationship(member.relationship())) {
+                    errors.put(prefix + "relationship", "Không thể thêm chủ hộ thứ hai");
+                }
+            }
+        }
+        if (!errors.isEmpty()) {
+            throw new BusinessException(HttpStatus.CONFLICT, "INTAKE_VALIDATION_ERROR",
+                    "Vui lòng sửa thông tin được đánh dấu trước khi tiếp tục", errors);
+        }
+    }
+
+    private void checkIntakeIdentity(String identity, String field, Map<String, String> errors) {
+        if (residents.existsByIdentityNumber(identity)) {
+            errors.put(field, "Số định danh đã tồn tại trong hệ thống; cần xử lý tái tiếp nhận hoặc chuyển hộ để giữ lịch sử");
+        }
+    }
+
     @Transactional
     public HouseholdDetailResponse create(SessionUser actor, CreateHouseholdRequest body) {
         adminGuard.authorizeManagement(actor, "Chỉ quản trị viên hoặc nhân viên được tiếp nhận hộ gia đình");
@@ -158,6 +204,18 @@ public class HouseholdService {
                 null,
                 "representative.");
 
+        var identities = new java.util.HashSet<String>();
+        identities.add(repInput.identityNumber());
+        for (int i = 0; i < body.members().size(); i++) {
+            var member = body.members().get(i);
+            String prefix = "members[" + i + "].";
+            residentValidator.validateForActiveHousehold(member.birthDate(), member.gender(),
+                    member.relationship(), false, member.identityNumber(), null, prefix);
+            if (!identities.add(member.identityNumber())) {
+                throw QueryUtils.invalid(prefix + "identityNumber", "Số định danh trùng trong danh sách tiếp nhận");
+            }
+        }
+
         UserAccount account = createResidentAccount(body.account(), repInput.fullName());
 
         Household household = new Household(apartment, account, body.moveInDate(), body.note());
@@ -185,7 +243,16 @@ public class HouseholdService {
                 intakeSnapshot(household, representative),
                 actor.id());
 
-        return HouseholdDetailResponse.from(household, representative, List.of(ResidentResponse.from(representative)));
+        var accepted = new java.util.ArrayList<ResidentResponse>();
+        accepted.add(ResidentResponse.from(representative));
+        for (var input : body.members()) {
+            Resident member = residents.saveAndFlush(new Resident(household, input.fullName(),
+                    input.birthDate(), input.gender(), input.relationship(), input.phone(), input.identityNumber(), null));
+            events.record(member.getId(), household.getId(), apartment.getId(), "MOVE_IN", body.moveInDate(),
+                    "Tiếp nhận thành viên cùng hộ gia đình", null, intakeSnapshot(household, member), actor.id());
+            accepted.add(ResidentResponse.from(member));
+        }
+        return HouseholdDetailResponse.from(household, representative, accepted);
     }
 
     @Transactional

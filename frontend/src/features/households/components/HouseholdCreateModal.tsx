@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, ApiError } from '../../../lib/api'
 import { formatArea } from '../../../lib/format'
-import { Modal } from '../../../components/ui/Modal'
+import './intake.css'
+import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { Input } from '../../../components/ui/Input'
 import { Button } from '../../../components/ui/Button'
 import { todayIsoVietnam } from '../../residents/types'
 import type { Gender } from '../../residents/types'
 import type { ApartmentCandidate, HouseholdDetail } from '../types'
+import { validateIntake, validateMember, intakeErrorStep, intakeFieldLabel, normalizeIntakeErrors } from '../intakeValidation'
+import type { IntakeErrors } from '../intakeValidation'
 
 type RepDraft = {
   fullName: string
@@ -30,7 +33,13 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
   const [candidates, setCandidates] = useState<ApartmentCandidate[]>([])
   const [loadingApartments, setLoadingApartments] = useState(true)
   const [apartmentId, setApartmentId] = useState(initialApartmentId)
-  const [moveInDate, setMoveInDate] = useState('')
+  const [moveInDate, setMoveInDate] = useState(todayIsoVietnam())
+  const [step, setStep] = useState(0)
+  const [members, setMembers] = useState<(RepDraft & { relationship: string })[]>([])
+  const [editing, setEditing] = useState<number | null>(null)
+  const emptyMember = { fullName: '', birthDate: '', gender: '' as RepDraft['gender'], phone: '', identityNumber: '', email: '', note: '', relationship: 'Con' }
+  const [draft, setDraft] = useState(emptyMember)
+  const [memberFields, setMemberFields] = useState<IntakeErrors>({})
   const [note, setNote] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -48,14 +57,37 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
   const firstFocus = useRef<HTMLSelectElement>(null)
+  const pageRef = useRef<HTMLElement>(null)
+  const errorFieldRef = useRef('')
+  const [focusError, setFocusError] = useState(0)
+
+  useEffect(() => {
+    if (!focusError) return
+    const field = errorFieldRef.current
+    const fieldId = field.startsWith('members[') ? 'intake-member-' + field.split('.').at(-1) : 'household-' + field.replace('.', '-')
+    const preferred = document.getElementById(fieldId)
+    const target = preferred?.getClientRects().length ? preferred
+      : Array.from(pageRef.current?.querySelectorAll<HTMLElement>('[aria-invalid="true"]') || []).find(node => node.getClientRects().length)
+        || pageRef.current?.querySelector<HTMLElement>('.intake-error-summary')
+    target?.focus()
+    target?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [focusError, step, editing])
 
   useEffect(() => {
     const controller = new AbortController()
     setLoadingApartments(true)
-    api<{ items: ApartmentCandidate[] }>(
-      '/household-intake/apartment-candidates' + (initialApartmentCode ? '?q=' + encodeURIComponent(initialApartmentCode) : ''),
-      { signal: controller.signal },
-    )
+    async function loadCandidates() {
+      const items: ApartmentCandidate[] = []
+      for (let page = 0; ; page++) {
+        const result = await api<{ items: ApartmentCandidate[]; totalPages: number }>(
+          '/household-intake/apartment-candidates?page=' + page + (initialApartmentCode ? '&q=' + encodeURIComponent(initialApartmentCode) : ''),
+          { signal: controller.signal },
+        )
+        items.push(...result.items)
+        if (!result.items.length || page + 1 >= result.totalPages) return { items }
+      }
+    }
+    loadCandidates()
       .then(result => {
         if (!controller.signal.aborted) {
           setCandidates(result.items)
@@ -87,44 +119,108 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
     setError('')
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (pending.current) return
+  function formDraft() {
+    return { apartmentId, moveInDate, note, representative: rep, account: { username, password }, members }
+  }
 
-    const next: Record<string, string> = {}
-    const today = todayIsoVietnam()
-    if (!moveInDate) next.moveInDate = 'Vui lòng nhập ngày chuyển vào.'
-    const fullName = rep.fullName.trim()
-    const phone = rep.phone.trim()
-    const identityNumber = rep.identityNumber.trim()
-    const email = rep.email.trim()
-    const repNote = rep.note.trim()
-    const householdNote = note.trim()
-
-    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$/.test(username.trim())) {
-      next['account.username'] = 'Tên đăng nhập gồm 3–64 chữ, số hoặc dấu . _ -; bắt đầu bằng chữ hoặc số.'
+  function payload(throughStep = 3) {
+    return {
+      apartmentId: Number(apartmentId), moveInDate: moveInDate || null, note: note.trim() || null,
+      account: throughStep >= 1 ? { username: username.trim(), password, email: rep.email.trim() || null } : null,
+      representative: throughStep >= 1 ? {
+        fullName: rep.fullName.trim(), birthDate: rep.birthDate || null, gender: rep.gender || null,
+        phone: rep.phone.trim() || null, identityNumber: rep.identityNumber.trim(), note: rep.note.trim() || null,
+      } : null,
+      members: throughStep >= 2 ? members.map(({ fullName, birthDate, gender, relationship, identityNumber, phone }) => ({
+        fullName: fullName.trim(), birthDate: birthDate || null, gender: gender || null,
+        relationship: relationship.trim(), identityNumber: identityNumber.trim(), phone: phone.trim() || null,
+      })) : [],
     }
-    if (password.length < 6 || !password.trim() || new TextEncoder().encode(password).length > 72) {
-      next['account.password'] = 'Mật khẩu từ 6 ký tự, tối đa 72 byte UTF-8 và không chỉ gồm khoảng trắng.'
-    }
-    if (!apartmentId) next.apartmentId = 'Vui lòng chọn căn hộ trống đang hoạt động.'
-    if (householdNote.length > 255) next.note = 'Ghi chú tối đa 255 ký tự.'
-    if (!fullName || fullName.length > 120) next['representative.fullName'] = 'Họ tên chủ hộ cần từ 1 đến 120 ký tự.'
-    if (!rep.birthDate) next['representative.birthDate'] = 'Vui lòng nhập ngày sinh chủ hộ.'
-    else if (rep.birthDate > today) next['representative.birthDate'] = 'Ngày sinh không được ở tương lai.'
-    if (!rep.gender) next['representative.gender'] = 'Vui lòng chọn giới tính chủ hộ.'
-    if (phone && !/^\+?[0-9]{7,15}$/.test(phone)) next['representative.phone'] = 'Số điện thoại gồm 7–15 chữ số, có thể bắt đầu bằng +.'
-    if (identityNumber && !/^[A-Za-z0-9]{8,20}$/.test(identityNumber)) next['representative.identityNumber'] = 'Số CCCD/định danh gồm 8–20 ký tự chữ hoặc số.'
-    if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) next['account.email'] = 'Email chưa hợp lệ.'
-    if (repNote.length > 255) next['representative.note'] = 'Ghi chú tối đa 255 ký tự.'
+  }
 
+  function showErrors(next: IntakeErrors, targetKey?: string) {
     setFields(next)
+    const keys = Object.keys(next)
+    if (!keys.length) return
+    const targetStep = targetKey ? intakeErrorStep(targetKey) : Math.min(...keys.map(intakeErrorStep))
+    errorFieldRef.current = targetKey || keys.find(key => intakeErrorStep(key) === targetStep) || ''
+    setStep(targetStep)
+    if (targetStep === 2) {
+      const memberKey = targetKey && /^members\[\d+\]\./.test(targetKey)
+        ? targetKey : keys.find(key => /^members\[\d+\]\./.test(key))
+      if (memberKey) {
+        const index = Number(memberKey.match(/^members\[(\d+)\]/)![1])
+        const member = members[index]
+        if (member) {
+          setDraft(member)
+          setEditing(index)
+          setMemberFields(Object.fromEntries(Object.entries(next).filter(([key]) => key.startsWith(`members[${index}].`)).map(([key, message]) => [key.slice(key.indexOf('].') + 2), message])))
+        }
+      }
+    }
+    setFocusError(current => current + 1)
+  }
+
+  function handleError(cause: unknown) {
+    const next = cause instanceof ApiError ? normalizeIntakeErrors(cause.fieldErrors) : {}
+    showErrors(next)
+    setError(Object.keys(next).length ? 'Vui lòng sửa các thông tin được đánh dấu trước khi tiếp tục.' : cause instanceof Error ? cause.message : 'Không kiểm tra được thông tin. Vui lòng thử lại.')
+    setFocusError(current => current + 1)
+  }
+
+  async function nextStep() {
+    if (pending.current) return
     setError('')
-    const firstKey = Object.keys(next)[0]
-    if (firstKey) {
-      document.getElementById('household-' + firstKey.replace('.', '-'))?.focus()
+    if (step === 2 && editing !== null) {
+      setError('Vui lòng lưu hoặc hủy phần chỉnh sửa thành viên trước khi tiếp tục.')
+      setFocusError(current => current + 1)
       return
     }
+    const next = validateIntake(formDraft(), step, todayIsoVietnam())
+    if (Object.keys(next).length) { showErrors(next); return }
+    pending.current = true
+    setBusy(true)
+    try {
+      const csrf = await api<{ headerName: string; token: string }>('/auth/csrf')
+      await api<void>('/household-intake/validate?step=' + step, {
+        method: 'POST', headers: { [csrf.headerName]: csrf.token }, body: JSON.stringify(payload(step)),
+      })
+      setFields({})
+      setStep(step + 1)
+      document.getElementById('main-content')?.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch (cause) { handleError(cause) }
+    finally { pending.current = false; setBusy(false) }
+  }
+
+  function changeDraft(field: keyof typeof draft, value: string) {
+    setDraft(current => ({ ...current, [field]: value }))
+    setMemberFields(current => { const next = { ...current }; delete next[field]; return next })
+    setError('')
+  }
+
+  function saveMember() {
+    if (editing === null || pending.current) return
+    const next = validateMember(draft, todayIsoVietnam())
+    if (draft.identityNumber.trim() === rep.identityNumber.trim() || members.some((member, index) => index !== editing && member.identityNumber.trim() === draft.identityNumber.trim())) next.identityNumber = 'Số định danh trùng trong danh sách.'
+    setMemberFields(next)
+    if (Object.keys(next).length) {
+      errorFieldRef.current = `members[${editing}].${Object.keys(next)[0]}`
+      setFocusError(current => current + 1)
+      return
+    }
+    setMembers(current => editing < 0 ? [...current, draft] : current.map((member, index) => index === editing ? draft : member))
+    setEditing(null)
+    setFields({})
+    setError('')
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    // Enter and navigation buttons never submit the intake before confirmation.
+    if (pending.current) return
+    if (step < 3) { await nextStep(); return }
+    const next = validateIntake(formDraft(), 3, todayIsoVietnam())
+    if (Object.keys(next).length) { showErrors(next); return }
 
     pending.current = true
     setBusy(true)
@@ -133,25 +229,11 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
       const created = await api<HouseholdDetail>('/household-intake', {
         method: 'POST',
         headers: { [csrf.headerName]: csrf.token },
-        body: JSON.stringify({
-          apartmentId: Number(apartmentId),
-          moveInDate,
-          note: householdNote || null,
-          account: { username: username.trim(), password, email: email || null },
-          representative: {
-            fullName,
-            birthDate: rep.birthDate,
-            gender: rep.gender,
-            phone: phone || null,
-            identityNumber: identityNumber || null,
-            note: repNote || null,
-          },
-        }),
+        body: JSON.stringify(payload()),
       })
       onCreated(created)
     } catch (cause) {
-      if (cause instanceof ApiError) setFields(cause.fieldErrors)
-      setError(cause instanceof Error ? cause.message : 'Không tiếp nhận được hộ gia đình. Vui lòng thử lại.')
+      handleError(cause)
     } finally {
       pending.current = false
       setBusy(false)
@@ -159,11 +241,18 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
   }
 
   return (
-    <Modal open title="Tiếp nhận hộ gia đình mới" onClose={onClose} busy={busy} initialFocus={firstFocus}>
+    <WorkspacePage><section ref={pageRef} className="intake-page" aria-label="Tiếp nhận hộ gia đình">
+      <h1>Tiếp nhận hộ gia đình</h1><p>Đăng ký hộ gia đình mới vào chung cư BlueMoon.</p>
+      <ol className="intake-steps">{['Thông tin cư trú', 'Chủ hộ', 'Thành viên', 'Xác nhận'].map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined} className={index <= step ? 'active' : ''}><span>{index < step ? '✓' : index + 1}</span>{label}</li>)}</ol>
+      {(error || Object.values(fields).some(Boolean)) && <div className="login-error intake-error-summary" role="alert" tabIndex={-1}>
+        <p>{error || 'Vui lòng sửa các thông tin sau trước khi tiếp tục:'}</p>
+        <ul>{Object.entries(fields).filter(([, message]) => message).map(([key, message]) => <li key={key}>
+          <button type="button" disabled={busy} className="intake-error-link" onClick={() => showErrors(Object.fromEntries(Object.entries(fields).filter((entry): entry is [string, string] => !!entry[1])), key)}>{intakeFieldLabel(key)}: {message}</button>
+        </li>)}</ul>
+      </div>}
       <form id="household-create-form" onSubmit={submit} noValidate aria-busy={busy}>
-        <div className="apartment-form-fields">
-          <p className="ui-hint">Hệ thống tạo đồng thời tài khoản cư dân, đợt cư trú của hộ tại căn hộ và nhân khẩu chủ hộ (HEAD) kèm lịch sử chuyển đến. Email lưu ở tài khoản; số điện thoại lưu ở nhân khẩu.</p>
-
+        <fieldset className="intake-fields" disabled={busy}><div className="apartment-form-fields">
+          <div hidden={step !== 0}><h2>Thông tin cư trú</h2>
           <div className="ui-field">
             <label htmlFor="household-apartmentId">Căn hộ</label>
             <select id="household-apartmentId" ref={firstFocus} className="ui-input"
@@ -192,6 +281,8 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
               onChange={event => { setNote(event.target.value); setFields(c => ({ ...c, note: undefined })); setError('') }} />
           </div>
 
+          {candidates.filter(item => item.id === apartmentId).map(item => <div className="intake-summary" key={item.id}><strong>Căn hộ {item.code}</strong><span>Tầng {item.floor}</span><span>Diện tích {formatArea(item.area)}</span></div>)}
+          </div><div hidden={step !== 1}>
           <fieldset className="apartment-payer-fields">
             <legend>Tài khoản chủ hộ</legend>
             <div className="apartment-form-row">
@@ -236,25 +327,43 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
               <Input id="household-representative-phone" label="Số điện thoại" type="tel" value={rep.phone}
                 maxLength={20} disabled={busy} error={fields['representative.phone']}
                 onChange={event => changeRep('phone', event.target.value)} />
-              <Input id="household-representative-identityNumber" label="Số CCCD / Định danh" value={rep.identityNumber}
-                maxLength={20} disabled={busy} error={fields['representative.identityNumber']}
+              <Input id="household-representative-identityNumber" label="Số CCCD / Số định danh cá nhân" required value={rep.identityNumber}
+                maxLength={12} disabled={busy} error={fields['representative.identityNumber']}
                 onChange={event => changeRep('identityNumber', event.target.value)} />
             </div>
 
             <Input id="household-representative-note" label="Ghi chú nhân khẩu" value={rep.note}
               maxLength={255} disabled={busy} error={fields['representative.note']}
               onChange={event => changeRep('note', event.target.value)} />
-          </fieldset>
+          </fieldset></div>
+          <div hidden={step !== 2}>
+            <div className="intake-toolbar"><div><h2>Thành viên trong hộ</h2><p>Nhập thông tin các thành viên cùng sinh sống trong căn hộ.</p></div><Button disabled={editing !== null} onClick={() => { setDraft(emptyMember); setEditing(-1); setMemberFields({}) }}>+ Thêm thành viên</Button></div>
+            {editing !== null && <fieldset className="apartment-payer-fields"><legend>{editing < 0 ? 'Thêm thành viên' : 'Chỉnh sửa thành viên'}</legend>
+              <div className="intake-grid">
+              <Input label="Họ và tên" required value={draft.fullName} maxLength={120} error={memberFields.fullName} id="intake-member-fullName" onChange={e => changeDraft('fullName', e.target.value)} />
+              <Input label="Ngày sinh" type="date" required max={todayIsoVietnam()} value={draft.birthDate} error={memberFields.birthDate} id="intake-member-birthDate" onChange={e => changeDraft('birthDate', e.target.value)} />
+              <label>Giới tính *<select id="intake-member-gender" className="ui-input" value={draft.gender} aria-invalid={!!memberFields.gender} aria-describedby={memberFields.gender ? "intake-member-gender-error" : undefined} onChange={e => changeDraft('gender', e.target.value)}><option value="">Chọn giới tính</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option><option value="OTHER">Khác</option></select>{memberFields.gender && <p id="intake-member-gender-error" className="field-error">{memberFields.gender}</p>}</label>
+              <label>Quan hệ với chủ hộ *<select id="intake-member-relationship" className="ui-input" value={draft.relationship} aria-invalid={!!memberFields.relationship} aria-describedby={memberFields.relationship ? "intake-member-relationship-error" : undefined} onChange={e => changeDraft('relationship', e.target.value)}>{['Vợ', 'Chồng', 'Con', 'Cha', 'Mẹ', 'Anh', 'Chị', 'Em', 'Khác'].map(value => <option key={value}>{value}</option>)}</select>{memberFields.relationship && <p id="intake-member-relationship-error" className="field-error">{memberFields.relationship}</p>}</label>
+              <Input label="Số CCCD / Số định danh cá nhân" required maxLength={12} value={draft.identityNumber} error={memberFields.identityNumber} id="intake-member-identityNumber" onChange={e => changeDraft('identityNumber', e.target.value)} />
+              <Input label="Số điện thoại (không bắt buộc)" type="tel" value={draft.phone} error={memberFields.phone} id="intake-member-phone" onChange={e => changeDraft('phone', e.target.value)} />
+              </div>
+              <div className="ui-modal-actions"><Button variant="secondary" disabled={busy} onClick={() => { setEditing(null); setMemberFields({}) }}>Hủy</Button><Button disabled={busy} onClick={saveMember}>Lưu thành viên</Button></div>
+            </fieldset>}
+          </div>
+          {step === 3 && <><h2>Xác nhận tiếp nhận hộ gia đình</h2><p>Vui lòng kiểm tra toàn bộ thông tin trước khi xác nhận tiếp nhận.</p><div className="intake-summary"><span>Căn hộ <strong>{candidates.find(item => item.id === apartmentId)?.code}</strong></span><span>Ngày chuyển vào <strong>{moveInDate.split('-').reverse().join('/')}</strong></span><span>Chủ hộ <strong>{rep.fullName}</strong></span><span>Tài khoản <strong>{username}</strong></span></div></>}
+          {step >= 2 && <><div className="intake-table" role="region" aria-label="Danh sách thành viên tiếp nhận" tabIndex={0}><table><thead><tr><th>Họ và tên</th><th>Quan hệ</th><th>Ngày sinh</th><th>Số CCCD / Số định danh cá nhân</th><th>Số điện thoại</th>{step === 2 && <th>Thao tác</th>}</tr></thead><tbody>{[{ ...rep, relationship: 'Chủ hộ' }, ...members].map((member, index) => <tr key={index}><td><strong>{member.fullName}</strong></td><td><span className="intake-badge">{member.relationship}</span></td><td>{member.birthDate.split('-').reverse().join('/')}</td><td>{member.identityNumber}</td><td>{member.phone || 'Chưa cập nhật'}</td>{step === 2 && <td>{index ? <><Button variant="secondary" disabled={editing !== null} onClick={() => { setDraft(members[index - 1]); setEditing(index - 1); setMemberFields({}) }}>Sửa</Button><Button variant="secondary" disabled={editing !== null} onClick={() => { setMembers(current => current.filter((_, i) => i !== index - 1)); setFields({}); setError('') }}>Xóa</Button></> : 'Chủ hộ'}</td>}</tr>)}</tbody></table></div><div className="intake-summary"><strong>Tổng số nhân khẩu: {members.length + 1} người</strong><span>{step === 3 ? 'Sau khi xác nhận, hộ gia đình và toàn bộ thành viên sẽ được ghi nhận chính thức trên hệ thống.' : 'Số định danh cá nhân là bắt buộc; số điện thoại không bắt buộc.'}</span></div></>}
         </div>
 
-        {error && <p className="login-error" role="alert">{error}</p>}
+        </fieldset>
         <div className="ui-modal-actions">
           <Button variant="secondary" disabled={busy} onClick={onClose}>Hủy</Button>
-          <Button type="submit" busy={busy} busyLabel="Đang tiếp nhận…" disabled={loadingApartments || !candidates.length || !apartmentId}>
-            Tiếp nhận hộ gia đình
-          </Button>
+          {step > 0 && <Button variant="secondary" disabled={busy} onClick={() => { setStep(step - 1); setError(''); setFields({}); setEditing(null); setMemberFields({}) }}>← Quay lại</Button>}
+          {step < 3 ? <Button key="next" type="button" onClick={event => { event.preventDefault(); void nextStep() }} busy={busy} busyLabel="Đang kiểm tra…" disabled={loadingApartments}>
+            Tiếp tục →
+          </Button> : <Button key="confirm" type="submit" busy={busy} busyLabel="Đang tiếp nhận…">Tiếp nhận hộ gia đình</Button>}
+
         </div>
       </form>
-    </Modal>
+    </section></WorkspacePage>
   )
 }

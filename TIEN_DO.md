@@ -421,3 +421,18 @@ Các câu hỏi này kế thừa spec, chưa được coi là quyết định đ
 ### Xử lý OWNER đã hoàn tất ở Phase 5
 
 Tài khoản vietanhcho đã chuyển sang RESIDENT theo yêu cầu; chưa gắn hộ/căn hộ và không tự đoán liên kết. Database local không còn OWNER, không có liên kết owner_user_id hoặc hộ cũ cần chuyển đổi. V11 đã áp dụng, giữ nguyên bốn tài khoản; schema, enum và UI hiện chỉ có ADMIN/STAFF/RESIDENT. Xem mục Phase 5 để test.
+
+
+### Cập nhật tiếp nhận toàn bộ hộ — 02/12/2026
+
+Đã bổ sung wizard 4 bước, payload members và tạo nhân khẩu/events trong transaction; ràng buộc định danh toàn hệ thống qua V16. Đã bổ sung IntakeValidationTest. Frontend build thành công; cần kiểm thử trình duyệt, migration trên bản sao dữ liệu cũ và toàn bộ ma trận tích hợp MySQL trước nghiệm thu. Không đánh dấu hoàn tất các ca chưa chạy. Trường hợp tái tiếp nhận người đã có lịch sử hiện bị từ chối để tránh nhân bản nhân khẩu; phương án xử lý ghi trong spec/database README.
+
+
+### Sửa lỗi chuyển bước tiếp nhận — 02/12/2026
+
+Đã tách nút chuyển bước khỏi submit; kiểm tra frontend + API trước khi đi tiếp; hiển thị lỗi đúng trường/thành viên và tự mở vị trí sửa. PASS: 6 kiểm tra frontend, 6 backend (gồm test trước), 10 kiểm tra Chrome headless với API giả lập. Chi tiết và giới hạn tại docs/TESTING.md; chưa coi đây là nghiệm thu tích hợp MySQL.
+
+
+### Layout/scroll frontend dùng chung — 02/12/2026
+
+Đã sửa AppLayout, CSS chung, Modal/ModalForm, WorkspacePage và scrollLock: một vùng cuộn nội dung, header/sidebar cố định, scrollbar 6px, bảng cuộn ngang riêng, modal body cuộn với footer/heading đứng yên và khóa nền có đếm modal lồng nhau. Wizard không dùng lớp fixed có cuộn riêng. PASS: 735 kiểm tra layout Chrome (toàn bộ route/3 role/5 viewport), 80 kiểm tra bổ sung modal/wizard/menu, 32 kiểm tra route/viewport với backend thật ADMIN/STAFF; regression wizard 10, unit validation 6, build frontend. Chi tiết và giới hạn tại docs/TESTING.md.

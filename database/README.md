@@ -4,9 +4,9 @@
 
 [**database.sql**](database.sql) là file duy nhất mô tả đầy đủ cấu trúc **hiện tại sau V15**, với role `ADMIN`/`STAFF`/`RESIDENT`, căn hộ độc lập, vòng đời cư trú theo đợt (`move_in_date`, `move_out_date`), nhân khẩu chuẩn hóa (`birth_date`, `identity_number`, `active`), yêu cầu thêm/sửa nhân khẩu và lịch sử sự kiện `residence_events`. Không chứa bảng dự kiến, tài khoản mẫu hay dữ liệu cá nhân. Thiết kế mục tiêu v1.0 nằm trong [spec](../BlueMoon_v1.0_Codex_Spec.md).
 
-File nguồn luôn tên `database.sql`. Maven sinh `B15__database.sql` trong `target/JAR` bằng nguyên bytes file này. Database mới dùng `B15`; database đã có lịch sử dùng `V1–V15` để nâng cấp. Không import `database.sql` lên database đang có dữ liệu.
+File nguồn luôn tên `database.sql`. Maven sinh `B16__database.sql` trong `target/JAR` bằng nguyên bytes file này. Database mới dùng `B16`; database đã có lịch sử dùng `V1–V16` để nâng cấp. Không import `database.sql` lên database đang có dữ liệu.
 
-`V1–V15`, `B10`, `B12`, `B13` và `B14` trong `backend/src/main/resources/db/migration/` là lịch sử kỹ thuật, không phải schema hiện tại để team chọn/sửa. Các baseline cũ giữ nguyên bytes/checksum để database đã cài tiếp tục validate được. Chỉ sửa `database/database.sql` khi thiết kế schema hiện tại, đồng thời thêm migration nâng cấp; không sửa lịch sử đã áp dụng.
+`V1–V16`, `B10`, `B12`, `B13` và `B14` trong `backend/src/main/resources/db/migration/` là lịch sử kỹ thuật, không phải schema hiện tại để team chọn/sửa. Các baseline cũ giữ nguyên bytes/checksum để database đã cài tiếp tục validate được. Chỉ sửa `database/database.sql` khi thiết kế schema hiện tại, đồng thời thêm migration nâng cấp; không sửa lịch sử đã áp dụng.
 
 Các mốc nâng cấp chính:
 - **V11:** dừng với lỗi rõ ràng nếu còn user role `OWNER`, không tự chuyển tài khoản hoặc xóa dữ liệu.
@@ -59,3 +59,14 @@ Tổng cộng có **8 bảng**: 6 bảng nghiệp vụ (`users`, `apartments`, `
 Không sửa checksum hoặc reset schema cũ để làm test qua. Có thể cấu hình `TEST_DB_URL` sang một tên mới kết thúc `_test` trên server local, rồi chạy `setup-local.ps1 -SkipDownloads` để tạo/cấp quyền schema đó. Setup portable dùng chung tài khoản local cho hai schema, nên `DB_USERNAME`/`TEST_DB_USERNAME` và password tương ứng phải khớp; dùng tài khoản test riêng thì tự chuẩn bị quyền thay vì dùng setup portable.
 
 Trong đợt Phase 1 trên máy hiện tại, cấu hình test đã chuyển sang `bluemoon_v1_test` và giữ nguyên `bluemoon_test` mang lịch sử cũ. File `.env.local` không commit; thành viên mới với cấu hình mặc định vẫn dùng `bluemoon_test` được tạo rỗng trên máy của họ.
+
+
+## Cập nhật tiếp nhận hộ gia đình (02/12/2026)
+
+Ban quản trị tiếp nhận chủ hộ và toàn bộ thành viên trong một transaction qua `POST /api/household-intake`. Payload giữ `representative`, `account`, `apartmentId`, `moveInDate`, bổ sung `members` (mặc định rỗng). Mỗi thành viên có fullName, birthDate, gender, relationship, identityNumber và phone tùy chọn; không có email hoặc tài khoản riêng. Chủ hộ được gán HEAD, tài khoản RESIDENT. Mỗi nhân khẩu có MOVE_IN trong residence_events, không tạo residence_requests hay đăng ký thường trú tự động. Khóa căn hộ và unique current_apartment_id bảo vệ tiếp nhận đồng thời.
+
+Giao diện có bốn bước: cư trú, chủ hộ/tài khoản, thành viên, xác nhận. Giữ dữ liệu khi quay lại; chủ hộ không thể bị xóa. Tổng nhân khẩu gồm chủ hộ. Yêu cầu nhân khẩu dùng cho thay đổi sau tiếp nhận; cập nhật số điện thoại tiếp tục dùng API liên hệ hiện có và kiểm tra phạm vi hộ.
+
+V16 kiểm tra dữ liệu cũ trước ALTER; identity_number VARCHAR(12) NOT NULL, UNIQUE toàn hệ thống và CHECK đúng 12 chữ số; phone vẫn NULL. Không tạo định danh giả, không xóa hoặc ghi đè dữ liệu cũ. Chạy truy vấn rà soát NULL, sai định dạng và GROUP BY identity_number HAVING COUNT(*) > 1 trước triển khai; sửa bằng giấy tờ xác thực và sao lưu trước migration.
+
+Giới hạn: mô hình residents gắn một household chưa hỗ trợ đầy đủ tái tiếp nhận/chuyển hộ qua nhiều đợt. Khi định danh đã có trong lịch sử, từ chối tạo bản ghi trùng. Cần thiết kế luồng tái sử dụng nhân khẩu và liên kết các đợt cư trú, giữ events của hộ cũ, trước khi mở chức năng tái tiếp nhận.

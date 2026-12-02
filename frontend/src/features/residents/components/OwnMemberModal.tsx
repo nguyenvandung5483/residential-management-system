@@ -45,8 +45,8 @@ export function OwnMemberModal({ household, member, mode, onClose, onSaved }: Pr
     else if (birthDate > today) next.birthDate = 'Ngày sinh không được ở tương lai.'
     if (!gender) next.gender = 'Vui lòng chọn giới tính.'
     if (!relationship) next.relationship = 'Vui lòng chọn quan hệ với chủ hộ.'
-    if (identityNumber.trim() && !/^[A-Za-z0-9]{8,20}$/.test(identityNumber.trim())) {
-      next.identityNumber = 'CCCD/định danh gồm 8–20 chữ hoặc số.'
+    if (!/^[0-9]{12}$/.test(identityNumber.trim())) {
+      next.identityNumber = 'Số định danh phải gồm đúng 12 chữ số.'
     }
     if (phone.trim() && !/^\+?[0-9]{7,15}$/.test(phone.trim())) {
       next.phone = 'Số điện thoại gồm 7–15 chữ số, có thể bắt đầu bằng +.'

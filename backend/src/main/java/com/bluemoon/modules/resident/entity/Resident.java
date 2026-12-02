@@ -46,7 +46,7 @@ public class Resident {
     @Column(length = 20)
     private String phone;
 
-    @Column(name = "identity_number", length = 32)
+    @Column(name = "identity_number", length = 12, nullable = false, unique = true)
     private String identityNumber;
 
     @Column(nullable = false)

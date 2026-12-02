@@ -89,19 +89,18 @@ CREATE TABLE `residents` (
   `gender` enum('MALE','FEMALE','OTHER') COLLATE utf8mb4_unicode_ci NOT NULL,
   `relationship` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL,
   `phone` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `identity_number` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `identity_number` varchar(12) COLLATE utf8mb4_unicode_ci NOT NULL,
   `active` tinyint(1) NOT NULL DEFAULT '1',
   `note` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` datetime(6) NOT NULL,
   `updated_at` datetime(6) NOT NULL,
   `active_head_household_id` bigint GENERATED ALWAYS AS ((case when ((`active` = true) and (`relationship` = _utf8mb4'HEAD')) then `household_id` else NULL end)) STORED,
-  `active_identity_number` varchar(32) COLLATE utf8mb4_unicode_ci GENERATED ALWAYS AS ((case when (`active` = true) then `identity_number` else NULL end)) STORED,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_residents_active_head` (`active_head_household_id`),
-  UNIQUE KEY `uk_residents_active_identity_number` (`active_identity_number`),
   KEY `ix_residents_full_name` (`full_name`),
   KEY `ix_residents_household_active` (`household_id`,`active`),
-  KEY `ix_residents_identity_number` (`identity_number`),
+  UNIQUE KEY `uk_residents_identity_number` (`identity_number`),
+  CONSTRAINT `ck_resident_identity` CHECK (REGEXP_LIKE(identity_number, '^[0-9]{12}$', 'c')),
   CONSTRAINT `fk_residents_household` FOREIGN KEY (`household_id`) REFERENCES `households` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;

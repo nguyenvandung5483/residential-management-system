@@ -29,7 +29,8 @@ public record CreateResidentRequest(
         String relationship,
         @Pattern(regexp = "\\+?[0-9]{7,15}", message = "Số điện thoại gồm 7–15 chữ số, có thể bắt đầu bằng +")
         String phone,
-        @Pattern(regexp = "[A-Za-z0-9]{8,20}", message = "Số CCCD/định danh gồm 8–20 ký tự chữ hoặc số")
+        @NotBlank
+        @Pattern(regexp = "[0-9]{12}", message = "Số định danh phải gồm đúng 12 chữ số")
         String identityNumber,
         @Size(max = 255, message = "Ghi chú tối đa 255 ký tự")
         String note) {

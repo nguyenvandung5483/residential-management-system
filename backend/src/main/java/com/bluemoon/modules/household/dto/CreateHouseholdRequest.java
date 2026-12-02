@@ -27,10 +27,12 @@ public record CreateHouseholdRequest(
         RepresentativeInput representative,
         @NotNull(message = "Vui lòng nhập tài khoản chủ hộ")
         @Valid
-        AccountInput account) {
+        AccountInput account,
+        @Valid java.util.List<@NotNull @Valid MemberInput> members) {
 
     public CreateHouseholdRequest {
         note = QueryUtils.optional(note);
+        members = members == null ? java.util.List.of() : java.util.List.copyOf(members);
     }
 
     @JsonAnySetter
@@ -52,7 +54,8 @@ public record CreateHouseholdRequest(
             Gender gender,
             @Pattern(regexp = "\\+?[0-9]{7,15}", message = "Số điện thoại gồm 7–15 chữ số, có thể bắt đầu bằng +")
             String phone,
-            @Pattern(regexp = "[A-Za-z0-9]{8,20}", message = "Số CCCD/định danh gồm 8–20 ký tự chữ hoặc số")
+            @NotBlank(message = "Vui lòng nhập số định danh cá nhân")
+            @Pattern(regexp = "[0-9]{12}", message = "Số định danh phải gồm đúng 12 chữ số")
             String identityNumber,
             @Size(max = 255, message = "Ghi chú tối đa 255 ký tự")
             String note) {
@@ -73,6 +76,35 @@ public record CreateHouseholdRequest(
 
         @Override
         public String toString() { return "RepresentativeInput[details=REDACTED]"; }
+    }
+
+    public CreateHouseholdRequest(Long apartmentId, LocalDate moveInDate, String note,
+            RepresentativeInput representative, AccountInput account) {
+        this(apartmentId, moveInDate, note, representative, account, java.util.List.of());
+    }
+
+    public record MemberInput(
+            @NotBlank(message = "Vui lòng nhập họ và tên")
+            @Size(max = 120, message = "Họ và tên tối đa 120 ký tự") String fullName,
+            @NotNull(message = "Vui lòng nhập ngày sinh")
+            @PastOrPresent(message = "Ngày sinh không được ở tương lai") LocalDate birthDate,
+            @NotNull(message = "Vui lòng chọn giới tính") Gender gender,
+            @NotBlank(message = "Vui lòng chọn quan hệ với chủ hộ")
+            @Size(max = 60, message = "Quan hệ tối đa 60 ký tự") String relationship,
+            @NotBlank(message = "Vui lòng nhập số định danh cá nhân")
+            @Pattern(regexp = "[0-9]{12}", message = "Số định danh phải gồm đúng 12 chữ số") String identityNumber,
+            @Pattern(regexp = "\\+?[0-9]{7,15}", message = "Số điện thoại gồm 7–15 chữ số, có thể bắt đầu bằng +") String phone) {
+        public MemberInput {
+            fullName = QueryUtils.optional(fullName);
+            relationship = QueryUtils.optional(relationship);
+            identityNumber = QueryUtils.optional(identityNumber);
+            phone = QueryUtils.optional(phone);
+        }
+        @JsonAnySetter
+        public void rejectUnknown(String field, Object value) {
+            throw new IllegalArgumentException("Unsupported member field: " + field);
+        }
+        @Override public String toString() { return "MemberInput[REDACTED]"; }
     }
 
     public record AccountInput(

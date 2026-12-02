@@ -450,3 +450,14 @@ Không coi các mặc định trên là yêu cầu nguyên văn từ đề bài.
 - [database/README.md](database/README.md): quản lý schema và ERD hiện tại. Schema đầy đủ đã triển khai chỉ ở database/database.sql; migration V1–V10 giữ nguyên cho việc kiểm tra/nâng cấp database cũ.
 
 Các quyết định chưa chốt ở mục 11 và các ghi chú Cần xác nhận vẫn giữ nguyên. Điểm nào chặn task được dẫn lại trong TIEN_DO.md; không coi đề xuất hoặc checkbox kế hoạch là nghiệp vụ đã được duyệt hay tính năng đã hoàn thành. Lịch sử tài liệu tra trong Git.
+
+
+## Cập nhật tiếp nhận hộ gia đình (02/12/2026)
+
+Ban quản trị tiếp nhận chủ hộ và toàn bộ thành viên trong một transaction qua `POST /api/household-intake`. Payload giữ `representative`, `account`, `apartmentId`, `moveInDate`, bổ sung `members` (mặc định rỗng). Mỗi thành viên có fullName, birthDate, gender, relationship, identityNumber và phone tùy chọn; không có email hoặc tài khoản riêng. Chủ hộ được gán HEAD, tài khoản RESIDENT. Mỗi nhân khẩu có MOVE_IN trong residence_events, không tạo residence_requests hay đăng ký thường trú tự động. Khóa căn hộ và unique current_apartment_id bảo vệ tiếp nhận đồng thời.
+
+Giao diện có bốn bước: cư trú, chủ hộ/tài khoản, thành viên, xác nhận. Giữ dữ liệu khi quay lại; chủ hộ không thể bị xóa. Tổng nhân khẩu gồm chủ hộ. Yêu cầu nhân khẩu dùng cho thay đổi sau tiếp nhận; cập nhật số điện thoại tiếp tục dùng API liên hệ hiện có và kiểm tra phạm vi hộ.
+
+V16 kiểm tra dữ liệu cũ trước ALTER; identity_number VARCHAR(12) NOT NULL, UNIQUE toàn hệ thống và CHECK đúng 12 chữ số; phone vẫn NULL. Không tạo định danh giả, không xóa hoặc ghi đè dữ liệu cũ. Chạy truy vấn rà soát NULL, sai định dạng và GROUP BY identity_number HAVING COUNT(*) > 1 trước triển khai; sửa bằng giấy tờ xác thực và sao lưu trước migration.
+
+Giới hạn: mô hình residents gắn một household chưa hỗ trợ đầy đủ tái tiếp nhận/chuyển hộ qua nhiều đợt. Khi định danh đã có trong lịch sử, từ chối tạo bản ghi trùng. Cần thiết kế luồng tái sử dụng nhân khẩu và liên kết các đợt cư trú, giữ events của hộ cũ, trước khi mở chức năng tái tiếp nhận.

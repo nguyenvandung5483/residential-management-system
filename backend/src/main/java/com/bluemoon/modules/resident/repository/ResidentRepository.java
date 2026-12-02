@@ -13,6 +13,10 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ResidentRepository extends JpaRepository<Resident, Long> {
+    boolean existsByIdentityNumber(String identityNumber);
+
+    boolean existsByIdentityNumberAndIdNot(String identityNumber, Long id);
+
     boolean existsByIdentityNumberAndActiveTrue(String identityNumber);
 
     boolean existsByIdentityNumberAndActiveTrueAndIdNot(String identityNumber, Long id);

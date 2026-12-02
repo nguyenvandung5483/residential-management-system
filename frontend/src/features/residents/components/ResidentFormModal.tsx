@@ -98,8 +98,8 @@ export function ResidentFormModal({ resident, fixedHousehold, onClose, onSaved }
       next.relationship = 'Không gán trực tiếp quan hệ HEAD; hãy dùng chức năng Đổi chủ hộ.'
     }
     if (phone && !/^\+?[0-9]{7,15}$/.test(phone)) next.phone = 'Số điện thoại gồm 7–15 chữ số, có thể bắt đầu bằng +.'
-    if (identityNumber && !/^[A-Za-z0-9]{8,20}$/.test(identityNumber)) {
-      next.identityNumber = 'Số CCCD/định danh gồm 8–20 ký tự chữ hoặc số.'
+    if (!/^[0-9]{12}$/.test(identityNumber)) {
+      next.identityNumber = 'Số định danh phải gồm đúng 12 chữ số.'
     }
     if (note.length > 255) next.note = 'Ghi chú tối đa 255 ký tự.'
 

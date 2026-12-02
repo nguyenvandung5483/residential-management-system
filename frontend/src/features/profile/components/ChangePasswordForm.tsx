@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, ApiError } from '../../../lib/api'
 import { Button } from '../../../components/ui/Button'
+import { ModalForm } from '../../../components/ui/Modal'
 import { Input } from '../../../components/ui/Input'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 
@@ -49,10 +50,10 @@ export function ChangePasswordForm({ disabled = false, onBusyChange, onCancel }:
       setError(cause instanceof Error ? cause.message : 'Không đổi được mật khẩu. Vui lòng thử lại.')
     } finally { sending.current = false; setBusy(false); onBusyChange?.(false) }
   }
-  return <section aria-label="Biểu mẫu đổi mật khẩu">
+  return <ModalForm id="change-password-form" aria-label="Biểu mẫu đổi mật khẩu" onSubmit={submit} noValidate aria-busy={busy}>
     <p className="description">Sau khi đổi thành công, bạn cần đăng nhập lại trên mọi thiết bị.</p>
     {disabled && <p className="ui-hint">Hoàn tất hoặc hủy chỉnh sửa hồ sơ trước khi đổi mật khẩu.</p>}
-    <form id="change-password-form" onSubmit={submit} noValidate aria-busy={busy}>
+
       <div className="profile-fields">{inputs.map(input => <Input key={input.field} id={input.id} label={input.label} required
         type={visible[input.field] ? 'text' : 'password'} autoComplete={input.autoComplete} value={values[input.field]}
         disabled={busy || disabled} maxLength={input.field === 'currentPassword' ? 256 : 72} error={fields[input.field]}
@@ -65,6 +66,5 @@ export function ChangePasswordForm({ disabled = false, onBusyChange, onCancel }:
       <div className="profile-actions"><Button variant="secondary" disabled={busy || disabled} onClick={() => {
         setValues(empty); setVisible({}); setFields({}); setError(''); onCancel?.()
       }}>Hủy</Button><Button type="submit" busy={busy} busyLabel="Đang đổi…" disabled={disabled}>Đổi mật khẩu</Button></div>
-    </form>
-  </section>
+  </ModalForm>
 }

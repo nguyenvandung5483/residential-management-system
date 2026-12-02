@@ -122,7 +122,7 @@ public class HouseholdController {
                     "HOUSEHOLD_APARTMENT_OCCUPIED", "Căn hộ đã có hộ gia đình đang cư trú",
                     Map.of("apartmentId", "Căn hộ đã có hộ gia đình đang cư trú"), Map.of(), Instant.now()));
         }
-        if (message.contains("uk_residents_active_identity_number")) {
+        if ((message.contains("uk_residents_active_identity_number") || message.contains("uk_residents_identity_number"))) {
             return ResponseEntity.status(409).body(new ApiErrorResponse(
                     "RESIDENT_IDENTITY_NUMBER_TAKEN", "Số CCCD/định danh đã được sử dụng bởi nhân khẩu đang cư trú",
                     Map.of("representative.identityNumber", "Số CCCD/định danh đã tồn tại trong danh sách đang cư trú"),

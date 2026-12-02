@@ -268,3 +268,63 @@ Phạm vi: chuẩn hóa căn hộ độc lập 6 cột (`V12__independent_apartm
 - Lưu ý: database ứng dụng local (`127.0.0.1:3307/bluemoon`) đang ở `V14` với dữ liệu `households.id = 1` đã có `move_in_date = 2026-11-30`; cần khởi động lại backend để Flyway áp dụng `V15` và chủ dự án kiểm thử tay trên trình duyệt cho 3 vai trò (`ADMIN`, `STAFF`, `RESIDENT`).
 
 
+
+
+## Tiếp nhận toàn bộ hộ — 02/12/2026
+
+- `npm --prefix frontend run build`: PASS (TypeScript và Vite).
+- Maven với repository `.cache/m2`, `-Dtest=IntakeValidationTest test`: PASS, 2 tests (định danh thiếu/ngắn/chứa chữ, phone null, định danh đã tồn tại và HEAD thứ hai).
+- `git diff --check`: PASS.
+- Chưa chạy tích hợp MySQL hoặc áp V16 lên database hiện có; chưa xác nhận rollback/concurrency bằng thử nghiệm thực tế. Chưa kiểm thử trình duyệt hoặc đầy đủ ma trận yêu cầu. Test tích hợp cũ dùng định danh 8–20 ký tự cần chuyển fixture sang 12 chữ số trước khi chạy toàn bộ.
+- Schema chuẩn được đóng gói thành B16; build sạch khi chuyển từ B15 để bỏ artifact B15 cũ trong target.
+
+Lệnh Maven `clean test` offline chưa chạy được vì cache thiếu maven-clean-plugin 3.4.1. Lệnh `test` riêng chạy thành công; không coi đây là xác nhận build sạch.
+
+
+## Sửa validation từng bước tiếp nhận — 02/12/2026
+
+- Nút chuyển bước luôn type=button, preventDefault và key riêng với nút xác nhận để tránh submit khi React cập nhật bước. Chỉ bước xác nhận gửi API tạo hộ.
+- Mỗi bước kiểm tra dữ liệu frontend và `POST /api/household-intake/validate?step=0|1|2` trước khi chuyển. API chỉ kiểm tra, không tạo tài khoản/hộ/nhân khẩu. Tên đăng nhập/định danh đã tồn tại và căn hộ có người ở chặn chuyển bước; API tạo vẫn kiểm tra lại trong transaction.
+- Lỗi có tên trường và thành viên trong phần tổng hợp; lỗi hiện ngay dưới input, tự chuyển về bước có lỗi, mở trình sửa thành viên và focus đúng input. Payload sai kiểu/định dạng trả đường dẫn trường khi Jackson cung cấp được; không phản hồi lại giá trị cá nhân.
+- `npm --prefix frontend run test:intake`: PASS, 6 ca validation (thiếu dữ liệu, định dạng, ngày sai/tương lai, trùng định danh, HEAD thứ hai, dữ liệu bước trước và ánh xạ lỗi).
+- Maven offline với `.cache/m2`, `-Dtest=IntakeValidationTest,IntakeStepValidationTest test`: PASS, 6 ca tổng; kiểm tra payload JSON thực qua MockMvc, đường dẫn lỗi member, và kiểm tra dữ liệu đã tồn tại bằng mock repository; không dùng database thật.
+- Chrome headless tại `http://127.0.0.1:5174/tests/intake-browser.html`: PASS, 10 kiểm tra với API giả lập. Đã tái hiện thao tác từ bước 1 đến xác nhận; thiếu dữ liệu/trùng username bị chặn; member thiếu trường có lỗi dưới input; phần sửa chưa lưu chặn đi tiếp; bấm Tiếp tục ở bước 3 không gửi API tạo; lỗi member ở lần gửi cuối mở đúng editor/ô; sửa và gửi lại thành công.
+- Fixture trình duyệt: `frontend/tests/intake-browser.html`, `frontend/tests/intake-browser.tsx`. Chạy Vite rồi mở đường dẫn `/tests/intake-browser.html`; kết quả PASS/FAIL ở cuối trang. Bằng chứng lần chạy headless nằm `.local/intake-browser-result.html` (không commit).
+- Frontend build PASS. Chưa chạy lại tích hợp trên MySQL thật cho thay đổi này. Cần khởi động lại backend đang chạy để nhận endpoint validation mới.
+
+
+## Xử lý 404 validation trên backend đang chạy — 02/12/2026
+
+Nguyên nhân đã xác nhận thực tế: frontend qua proxy `http://127.0.0.1:5173` gọi `POST /api/household-intake/validate?step=0` trả 404; backend là tiến trình cũ khởi động trước khi thêm endpoint. Đã sao lưu database `bluemoon` bằng mysqldump trong `.local/intake-before-v16-*.sql`, rà soát định danh (0 sai/thiếu, 0 nhóm trùng), xác minh tiến trình thuộc dự án rồi khởi động lại bằng `scripts/backend.ps1 -Task dev`. Backend mới đã áp V16 thành công và phục vụ cùng cổng 8080 qua proxy frontend hiện có.
+
+Kiểm tra trên backend/MySQL thật, có đăng nhập ADMIN và CSRF, qua chính frontend proxy 5173:
+
+- Validation step=0, step=1, step=2: đều HTTP 204 với dữ liệu hợp lệ.
+- Định danh thành viên không hợp lệ: HTTP 400, fieldErrors có chính xác `members[0].identityNumber`.
+- Chỉ gọi validation, không gọi API tạo hộ trong lần kiểm tra này.
+
+Giới hạn trước đó về chưa áp V16 trên dữ liệu local đã được giải quyết. Chưa xác nhận đầy đủ ma trận tiếp nhận/rollback/concurrency. Khởi động lại xóa phiên đăng nhập trong bộ nhớ; người dùng cần tải lại trang và đăng nhập lại. Log khởi động: `.local/intake-fixed-backend.log`.
+
+
+## Layout và cơ chế cuộn chung — 02/12/2026
+
+Đã chuyển AppLayout sang grid cao đúng viewport động (`100dvh`), hàng nội dung `minmax(0, 1fr)` và một scrollport `.app-scroll`. Header/sidebar nằm ngoài scrollport; `.app-content` chỉ giữ chiều rộng/padding. Các grid dùng `minmax(0, ...)` và `min-width: 0` để bảng không kéo giãn cột. Không khóa overflow toàn trang để che lỗi. Trang công khai và đăng nhập tiếp tục dùng một vùng cuộn document tự nhiên. Navigation trong sidebar chỉ cuộn riêng khi cửa sổ quá thấp để truy cập đủ liên kết, nằm ngoài nội dung chính và không lồng trong scrollport của trang.
+
+Scrollbar chung: Chromium/WebKit 6px, thumb bo tròn #b8c8d6 và hover #8ca4b8; Firefox dùng scrollbar-width thin. Overflow auto chỉ hiện scrollbar khi cần. Bảng giữ cuộn ngang cục bộ, không áp giới hạn chiều cao gây cuộn dọc bảng.
+
+Wizard tiếp nhận dùng WorkspacePage/portal vào vùng nội dung của layout; trang chi tiết phía dưới được thay thế trong thời gian nhập, không tạo lớp fixed/scrollport mới. Đóng wizard khôi phục vị trí cuộn trang trước; chuyển route thì trở về đầu trang. Menu di động nằm trong vùng dưới header, khóa nội dung phía sau, đóng bằng backdrop/Escape và khi chuyển sang desktop.
+
+Modal chung tách heading/body/footer; chỉ `.ui-modal-body` cuộn. ModalForm giữ footer trong form để bảo toàn submit/validation. Đổi mật khẩu dùng cùng ModalForm. Lock đếm số modal đang mở, khóa cả body modal cha khi mở đối chiếu lịch sử; đóng modal con không mở khóa trang chính. Overflow hidden chỉ dùng có chủ đích trong scrollLock, được phục hồi khi đóng; overflow clip ở khung dialog không cắt nội dung vì body có scrollport riêng.
+
+Kiểm tra thực tế trên Chrome headless với React/Vite đang chạy:
+
+- `frontend/tests/layout-browser.mjs`: PASS 735 assertions cho toàn bộ trang hiện có theo quyền ADMIN/STAFF/RESIDENT. 165 tổ hợp role/route/viewport đăng nhập + 8 tổ hợp trang công khai/đăng nhập. Viewport: 1440×900, 768×700, 390×844, 320×568, 720×450 (tương đương không gian CSS khi zoom 200% trên 1440×900; chưa coi đây là kiểm tra zoom menu trình duyệt riêng).
+- Các route: dashboard, profile, users, apartments, apartment detail trống/có hộ, households, household detail, residents, residence-requests, dev/ui (ADMIN), my-household và my-requests (RESIDENT), 403/404, trang nền tảng và login. Mỗi route kiểm tra không tràn ngang document/main, document không cuộn trong app, không có scrollport dọc lồng trong nội dung, header/sidebar không đổi vị trí và cuộn tới cuối nội dung được.
+- Chạy tập bổ sung `LAYOUT_DETAILS_ONLY=1`: PASS 80 assertions; đủ bốn bước tiếp nhận, sidebar thu gọn, bảng rộng, menu mobile, modal sửa hồ sơ/đổi mật khẩu/tài khoản/căn hộ/hộ/đổi chủ hộ/thêm nhân khẩu/chuyển đi, chi tiết yêu cầu, xác nhận, lịch sử và đối chiếu lồng nhau. Kiểm tra heading/footer đứng yên khi body dài, background lock/unlock, Escape/focus, route reset scroll, scrollbar 6px. Modal được kiểm tra thêm ở viewport thấp 720×450.
+- `frontend/tests/intake-browser.html`: PASS 10 assertions nghiệp vụ UI sau thay đổi layout; chuyển bước/validation/submit vẫn đúng.
+- `npm --prefix frontend run test:intake`: PASS 6 tests. `npm --prefix frontend run build`: PASS TypeScript + Vite. `git diff --check`: PASS.
+- Backend/MySQL thật qua frontend 5173: PASS thêm 32 tổ hợp route/viewport với đăng nhập ADMIN/STAFF trên 1440×900 và 390×844. Chỉ đăng nhập và đọc dữ liệu; không gửi thao tác thay đổi nghiệp vụ. RESIDENT được kiểm tra bằng fixture API có role tương ứng; không tạo tài khoản mới để kiểm tra.
+
+Chạy lại kiểm tra: mở Chrome riêng bằng `--headless --remote-debugging-port=9334 --user-data-dir=<thư mục test>`, giữ Vite ở 5173 rồi chạy `node frontend/tests/layout-browser.mjs` từ root. Script chặn toàn bộ API bằng fixture, chỉ cho phép validation giả lập, không gửi thay đổi tới database. Kết quả `.local/layout-results.json` và `.local/layout-results-details.json`; kiểm tra live `.local/layout-live-results.json`. Ảnh đã xem: `.local/layout-intake-mobile.png`, `.local/layout-intake-desktop.png`, `.local/layout-modal-short-viewport.png`.
+
+Phạm vi thay đổi chỉ frontend dùng chung và tích hợp wizard/form mật khẩu; không sửa API, schema, phân quyền hoặc nghiệp vụ ở đợt layout này. Chưa kiểm tra Safari/Firefox bằng trình duyệt thật.

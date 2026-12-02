@@ -47,14 +47,17 @@ public class ResidentValidator {
                     "Không thể thêm hoặc gán vai trò Chủ hộ thứ hai tại đây; hãy sử dụng chức năng Đổi chủ hộ",
                     Map.of(prefix + "relationship", "Không thể gán vai trò Chủ hộ trực tiếp tại đây"));
         }
+        if (identityNumber == null || !identityNumber.matches("[0-9]{12}")) {
+            throw com.bluemoon.common.QueryUtils.invalid(prefix + "identityNumber", "Số định danh phải gồm đúng 12 chữ số");
+        }
         if (identityNumber != null) {
             boolean duplicate = excludeResidentId == null
-                    ? residents.existsByIdentityNumberAndActiveTrue(identityNumber)
-                    : residents.existsByIdentityNumberAndActiveTrueAndIdNot(identityNumber, excludeResidentId);
+                    ? residents.existsByIdentityNumber(identityNumber)
+                    : residents.existsByIdentityNumberAndIdNot(identityNumber, excludeResidentId);
             if (duplicate) {
                 throw new BusinessException(HttpStatus.CONFLICT, "RESIDENT_IDENTITY_NUMBER_TAKEN",
-                        "Số CCCD/định danh đã được sử dụng bởi nhân khẩu đang cư trú",
-                        Map.of(prefix + "identityNumber", "Số CCCD/định danh đã tồn tại trong danh sách đang cư trú"));
+                        "Số định danh đã tồn tại, cần xử lý tái tiếp nhận hoặc chuyển hộ để giữ lịch sử",
+                        Map.of(prefix + "identityNumber", "Số định danh đã tồn tại trong hệ thống"));
             }
         }
     }

@@ -79,7 +79,8 @@ public class ResidenceRequestController {
             @NotNull @PastOrPresent LocalDate birthDate,
             @NotNull Gender gender,
             @NotBlank @Size(max = 60) String relationship,
-            @Pattern(regexp = "[A-Za-z0-9]{8,20}") String identityNumber) {
+            @NotBlank
+        @Pattern(regexp = "[0-9]{12}") String identityNumber) {
         public Details {
             fullName = fullName == null ? null : fullName.strip();
             relationship = relationship == null ? null : relationship.strip();
@@ -156,7 +157,7 @@ public class ResidenceRequestController {
         validateAddition(body.data());
         validateStartDate(body, household.getMoveInDate());
         if (body.data().identityNumber() != null
-                && residents.existsByIdentityNumberAndActiveTrue(body.data().identityNumber())) {
+                && residents.existsByIdentityNumber(body.data().identityNumber())) {
             throw conflict("Số CCCD/định danh đã được sử dụng bởi nhân khẩu đang cư trú");
         }
         jdbc.update(
@@ -227,7 +228,7 @@ public class ResidenceRequestController {
             throw invalid("Không thể bỏ vai trò chủ hộ trong yêu cầu sửa hồ sơ");
         }
         if (body.data().identityNumber() != null
-                && residents.existsByIdentityNumberAndActiveTrueAndIdNot(body.data().identityNumber(), member.getId())) {
+                && residents.existsByIdentityNumberAndIdNot(body.data().identityNumber(), member.getId())) {
             throw conflict("Số CCCD/định danh đã được sử dụng bởi nhân khẩu đang cư trú");
         }
         String normalizedRelationship = ResidentValidator.normalizeRelationship(
