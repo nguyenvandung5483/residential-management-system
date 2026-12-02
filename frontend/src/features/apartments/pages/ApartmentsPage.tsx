@@ -1,3 +1,5 @@
+import { ActionButton } from '../../../components/ui/ActionButton'
+import { ListPageLayout, StatCardGroup, DataTableCard, FilterBar, SearchInput, RowActions } from '../../../components/ui/ListPageLayout'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -14,7 +16,7 @@ import { DropdownSelect } from '../../../components/ui/DropdownSelect'
 import { StatCard } from '../../../components/ui/StatCard'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import { ApartmentForm } from '../components/ApartmentForm'
-import { ApartmentIcon } from '../components/ApartmentIcon'
+import { AppIcon } from '../../../components/ui/AppIcon'
 import type { Apartment, ApartmentPage } from '../types'
 import '../apartments-list.css'
 
@@ -89,23 +91,22 @@ export function ApartmentsPage() {
     setEditor(null)
     setAttempt(value => value + 1)
   }
-  return <div className="apartment-workspace apartment-list-page">
-    <PageHeader eyebrow="QUẢN LÝ TÒA NHÀ" title={isResident ? 'Căn hộ của tôi' : 'Căn hộ'}
+  return <ListPageLayout className="apartment-list-page">
+    <PageHeader title={isResident ? 'Căn hộ của tôi' : 'Căn hộ'}
       description={isResident ? 'Xem thông tin căn hộ của hộ gia đình đang cư trú.' : 'Quản lý mã căn hộ, tầng, diện tích và tình trạng cư trú.'}
-      actions={canManage && <Button onClick={() => { setNotice(''); setEditor({ apartment: null }) }}><ApartmentIcon name="plus" />Thêm căn hộ</Button>} />
-    {canManage && <section className="apartment-statistics" aria-label="Thống kê toàn bộ căn hộ">
-      {([{ key: 'total', label: 'Tổng căn hộ', icon: 'building', tone: 'primary' }, { key: 'occupied', label: 'Đang có hộ cư trú', icon: 'people', tone: 'success' }, { key: 'vacant', label: 'Căn hộ trống', icon: 'door', tone: 'neutral' }] as const).map(item =>
-        <StatCard key={item.key} label={item.label} icon={<ApartmentIcon name={item.icon} />} tone={item.tone}
-          value={statistics ? statistics[item.key].toLocaleString('vi-VN') : '—'} description="Thống kê toàn bộ tòa nhà" />)}
-      {statisticsError && <p className="login-error" role="alert">{statisticsError} <Button variant="secondary" onClick={() => setAttempt(value => value + 1)}>Thử lại</Button></p>}
-    </section>}
-      {canManage && (
-        <section className="panel apartment-list-filters" aria-labelledby="apartments-filter-title">
-        <h2 id="apartments-filter-title">Bộ lọc và tìm kiếm</h2>
-        <form className="apartments-filters" onSubmit={filter} noValidate>
-          <div className="apartments-filter-fields">
-            <Input id="apartments-search" label="Tìm theo mã căn hộ" value={search} maxLength={32} placeholder="Ví dụ: A101, 1205"
-              aria-describedby="apartments-search-help" onChange={event => setSearch(event.target.value)} />
+      actions={canManage && <Button onClick={() => { setNotice(''); setEditor({ apartment: null }) }}><AppIcon name="building" />Thêm căn hộ</Button>} />
+    {canManage && <StatCardGroup className="apartment-statistics" label="Thống kê toàn bộ căn hộ">
+      {([{ key: 'total', label: 'Tổng căn hộ', icon: 'building', tone: 'primary' }, { key: 'occupied', label: 'Đang có hộ cư trú', icon: 'people', tone: 'success' }, { key: 'vacant', label: 'Căn hộ trống', icon: 'vacant', tone: 'neutral' }] as const).map(item =>
+        <StatCard key={item.key} label={item.label} icon={<AppIcon name={item.icon} />} tone={item.tone}
+          value={statistics ? statistics[item.key].toLocaleString('vi-VN') : '—'} />)}
+      {statisticsError && <p className="login-error" role="alert">{statisticsError} <ActionButton action="refresh" variant="secondary" onClick={() => setAttempt(value => value + 1)}>Thử lại</ActionButton></p>}
+    </StatCardGroup>}
+    <DataTableCard className="apartments-panel" title={isResident ? 'Căn hộ đang cư trú' : 'Danh sách căn hộ'} count={!loading && !error && data ? data.totalElements : undefined}
+      toolbar={canManage && (
+        <FilterBar className="apartments-filters" onSubmit={filter} noValidate>
+          <div className="ui-filter-fields ui-filter-fields--four">
+            <SearchInput id="apartments-search" label="Tìm theo mã căn hộ" value={search} maxLength={32} placeholder="Ví dụ: A101, 1205"
+              onChange={event => setSearch(event.target.value)} />
             <Input id="apartments-floor" label="Tầng" type="number" min={1} max={30} step={1} value={floorInput} placeholder="Tất cả tầng"
               error={filterError} onChange={event => { setFloorInput(event.target.value); setFilterError('') }} />
             <DropdownSelect label="Tình trạng ở" id="apartments-occupancy" value={occupancy}
@@ -113,20 +114,12 @@ export function ApartmentsPage() {
             <DropdownSelect label="Sắp xếp" id="apartments-sort" value={sort}
               onValueChange={value => updateQuery({ sort: value, page: '0' })} options={[{value:'code,asc',label:'Mã căn A–Z'},{value:'floor,asc',label:'Tầng tăng dần'},{value:'area,desc',label:'Diện tích giảm dần'},{value:'createdAt,desc',label:'Mới nhất'}]} />
           </div>
-          <div className="apartments-filter-footer">
-            <p id="apartments-search-help" className="ui-hint">Có thể tìm bằng toàn bộ hoặc một phần mã căn hộ.</p>
-            <div className="apartments-filter-actions">
-              <Button variant="secondary" onClick={() => { setParams({}); setSearch(''); setFloorInput(''); setFilterError('') }}>Xóa bộ lọc</Button>
+            <div className="ui-filter-actions">
+              <ActionButton action="clearFilters" variant="secondary" onClick={() => { setParams({}); setSearch(''); setFloorInput(''); setFilterError('') }}>Xóa bộ lọc</ActionButton>
               <Button type="submit">Tìm kiếm</Button>
             </div>
-          </div>
-        </form>
-        </section>
-      )}
-    <section className="panel apartments-panel" aria-labelledby="apartments-list-title">
-      <div className="panel-heading"><h2 id="apartments-list-title">{isResident ? 'Thông tin căn hộ đang cư trú' : 'Danh sách căn hộ'}</h2>
-        {!loading && !error && data && <span className="apartment-list-count">{data.totalElements.toLocaleString('vi-VN')} căn hộ{canManage ? ' theo bộ lọc' : ''}</span>}
-      </div>
+        </FilterBar>
+      )}>
       {notice && <p className="profile-success" role="status">{notice}</p>}
       {isResident && !loading && !error && !(data?.items.length) ? (
         <PageState kind="empty" title="Chưa có căn hộ đang cư trú" description="Tài khoản của bạn hiện chưa gắn với hộ gia đình đang cư trú tại căn hộ nào." />
@@ -150,17 +143,16 @@ export function ApartmentsPage() {
             ? <><strong>{apartment.household.representative.fullName}</strong><div className="muted">{apartment.household.memberCount} nhân khẩu</div></>
             : '—' },
           { key: 'moveIn', title: 'Ngày chuyển vào', render: apartment => formatDate(apartment.household?.moveInDate) },
-          { key: 'actions', title: 'Thao tác', render: apartment => <div className="apartment-row-actions">
-            <Link className="apartment-list-action" aria-label={`Chi tiết căn hộ ${apartment.code}`} title="Chi tiết" to={detailUrl(apartment.id)}><ApartmentIcon name="eye" /><span>Chi tiết</span></Link>
-            {canManage && <Button className="apartment-list-action" variant="secondary" title="Chỉnh sửa" aria-label={`Chỉnh sửa căn hộ ${apartment.code}`} onClick={() => { setNotice(''); setEditor({ apartment }) }}><ApartmentIcon name="pencil" /><span>Chỉnh sửa</span></Button>}</div> },
+          { key: 'actions', title: 'Thao tác', render: apartment => <RowActions>
+            <Link className="apartment-list-action" aria-label={`Chi tiết căn hộ ${apartment.code}`} title="Chi tiết" to={detailUrl(apartment.id)}><AppIcon name="eye" /><span>Chi tiết</span></Link>
+            {canManage && <Button className="apartment-list-action" variant="secondary" title="Chỉnh sửa" aria-label={`Chỉnh sửa căn hộ ${apartment.code}`} onClick={() => { setNotice(''); setEditor({ apartment }) }}><AppIcon name="pencil" /><span>Chỉnh sửa</span></Button>}</RowActions> },
         ]} />
       </>}
       {canManage && !loading && !error && !!data?.totalElements && (
-        <div className="apartments-pagination"><DropdownSelect label="Mỗi trang" id="apartments-page-size" value={String(size)}
-          onValueChange={value => updateQuery({ size: value, page: '0' })} options={[{value:'10',label:'10 căn hộ'},{value:'20',label:'20 căn hộ'},{value:'50',label:'50 căn hộ'}]} />
-          <Pagination page={page + 1} pageSize={size} total={data?.totalElements || 0} disabled={loading || !!error} onPageChange={next => updateQuery({ page: String(next - 1) })} /></div>
+          <Pagination page={page + 1} pageSize={size} total={data?.totalElements || 0} disabled={loading || !!error} onPageChange={next => updateQuery({ page: String(next - 1) })} sizeControl={<DropdownSelect label="Mỗi trang" id="apartments-page-size" value={String(size)}
+          onValueChange={value => updateQuery({ size: value, page: '0' })} options={[{value:'10',label:'10 căn hộ'},{value:'20',label:'20 căn hộ'},{value:'50',label:'50 căn hộ'}]} />} />
       )}
-    </section>
+    </DataTableCard>
     {editor && <ApartmentForm apartment={editor.apartment} onClose={() => setEditor(null)} onSaved={saved} />}
-  </div>
+  </ListPageLayout>
 }

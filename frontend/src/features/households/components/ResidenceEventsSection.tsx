@@ -1,3 +1,4 @@
+import { ActionButton } from '../../../components/ui/ActionButton'
 import { useEffect, useState } from 'react'
 import { api } from '../../../lib/api'
 import { formatDate, formatDateTime } from '../../../lib/format'
@@ -169,7 +170,7 @@ export function ResidenceEventsList({
             key: 'snapshot',
             title: 'Chi tiết',
             render: row => (row.beforeSnapshot || row.afterSnapshot) ? (
-              <Button variant="secondary" onClick={() => setSelected(row)}>Xem đối chiếu</Button>
+              <ActionButton action="view" variant="secondary" onClick={() => setSelected(row)}>Xem đối chiếu</ActionButton>
             ) : '—',
           },
         ]}

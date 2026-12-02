@@ -401,3 +401,65 @@ Giới hạn: chưa kiểm tra zoom thật từ menu trình duyệt 125–150%, 
 - Chạy toàn bộ `layout-browser.mjs` không giới hạn suite: **PASS 892 assertions** cho ma trận role/route/viewport và hồi quy modal/menu/wizard/scroll/focus. `APARTMENTS_ONLY=1`: **PASS 75 assertions** kiểm tra custom dropdown/bộ lọc/phân trang và hướng mở lên khi sát đáy. Tất cả chạy lại trên bản cuối sau khi thêm portal Popover và tính hướng theo chiều cao menu thực tế.
 - Chrome headless riêng ngoài sandbox với debug 9340, dùng Vite 5173 hiện có; đóng Chrome sau ba suite. Kết quả `.local/selects-results.json`, `.local/layout-results.json`, `.local/apartments-results.json`; không uncaught browser errors, API ghi chỉ được fixture xử lý. Đã xem `.local/shared-dropdown-modal-1366.png` và `...-390.png`, menu hiển thị trên modal, không bị cắt.
 - Giới hạn: chưa kiểm thử screen reader, touch thiết bị thật, Safari/Firefox, zoom thật hoặc backend/MySQL thật; viewport mobile và fixture không thay các kiểm tra này. Không tuyên bố các trang đã hoàn tất redesign chỉ vì dropdown đã đồng bộ.
+
+### BlueMoon Modern UI-4B.1 — danh sách hộ gia đình — 02/12/2026
+
+- Build cuối cùng TypeScript + Vite PASS, 86 modules, Node portable 22.23.5; `git diff --check` PASS.
+- `frontend/tests/layout-browser.mjs` với `HOUSEHOLDS_ONLY=1`: **PASS 58 assertions**. Fixture 25 hộ, đang ở/đã đi; API lọc/phân trang phản hồi theo query, không ghi DB. Kiểm tra tổng 25 khác 20 dòng hiện tại, size 10/trang hai, tìm kiếm reset trang, trạng thái/sort, lịch sử chỉ đọc, CCCD che bớt, lỗi/retry/loading/rỗng ẩn phân trang, modal sửa cũ, mở/hủy wizard theo createForApartmentId và route RESIDENT bị chặn.
+- 1366×768, 1920×1080, 768×1024, 390×844: không tràn ngang document/main, scroll chính và khung cố định, cuộn đến cuối được, nội dung nút vừa khung. Ảnh `.local/households-modern-{1366,1920,768,390}.png`; đã xem 1366/390. Kết quả `.local/households-results.json`, errors/writes rỗng. Sau xem ảnh chỉnh khoảng cách hint bảng, build lại PASS.
+- Lần đầu không chạy được vì frontend 5173 đã tắt, không phải assertion ứng dụng thất bại. Chạy thành công với Vite tạm 5175 và Chrome riêng debug 9340 ngoài sandbox; cả hai đã đóng sau chạy, không khởi động backend/migration.
+- Chưa kiểm thử API/MySQL thật, zoom trình duyệt thật, screen reader/touch thiết bị thật hoặc Safari/Firefox. Không nhận lại kết quả hồi quy các đợt trước là kiểm tra mới của đợt này.
+
+### Tinh chỉnh danh sách hộ gia đình — 02/12/2026
+
+- Build cuối bằng Node portable 22.23.5: PASS TypeScript + Vite, 86 modules. HOUSEHOLDS_ONLY=1: PASS 79 assertions; fixture không ghi dữ liệu thật, không uncaught browser errors.
+- Kiểm tra thống kê toàn bộ 25 hộ (16 đang ở, 9 lịch sử) qua nhiều trang; tìm CCCD khi không hiển thị CCCD; toolbar nằm cùng panel bảng; sửa vẫn truy cập từ chi tiết; tìm/lọc/sort/page size/phân trang/loading/error/retry/empty, ADMIN/STAFF và RESIDENT bị chặn.
+- Responsive 1366x768, 1920x1080, 768x1024, 390x844; thêm 1093x614 và 911x512 kiểm tra không gian tương đương zoom, không phải zoom browser thật. Không cuộn ngang toàn trang, chỉ một vùng cuộn dọc nội dung; header cố định, đến được cuối trang; tiêu đề ở đầu trang nằm dưới header. Đã xem ảnh 1366/390.
+- Kết quả và ảnh lưu tại frontend/.local/households-results.json, frontend/.local/households-modern-*.png. Chưa chạy API/MySQL thật, touch/screen reader hoặc Safari/Firefox.
+
+### Chuẩn hóa danh sách A/B — 02/12/2026
+
+- Build cuối PASS với Node 22.23.5 (88 modules); test:intake 6/6, test:format 6/6; diff check PASS. Không có lint script.
+- Chrome fixture: HOUSEHOLDS_ONLY=1 PASS 86 assertions; APARTMENTS_ONLY=1 PASS 83; APARTMENT_FORM_ONLY=1 PASS 64; APARTMENT_DETAIL_ONLY=1 PASS 87. Không uncaught errors; form fixture chặn toàn bộ API ghi, không ghi database thật.
+- Ma trận 1920x1080/1440x900/1366x768/tablet/mobile: tìm/lọc/sort/size/page, stats toàn bộ trang và lịch sử, trạng thái loading/empty/error/retry, nút vô hiệu hóa, modal create/edit, payload/CSRF/submit trùng, role ADMIN/STAFF/RESIDENT, chi tiết và tiếp nhận từ căn trống. Tại 1440x900 kiểm tra dòng đầu nhìn thấy ngay, header không che tiêu đề và chỉ main cuộn dọc.
+- Ảnh/kết quả: frontend/.local/*-results.json, apartments-modern-*.png, households-modern-*.png. Đã xem ảnh 1440 của hai trang và 390 của hộ; không thay đổi nghiệp vụ/API. Chưa thử API/MySQL thật hoặc zoom browser thật; các viewport thu hẹp chỉ mô phỏng không gian tương đương zoom.
+
+### Chuẩn hóa các danh sách còn lại — 02/12/2026
+
+- Phạm vi: ResidentsPage, UsersPage, ResidenceRequestsPage, MyRequestsPage; dùng chung ListPageLayout/DataTableCard/FilterBar/SearchInput/RowActions và PageHeader/StatCard/Table/Badge/Pagination hiện có. Không đổi schema/API/role hoặc payload.
+- Node portable 22.23.5: build TypeScript + Vite PASS 88 modules; test:intake 6/6; format 6/6 với --experimental-test-isolation=none; git diff --check PASS. Repository không có lint script.
+- LIST_GROUP=residents: PASS 69; users: PASS 72; requests: PASS 62; mine: PASS 60 assertions trên Chrome. Chạy riêng từng nhóm tuần tự. Hồi quy đầy đủ không đặt LIST_GROUP: PASS 892 layout assertions, gồm route/role/scroll/modal/dropdown/wizard và chỉ gọi fixture intake validation.
+- Bộ fixture mở rộng tại frontend/tests/list-rollout.mjs được layout-browser.mjs dùng khi có LIST_GROUP; xử lý tìm/lọc/phân trang nhiều trang, mixed status, loading/empty/error; chỉ handler review/cancel thử nghiệm nhận mutation để kiểm tra payload/success/failure. Tất cả API được chặn tại browser; không ghi dữ liệu thật. Chi tiết CCCD vẫn chỉ hiển thị trong form/hộp chi tiết, danh sách che hoặc bỏ.
+- Viewport 1920x1080, 1440x900, 1366x768, 768x1024, 390x844; kiểm tra 40px toolbar/32–36px row action, không scroll document hoặc cuộn ngang toàn trang, chỉ app-scroll cuộn dọc nội dung, header cố định và title/dòng đầu nhìn thấy trên desktop. Đã xem ảnh 1440 của cả bốn trang, ảnh mobile Tài khoản/Yêu cầu cư dân; bảng Nhân khẩu có hướng dẫn cuộn ngang để truy cập đủ thao tác.
+- Bằng chứng frontend/.local/{residents,users,requests,mine}-list-results.json, layout-results.json, *-list-modern-*.png. Chưa kiểm thử API/MySQL thật, zoom browser thật, touch/screen reader/Safari/Firefox. Không triển khai trang tài chính/đăng ký cư trú chưa có module.
+
+### Chính sách cấp/quản lý tài khoản v1.0 — 02/12/2026
+
+- Backend verify (Java 17, Maven wrapper, MySQL 8.4, schema test có TestDatabaseGuard): PASS 42 tests và tạo backend/target/bluemoon-api-0.1.0-SNAPSHOT.jar. Chọn các class UserManagementIntegrationTest, AccountHouseholdPolicyIntegrationTest, AccountSessionFilterTest, AuthIntegrationTest, IntakeValidationTest, IntakeStepValidationTest với -Dtest=... verify. Log .local/account-policy-verify.log; không phải chạy toàn bộ suite.
+- Phủ ADMIN-only direct create, role ADMIN/STAFF hợp lệ/default STAFF, DTO và service từ chối RESIDENT, STAFF bị 403, không role conversion với cư dân cũ không gắn hộ, giữ dữ liệu/phiên khi thao tác bị từ chối, last ADMIN/concurrency và thu hồi phiên. Hồi quy hộ dùng fixture mới hợp lệ: tiếp nhận đa thành viên với ADMIN/STAFF, tạo tài khoản RESIDENT, guard khóa hộ hiện tại, đổi chủ hộ/tài khoản/phiên, rollback lỗi giữa transaction.
+- Frontend build PASS 89 modules, test:intake 6/6, format 6/6, diff check PASS. Không có lint script. Chrome fixture LIST_GROUP=users PASS 79; SELECTS_ONLY=1 PASS 96 (form chỉ ADMIN/STAFF, nhãn Việt, không role change cư dân, STAFF không cấp, resident residing không khóa, giữ filters/pages, submit tạo ADMIN đúng POST/CSRF, native dropdown keyboard/modal và responsive). Helper dropdown chờ control/query hoàn tất thay cho timeout ngắn khi pagination tạm ẩn.
+- Browser API mutations được fixture chặn; backend integration tests ghi riêng TEST_DB_URL. Database ứng dụng chỉ được SELECT để rà soát orphan: 1 RESIDENT active chưa liên kết household, 0 inactive, báo cáo .local/account-unlinked-residents.tsv. Không sửa/xóa/gán dữ liệu cũ.
+- Rerun bộ cũ HouseholdContactIntegrationTest: 11/11 failures; HouseholdResidentIntegrationTest: 9/9 failures. Fixture tiếp nhận thiếu CCCD hoặc dùng chữ/số không tương thích validator 12 chữ số đã có, thất bại trước luồng cần kiểm chứng; AccountHouseholdPolicyIntegrationTest dùng dữ liệu hợp lệ PASS 3/3. Log .local/account-legacy-regression.log. Bộ test cũ cần cập nhật fixture/ngữ cảnh CCCD theo đặc tả hiện hành ở phạm vi riêng; không tuyên bố full suite PASS.
+- Đã xem frontend/.local/account-policy-create-1440.png; có ảnh users-list-modern-{1920,1440,1366,768,390}.png và kết quả users-list-results.json/selects-results.json. Không thay đổi schema, transaction tiếp nhận/đổi chủ hộ hoặc mã thanh toán.
+
+### Chuẩn hóa icon và nút thao tác — Danh sách file — 02/12/2026
+
+- Dependency: frontend/package.json, frontend/package-lock.json — thêm duy nhất lucide-react 1.86.0, exact version; kiểm tra 44 named exports bằng package đã cài và TypeScript build.
+- Component/CSS mới: frontend/src/components/ui/AppIcon.tsx, ActionButton.tsx (có IconButton), Tooltip.tsx, icons.css. Tận dụng Button/RowActions hiện có; không thêm DropdownMenu khi bảng tài khoản tối đa ba thao tác.
+- Component dùng chung cập nhật: frontend/src/components/ui/ListPageLayout.tsx (Search), DropdownSelect.tsx (ChevronDown/Check), Modal.tsx (X/tooltip), PageState.tsx (RefreshCw), Pagination.tsx (chevrons), list-page.css (không ghi đè tone ActionButton).
+- Layout/public: frontend/src/layouts/Sidebar.tsx, Header.tsx, frontend/src/app/App.tsx. Giữ nguyên SVG logo trong Sidebar; SVG minh họa kiến trúc tại dashboard cũng giữ nguyên.
+- Căn hộ: frontend/src/features/apartments/components/ApartmentIcon.tsx (compatibility export, không còn SVG riêng), ApartmentForm.tsx; pages/ApartmentsPage.tsx, ApartmentDetailPage.tsx.
+- Hộ gia đình: frontend/src/features/households/components/HouseholdCreateModal.tsx, HouseholdEditModal.tsx, ResidenceEventsSection.tsx; pages/HouseholdsPage.tsx, HouseholdDetailPage.tsx, OwnHouseholdPage.tsx. Chỉ đổi biểu diễn icon/nút, giữ handler/payload/step/validation.
+- Nhân khẩu/yêu cầu: frontend/src/features/residents/pages/ResidentsPage.tsx, ResidenceRequestsPage.tsx, MyRequestsPage.tsx. Lịch sử History, chỉnh sửa Pencil, chuyển đi UserRoundMinus, chi tiết Eye, phê duyệt CircleCheck, từ chối/hủy CircleX (tone khác nhau).
+- Tài khoản/hồ sơ/xác thực: frontend/src/features/users/pages/UsersPage.tsx, components/UserEditor.tsx; frontend/src/features/profile/pages/ProfilePage.tsx, components/ChangePasswordForm.tsx; frontend/src/features/auth/components/LoginForm.tsx. Icon tài khoản gọn 36px, role ShieldCheck, lock/unlock LockKeyhole/LockKeyholeOpen; KeyRound chỉ dùng đổi mật khẩu hiện có, không thêm reset password.
+- Tổng quan: frontend/src/features/dashboard/ManagementDashboard.tsx — icon StatCard/shortcut/ngã điều hướng, giữ minh họa.
+- Kiểm thử: frontend/tests/icon-system.mjs (mới), frontend/tests/list-rollout.mjs (ghép với fixture/harness layout hiện có). Tài liệu: docs/UI_DESIGN_SPEC.md, TIEN_DO.md và mục TESTING này.
+- Cập nhật selector kiểm thử ở frontend/tests/layout-browser.mjs và frontend/tests/intake-browser.tsx: dùng nhãn “Tiếp tục” sau khi ký tự mũi tên được thay bằng icon ArrowRight; không đổi thao tác wizard.
+
+Kết quả kiểm thử icon:
+
+- Build cuối TypeScript + Vite PASS, 2276 modules transformed, chỉ giữ icon được import trong bundle; test:intake 6/6, format 6/6, diff check PASS; không có lint script.
+- ICON_CHECKS=1 + LIST_GROUP=users PASS 98 assertions: Lucide glyph thật, RGB theo tone, target 36px/icon 18px/stroke 1.8/radius 8px/aria/title, keyboard tooltip viewport, Escape/focus, Enter mở editor, X đóng dialog, tooltip ở dialog top layer, disabled lock reason và không kích hoạt, sidebar 20px đúng mapping/logo nguyên bản, StatCard 24px, toàn bộ hành vi tài khoản/role/phân trang/form trước đó.
+- Hồi quy toàn layout-browser.mjs PASS 892 assertions. Sau chốt line-height nút dùng chung, chạy riêng Nhân khẩu PASS 69, Xét duyệt PASS 62, Yêu cầu cư dân PASS 60, SELECTS_ONLY PASS 96. Kiểm tra route/role/responsive/scroll/modal/wizard/dropdown và payload qua fixture; không có uncaught browser errors, không ghi database thật.
+- Ảnh đã xem: users-list-modern-1440.png, users-list-modern-390.png, icons-account-tooltip-1440.png tại frontend/.local. Kết quả layout-results.json, users-list-results.json, residents-list-results.json, requests-list-results.json, mine-list-results.json, selects-results.json. Trình duyệt headless riêng; focus emulation/Enter text event được bật ở bài keyboard icon để kiểm tra giống thao tác thực tế.
+- Source audit: không còn emoji/ký tự mũi tên/check làm icon chức năng; chỉ còn SVG logo ở Sidebar và SVG minh họa dashboard. Không sửa backend, DB, API hoặc quyền trong đợt icon. Chưa kiểm thử screen reader/touch thiết bị thật, Safari/Firefox hoặc zoom browser thật.

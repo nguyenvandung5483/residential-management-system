@@ -1,3 +1,4 @@
+import { AppIcon } from '../../../components/ui/AppIcon'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, ApiError } from '../../../lib/api'
@@ -103,8 +104,8 @@ export function ProfilePage() {
           </dl>
           {success && <p className="profile-success" role="status">{success}</p>}
           <div className="profile-actions">
-            <Button variant="secondary" onClick={() => setPasswordOpen(true)}>Đổi mật khẩu</Button>
-            <Button ref={editButton} onClick={() => { setDraft(draftOf(profile)); setFields({}); setSaveError(''); setSuccess(''); setEditing(true) }}>Cập nhật thông tin</Button>
+            <Button variant="secondary" onClick={() => setPasswordOpen(true)}><AppIcon name="key" />Đổi mật khẩu</Button>
+            <Button ref={editButton} onClick={() => { setDraft(draftOf(profile)); setFields({}); setSaveError(''); setSuccess(''); setEditing(true) }}><AppIcon name="pencil" />Cập nhật thông tin</Button>
           </div>
           {editing && <Modal open title="Cập nhật thông tin" onClose={cancel} busy={saving}>
           <form onSubmit={save} noValidate aria-busy={saving}>
@@ -121,7 +122,7 @@ export function ProfilePage() {
           {saveError && <p className="login-error" role="alert">{saveError}</p>}
           <div className="profile-actions">
             <Button variant="secondary" disabled={saving} onClick={cancel}>Hủy</Button>
-            <Button type="submit" busy={saving} busyLabel="Đang lưu…">Lưu thay đổi</Button>
+            <Button type="submit" busy={saving} busyLabel="Đang lưu…"><AppIcon name="save" />Lưu thay đổi</Button>
           </div>
           </form>
           </Modal>}

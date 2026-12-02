@@ -1,4 +1,6 @@
-﻿import { SelectControl } from '../../../components/ui/SelectControl'
+import { AppIcon } from '../../../components/ui/AppIcon'
+import { ActionButton } from '../../../components/ui/ActionButton'
+import { SelectControl } from '../../../components/ui/SelectControl'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, ApiError } from '../../../lib/api'
@@ -244,7 +246,7 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
   return (
     <WorkspacePage><section ref={pageRef} className="intake-page" aria-label="Tiếp nhận hộ gia đình">
       <h1>Tiếp nhận hộ gia đình</h1><p>Đăng ký hộ gia đình mới vào chung cư BlueMoon.</p>
-      <ol className="intake-steps">{['Thông tin cư trú', 'Chủ hộ', 'Thành viên', 'Xác nhận'].map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined} className={index <= step ? 'active' : ''}><span>{index < step ? '✓' : index + 1}</span>{label}</li>)}</ol>
+      <ol className="intake-steps">{['Thông tin cư trú', 'Chủ hộ', 'Thành viên', 'Xác nhận'].map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined} className={index <= step ? 'active' : ''}><span>{index < step ? <AppIcon name="check" /> : index + 1}</span>{label}</li>)}</ol>
       {(error || Object.values(fields).some(Boolean)) && <div className="login-error intake-error-summary" role="alert" tabIndex={-1}>
         <p>{error || 'Vui lòng sửa các thông tin sau trước khi tiếp tục:'}</p>
         <ul>{Object.entries(fields).filter(([, message]) => message).map(([key, message]) => <li key={key}>
@@ -352,16 +354,16 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
             </fieldset>}
           </div>
           {step === 3 && <><h2>Xác nhận tiếp nhận hộ gia đình</h2><p>Vui lòng kiểm tra toàn bộ thông tin trước khi xác nhận tiếp nhận.</p><div className="intake-summary"><span>Căn hộ <strong>{candidates.find(item => item.id === apartmentId)?.code}</strong></span><span>Ngày chuyển vào <strong>{moveInDate.split('-').reverse().join('/')}</strong></span><span>Chủ hộ <strong>{rep.fullName}</strong></span><span>Tài khoản <strong>{username}</strong></span></div></>}
-          {step >= 2 && <><div className="intake-table" role="region" aria-label="Danh sách thành viên tiếp nhận" tabIndex={0}><table><thead><tr><th>Họ và tên</th><th>Quan hệ</th><th>Ngày sinh</th><th>Số CCCD / Số định danh cá nhân</th><th>Số điện thoại</th>{step === 2 && <th>Thao tác</th>}</tr></thead><tbody>{[{ ...rep, relationship: 'Chủ hộ' }, ...members].map((member, index) => <tr key={index}><td><strong>{member.fullName}</strong></td><td><span className="intake-badge">{member.relationship}</span></td><td>{member.birthDate.split('-').reverse().join('/')}</td><td>{member.identityNumber}</td><td>{member.phone || 'Chưa cập nhật'}</td>{step === 2 && <td>{index ? <><Button variant="secondary" disabled={editing !== null} onClick={() => { setDraft(members[index - 1]); setEditing(index - 1); setMemberFields({}) }}>Sửa</Button><Button variant="secondary" disabled={editing !== null} onClick={() => { setMembers(current => current.filter((_, i) => i !== index - 1)); setFields({}); setError('') }}>Xóa</Button></> : 'Chủ hộ'}</td>}</tr>)}</tbody></table></div><div className="intake-summary"><strong>Tổng số nhân khẩu: {members.length + 1} người</strong><span>{step === 3 ? 'Sau khi xác nhận, hộ gia đình và toàn bộ thành viên sẽ được ghi nhận chính thức trên hệ thống.' : 'Số định danh cá nhân là bắt buộc; số điện thoại không bắt buộc.'}</span></div></>}
+          {step >= 2 && <><div className="intake-table" role="region" aria-label="Danh sách thành viên tiếp nhận" tabIndex={0}><table><thead><tr><th>Họ và tên</th><th>Quan hệ</th><th>Ngày sinh</th><th>Số CCCD / Số định danh cá nhân</th><th>Số điện thoại</th>{step === 2 && <th>Thao tác</th>}</tr></thead><tbody>{[{ ...rep, relationship: 'Chủ hộ' }, ...members].map((member, index) => <tr key={index}><td><strong>{member.fullName}</strong></td><td><span className="intake-badge">{member.relationship}</span></td><td>{member.birthDate.split('-').reverse().join('/')}</td><td>{member.identityNumber}</td><td>{member.phone || 'Chưa cập nhật'}</td>{step === 2 && <td>{index ? <><ActionButton action="edit" variant="secondary" disabled={editing !== null} onClick={() => { setDraft(members[index - 1]); setEditing(index - 1); setMemberFields({}) }}>Sửa</ActionButton><ActionButton action="delete" variant="secondary" disabled={editing !== null} onClick={() => { setMembers(current => current.filter((_, i) => i !== index - 1)); setFields({}); setError('') }}>Xóa</ActionButton></> : 'Chủ hộ'}</td>}</tr>)}</tbody></table></div><div className="intake-summary"><strong>Tổng số nhân khẩu: {members.length + 1} người</strong><span>{step === 3 ? 'Sau khi xác nhận, hộ gia đình và toàn bộ thành viên sẽ được ghi nhận chính thức trên hệ thống.' : 'Số định danh cá nhân là bắt buộc; số điện thoại không bắt buộc.'}</span></div></>}
         </div>
 
         </fieldset>
         <div className="ui-modal-actions">
           <Button variant="secondary" disabled={busy} onClick={onClose}>Hủy</Button>
-          {step > 0 && <Button variant="secondary" disabled={busy} onClick={() => { setStep(step - 1); setError(''); setFields({}); setEditing(null); setMemberFields({}) }}>← Quay lại</Button>}
+          {step > 0 && <Button variant="secondary" disabled={busy} onClick={() => { setStep(step - 1); setError(''); setFields({}); setEditing(null); setMemberFields({}) }}><AppIcon name="back" />Quay lại</Button>}
           {step < 3 ? <Button key="next" type="button" onClick={event => { event.preventDefault(); void nextStep() }} busy={busy} busyLabel="Đang kiểm tra…" disabled={loadingApartments}>
-            Tiếp tục →
-          </Button> : <Button key="confirm" type="submit" busy={busy} busyLabel="Đang tiếp nhận…">Tiếp nhận hộ gia đình</Button>}
+            Tiếp tục<AppIcon name="next" />
+          </Button> : <Button key="confirm" type="submit" busy={busy} busyLabel="Đang tiếp nhận…"><AppIcon name="house" />Tiếp nhận hộ gia đình</Button>}
 
         </div>
       </form>

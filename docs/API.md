@@ -34,14 +34,16 @@ Khi một phiên đang tồn tại bị khóa/thu hồi hoặc sai `auth_version
 | Method | URL | Payload / query |
 |---|---|---|
 | GET | `/users` | `q`, `role`, `status`, `page`, `size`, `sort` |
-| POST | `/users` | `username`, `password`, `fullName`, `role` |
+| POST | `/users` | Chỉ ADMIN; `username`, `password`, `fullName`, `role` chỉ ADMIN/STAFF (mặc định STAFF) |
 | PUT | `/users/{id}` | `fullName`, `email`, `phone`; điện thoại `RESIDENT` sửa ở nhân khẩu |
-| PATCH | `/users/{id}/role` | `{role}` |
+| PATCH | `/users/{id}/role` | Chỉ ADMIN; `{role}` chỉ ADMIN/STAFF, tài khoản đích không được là RESIDENT |
 | PATCH | `/users/{id}/status` | `{active}` |
 
-Chỉ có `ADMIN`/`STAFF`/`RESIDENT` từ DB đến DTO. `ADMIN` quản lý cả ba role. `STAFF` chỉ xem danh sách `RESIDENT` (backend tự giới hạn), cấp `RESIDENT`, sửa email và khóa/mở `RESIDENT`; không được đổi role hoặc sửa/khóa `ADMIN`/`STAFF`. Lọc role `ADMIN`/`STAFF` bằng phiên `STAFF` trả `403`.
+Chỉ có `ADMIN`/`STAFF`/`RESIDENT` từ DB đến DTO. ADMIN xem/tìm/lọc đủ ba vai trò, nhưng chỉ cấp trực tiếp ADMIN/STAFF. STAFF chỉ xem danh sách RESIDENT (backend tự giới hạn), sửa email và khóa/mở RESIDENT theo quy tắc cư trú; không cấp tài khoản trực tiếp, không đổi role hoặc sửa/khóa ADMIN/STAFF. Lọc ADMIN/STAFF bằng phiên STAFF trả 403. POST của STAFF trả 403; ADMIN gửi role RESIDENT trả 400 với `fieldErrors.role`. RESIDENT chỉ được tạo cùng nghiệp vụ tiếp nhận hộ hoặc thay đổi chủ hộ, không qua endpoint này.
 
-Bảo vệ `ADMIN` hoạt động cuối cùng kể cả thao tác đồng thời; đổi quyền/trạng thái tăng `auth_version`. `RESIDENT` đang gắn hộ chưa chuyển đi (`move_out_date IS NULL`) không được đổi sang role khác và khi khóa trả `409 HOUSEHOLD_STILL_RESIDING`; chỉ cho khóa trực tiếp ở quản trị tài khoản sau khi hộ đã xác nhận chuyển đi (`move_out_date IS NOT NULL`, khi đó tài khoản hộ đã tự khóa lúc chuyển đi). Tài khoản chưa gắn hộ không có ràng buộc này.
+Bảo vệ ADMIN hoạt động cuối cùng kể cả thao tác đồng thời; đổi quyền/trạng thái tăng `auth_version`. Không cho chuyển đổi giữa RESIDENT và ADMIN/STAFF: role đích RESIDENT trả 400; role đích ADMIN/STAFF trên tài khoản RESIDENT trả `409 RESIDENT_ROLE_IMMUTABLE`, kể cả tài khoản chưa liên kết hộ hoặc đã chuyển đi. RESIDENT đang gắn hộ chưa chuyển đi (`move_out_date IS NULL`) khi khóa trả `409 HOUSEHOLD_STILL_RESIDING`; tài khoản chưa gắn hộ không có ràng buộc khóa này và không bị tự xóa. Giữ nguyên nghiệp vụ tự khóa khi hộ chuyển đi hoặc đổi chủ hộ.
+
+DTO quản lý tài khoản bổ sung `residing: boolean` suy ra từ hộ đang cư trú gắn tài khoản (ADMIN/STAFF là false), dùng để vô hiệu hóa Khóa trên UI. Không thêm cột DB; backend vẫn kiểm tra lại trong transaction trước khi ghi. Giao diện Việt hóa nhãn vai trò, API tiếp tục dùng enum gốc.
 
 ## Căn hộ — mô hình độc lập & lịch sử cư trú
 

@@ -61,6 +61,7 @@ public class SecurityConfig {
                     requests.requestMatchers("/api/household-contacts", "/api/household-contacts/**").hasRole("RESIDENT");
                     requests.requestMatchers("/api/household-intake", "/api/household-intake/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers("/api/residence-requests", "/api/residence-requests/**").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
+                    requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/users").hasRole("ADMIN");
                     requests.requestMatchers("/api/users", "/api/users/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/apartments", "/api/apartments/**").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
                     requests.requestMatchers("/api/apartments", "/api/apartments/**").hasAnyRole("ADMIN", "STAFF");

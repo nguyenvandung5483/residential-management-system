@@ -5,7 +5,7 @@ import { Modal, ModalForm } from '../../../components/ui/Modal'
 import { Input } from '../../../components/ui/Input'
 import { Button } from '../../../components/ui/Button'
 import type { Apartment } from '../types'
-import { ApartmentIcon } from './ApartmentIcon'
+import { AppIcon } from '../../../components/ui/AppIcon'
 import '../apartment-form.css'
 
 type Draft = { code: string; floor: string; area: string }
@@ -64,7 +64,7 @@ export function ApartmentForm({ apartment, onClose, onSaved }: Props) {
     <Modal open title={apartment ? 'Sửa căn hộ' : 'Thêm căn hộ'} onClose={onClose} busy={busy} initialFocus={firstInput}>
       <ModalForm id="apartment-form" className="apartment-editor" onSubmit={submit} noValidate aria-busy={busy}>
         <div className="apartment-form-intro">
-          <span className="apartment-form-symbol" aria-hidden="true"><ApartmentIcon name="building" /></span>
+          <span className="apartment-form-symbol" aria-hidden="true"><AppIcon name="building" /></span>
           <div><p>{apartment ? `Cập nhật căn hộ ${apartment.code}` : 'Thông tin căn hộ mới'}</p><span>Các trường có dấu * là bắt buộc.</span></div>
         </div>
         <div className="apartment-form-fields">

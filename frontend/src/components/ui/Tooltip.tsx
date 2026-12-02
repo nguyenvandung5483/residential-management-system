@@ -1,0 +1,43 @@
+import { useId, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+
+export function Tooltip({ label, children, disabled = false }: { label: string; children: ReactNode; disabled?: boolean }) {
+  const id = useId()
+  const anchor = useRef<HTMLSpanElement>(null)
+  const popup = useRef<HTMLSpanElement>(null)
+  const [open, setOpen] = useState(false)
+  const [parent, setParent] = useState<HTMLElement | null>(null)
+  function show() { setParent(anchor.current?.closest('dialog') || document.body); setOpen(true) }
+  useLayoutEffect(() => {
+    if (!open || !popup.current || !anchor.current) return
+    const node = popup.current
+    const trigger = anchor.current
+    const button = trigger.querySelector('button')
+    const previousDescription = button?.getAttribute('aria-describedby')
+    button?.setAttribute('aria-describedby', [previousDescription, id].filter(Boolean).join(' '))
+    node.showPopover()
+    const position = () => {
+      const rect = trigger.getBoundingClientRect()
+      const box = node.getBoundingClientRect()
+      node.style.left = `${Math.max(8, Math.min(innerWidth - box.width - 8, rect.left + (rect.width - box.width) / 2))}px`
+      node.style.top = `${rect.top >= box.height + 12 ? rect.top - box.height - 8 : Math.min(innerHeight - box.height - 8, rect.bottom + 8)}px`
+    }
+    position()
+    window.addEventListener('resize', position)
+    window.addEventListener('scroll', position, true)
+    return () => {
+      if (previousDescription) button?.setAttribute('aria-describedby', previousDescription)
+      else button?.removeAttribute('aria-describedby')
+      window.removeEventListener('resize', position); window.removeEventListener('scroll', position, true)
+    }
+  }, [open, id])
+  return <span ref={anchor} className="ui-tooltip-anchor" role={disabled ? 'group' : undefined} tabIndex={disabled ? 0 : undefined}
+    aria-label={disabled ? label : undefined} aria-disabled={disabled || undefined}
+    onPointerEnter={show} onPointerLeave={() => { if (!anchor.current?.contains(document.activeElement)) setOpen(false) }}
+    onFocus={show} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}
+    onKeyDown={event => { if (event.key === 'Escape') setOpen(false) }}>
+    {children}
+    {open && parent && createPortal(<span ref={popup} id={id} role="tooltip" popover="manual" className="ui-tooltip">{label}</span>, parent)}
+  </span>
+}

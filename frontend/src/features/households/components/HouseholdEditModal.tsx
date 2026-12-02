@@ -1,3 +1,4 @@
+import { AppIcon } from '../../../components/ui/AppIcon'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, ApiError } from '../../../lib/api'
@@ -73,7 +74,7 @@ export function HouseholdEditModal({ household, onClose, onSaved }: Props) {
         {error && <p className="login-error" role="alert">{error}</p>}
         <div className="ui-modal-actions">
           <Button variant="secondary" disabled={busy} onClick={onClose}>Hủy</Button>
-          <Button type="submit" busy={busy} busyLabel="Đang lưu…">Lưu thay đổi</Button>
+          <Button type="submit" busy={busy} busyLabel="Đang lưu…"><AppIcon name="save" />Lưu thay đổi</Button>
         </div>
       </form>
     </Modal>

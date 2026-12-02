@@ -1,3 +1,4 @@
+import { ActionButton } from '../../../components/ui/ActionButton'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, ApiError } from '../../../lib/api'
@@ -6,7 +7,7 @@ import { Button } from '../../../components/ui/Button'
 import { Badge } from '../../../components/ui/Badge'
 import { Table } from '../../../components/ui/Table'
 import { PageState } from '../../../components/ui/PageState'
-import { ApartmentIcon } from '../../apartments/components/ApartmentIcon'
+import { AppIcon } from '../../../components/ui/AppIcon'
 import { OwnMemberModal } from '../../residents/components/OwnMemberModal'
 import { OwnRequestDetails } from '../../residents/components/OwnRequestDetails'
 import type { OwnRequest, OwnRequestsPage } from '../../residents/ownRequests'
@@ -53,7 +54,7 @@ export function OwnHouseholdPage() {
         <h1>Hộ gia đình</h1>
         <p className="description">Theo dõi thông tin căn hộ đang cư trú, thành viên hộ gia đình và các đề nghị bổ sung thành viên.</p>
       </div>
-      {data && <Button onClick={() => setEditor({ member: null, mode: 'add' })}><ApartmentIcon name="plus" />Thêm thành viên</Button>}
+      {data && <Button onClick={() => setEditor({ member: null, mode: 'add' })}><AppIcon name="addMember" />Thêm thành viên</Button>}
     </section>
     {notice && <p className="profile-success" role="status">{notice}</p>}
     {loading ? <PageState kind="loading" title="Đang tải hộ gia đình…" /> : noHousehold ? <PageState kind="empty" title="Chưa có hộ gia đình đang cư trú" description="Tài khoản chưa gắn với hộ gia đình đang cư trú. Liên hệ Ban quản trị nếu cần kiểm tra." /> : error ? <PageState kind="error" title="Không tải được hộ gia đình" description={error} onRetry={() => setAttempt(value => value + 1)} /> : data && <>
@@ -64,7 +65,7 @@ export function OwnHouseholdPage() {
         <div><dt>Số nhân khẩu đang ở</dt><dd>{data.memberCount} người</dd></div>
         <div><dt>Yêu cầu chờ duyệt</dt><dd>{requests?.statistics.PENDING ?? 0} yêu cầu</dd></div>
       </dl></section>
-      <section className="panel"><h2 className="apartment-section-heading"><ApartmentIcon name="people" />Danh sách thành viên</h2>
+      <section className="panel"><h2 className="apartment-section-heading"><AppIcon name="people" />Danh sách thành viên</h2>
         <Table caption="Thành viên của hộ gia đình" rows={data.members} rowKey={member => member.id} columns={[
           { key: 'name', title: 'Thành viên', render: member => <div className="resident-member-name"><span className="account-avatar" aria-hidden="true">{member.fullName.charAt(0)}</span><strong>{member.fullName}</strong></div> },
           { key: 'birthDate', title: 'Ngày sinh', render: member => formatDate(member.birthDate) },
@@ -76,9 +77,9 @@ export function OwnHouseholdPage() {
             title: 'Thao tác',
             render: member => (
               <div className="apartment-row-actions">
-                <Button variant="secondary" aria-label={`Chi tiết ${member.fullName}`} onClick={() => setEditor({ member, mode: 'view' })}><ApartmentIcon name="eye" />Chi tiết</Button>
+                <ActionButton action="view" variant="secondary" aria-label={`Chi tiết ${member.fullName}`} onClick={() => setEditor({ member, mode: 'view' })}>Chi tiết</ActionButton>
                 {member.active && (
-                  <Button variant="secondary" aria-label={`Chỉnh sửa ${member.fullName}`} onClick={() => setEditor({ member, mode: 'edit' })}><ApartmentIcon name="pencil" />Chỉnh sửa</Button>
+                  <ActionButton action="edit" variant="secondary" aria-label={`Chỉnh sửa ${member.fullName}`} onClick={() => setEditor({ member, mode: 'edit' })}>Chỉnh sửa</ActionButton>
                 )}
               </div>
             ),
@@ -86,14 +87,14 @@ export function OwnHouseholdPage() {
         ]} />
         <p className="ui-hint">Thông tin chính thức chỉ thay đổi khi được Ban quản trị phê duyệt (trừ số điện thoại cập nhật trực tiếp cho thành viên đang cư trú).</p>
       </section>
-      <section className="panel"><div className="panel-heading"><h2 className="apartment-section-heading"><ApartmentIcon name="history" />Yêu cầu thêm thành viên chờ duyệt</h2><Link className="apartment-link" to="/my-requests?status=PENDING">Xem yêu cầu của tôi →</Link></div>
+      <section className="panel"><div className="panel-heading"><h2 className="apartment-section-heading"><AppIcon name="history" />Yêu cầu thêm thành viên chờ duyệt</h2><Link className="apartment-link" to="/my-requests?status=PENDING">Xem yêu cầu của tôi <AppIcon name="next" /></Link></div>
         {requests?.items.length ? <Table caption="Thành viên đề nghị bổ sung, chưa tính vào nhân khẩu" rows={requests.items} rowKey={item => item.id} columns={[
           { key: 'name', title: 'Họ và tên đề nghị', render: item => <strong>{item.residentName}</strong> },
           { key: 'created', title: 'Ngày gửi', render: item => formatDateTime(item.createdAt) },
           { key: 'status', title: 'Trạng thái', render: () => <Badge tone="warning">Chờ duyệt</Badge> },
-          { key: 'detail', title: 'Thao tác', render: item => <Button variant="secondary" onClick={() => setRequest(item)}><ApartmentIcon name="eye" />Chi tiết</Button> },
+          { key: 'detail', title: 'Thao tác', render: item => <ActionButton action="view" variant="secondary" onClick={() => setRequest(item)}>Chi tiết</ActionButton> },
         ]} /> : <p className="description">Không có yêu cầu thêm thành viên đang chờ duyệt.</p>}
-        {(requests?.totalElements || 0) > 20 && <Link className="apartment-link" to="/my-requests?status=PENDING">Xem tất cả yêu cầu chờ duyệt →</Link>}
+        {(requests?.totalElements || 0) > 20 && <Link className="apartment-link" to="/my-requests?status=PENDING">Xem tất cả yêu cầu chờ duyệt <AppIcon name="next" /></Link>}
       </section>
       {editor && <OwnMemberModal key={`${editor.mode}-${editor.member?.id || 'new'}`} household={data} member={editor.member} mode={editor.mode} onClose={() => setEditor(null)} onSaved={message => { setEditor(null); setNotice(message); setAttempt(value => value + 1) }} />}
     </>}

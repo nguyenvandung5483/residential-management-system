@@ -1,6 +1,6 @@
 # BlueMoon v1.0 — Đặc tả nghiệp vụ và yêu cầu triển khai cho Codex
 
-> **Đặc tả nghiệp vụ duy nhất của dự án, cập nhật 01/12/2026.** Các quyết định đã chốt được ghi ngay tại mục liên quan; tiến độ, phase và phân công chỉ theo dõi tại [TIEN_DO.md](TIEN_DO.md). Schema hiện tại: `database/database.sql`; cách cài/chạy: `README.md`.
+> **Đặc tả nghiệp vụ duy nhất của dự án, cập nhật 02/12/2026.** Các quyết định đã chốt được ghi ngay tại mục liên quan; tiến độ, phase và phân công chỉ theo dõi tại [TIEN_DO.md](TIEN_DO.md). Schema hiện tại: `database/database.sql`; cách cài/chạy: `README.md`.
 
 > Tài liệu bàn giao cho Codex để rà soát và cập nhật dự án BlueMoon. Đây là đặc tả thiết kế, không phải kết quả triển khai hay kiểm thử. Ưu tiên nghiệp vụ đã chốt trong tài liệu này hơn các quyết định cũ trong schema hoặc mã nguồn. Không mở rộng sang v2.0 khi chưa được yêu cầu.
 
@@ -33,11 +33,24 @@ Mật khẩu khi cấp tài khoản hoặc đổi mật khẩu có tối thiểu
 
 Chỉ sử dụng `ADMIN`, `STAFF`, `RESIDENT`. Không có role `OWNER`, `HOUSEHOLD`, `HOUSEHOLD_HEAD`. Chủ hộ là vai trò trong gia đình, không phải role bảo mật riêng.
 
+**Quản lý tài khoản — quyết định cập nhật 02/12/2026:**
+
+- Chỉ ADMIN được cấp tài khoản trực tiếp tại Quản lý tài khoản (`POST /api/users`), chỉ chọn ADMIN hoặc STAFF. Backend kiểm tra cả quyền người gọi và vai trò được cấp, từ chối RESIDENT kể cả payload gửi thủ công. Giữ mặc định STAFF khi không truyền role cho API hiện có.
+- RESIDENT chỉ được tạo trong nghiệp vụ tiếp nhận hộ gia đình hoặc thay đổi chủ hộ. Không tạo cư dân độc lập với hộ; không dùng API cấp tài khoản trực tiếp để tách bước tạo tài khoản khỏi transaction tiếp nhận tài khoản–hộ–toàn bộ thành viên.
+- ADMIN xem, tìm kiếm và lọc danh sách đủ ba vai trò. Theo xác nhận riêng của người dùng, STAFF tiếp tục chỉ xem/quản lý cư dân; không mở quyền xem tài khoản ADMIN/STAFF, không cấp tài khoản trực tiếp và không đổi vai trò.
+- Chỉ chuyển vai trò ADMIN ↔ STAFF; không chuyển từ ADMIN/STAFF sang RESIDENT hoặc từ RESIDENT sang ADMIN/STAFF, kể cả cư dân cũ chưa liên kết hộ hoặc hộ đã chuyển đi. Ẩn Đổi vai trò trên dòng RESIDENT, chỉ hai lựa chọn quản trị/nhân viên trong form đổi vai trò.
+- Giữ bảo vệ ADMIN hoạt động cuối cùng, khóa đồng bộ khi thao tác đồng thời, kiểm tra lại người gọi và cơ chế `auth_version` thu hồi phiên. Khóa/mở khóa và đổi quyền thực sự phải thu hồi phiên cũ; thao tác giữ nguyên giá trị không tự tăng phiên bản.
+- Không cho khóa chủ hộ khi hộ vẫn đang cư trú; không suy ra tình trạng cư trú từ trạng thái hoạt động tài khoản. Có thể trả `residing` suy ra từ liên kết hộ hiện tại trong DTO quản lý tài khoản để giao diện vô hiệu hóa nút Khóa; không thêm thuộc tính database.
+- Không tự xóa hoặc tự liên kết các RESIDENT chưa có hộ trong dữ liệu cũ. Chỉ rà soát, báo cáo để xử lý riêng; trường hợp chủ hộ cũ sau thay đổi đại diện cần được đối chiếu lịch sử, không kết luận sai dữ liệu chỉ từ việc không còn liên kết hộ hiện tại.
+- Giao diện giữ BlueMoon Modern, Việt hóa vai trò: Quản trị viên, Nhân viên, Cư dân. Form cấp tài khoản chỉ có hai vai trò quản lý và chú thích: “Tài khoản cư dân được tạo tự động khi tiếp nhận hộ gia đình.”
+
 | Chức năng | ADMIN | STAFF | RESIDENT |
 |---|---|---|---|
 | Đăng nhập, đăng xuất, đổi mật khẩu, hồ sơ cá nhân | Có | Có | Có |
 | Quản lý tài khoản quản trị/nhân viên | Có | Không | Không |
-| Cấp/khóa tài khoản cư dân | Có | Có, trong phạm vi cư dân | Không |
+| Cấp tài khoản trực tiếp (chỉ ADMIN/STAFF) | Có | Không | Không |
+| Tạo tài khoản cư dân khi tiếp nhận hộ/đổi chủ hộ | Có, cùng transaction nghiệp vụ | Có, cùng transaction nghiệp vụ | Không |
+| Khóa/mở tài khoản cư dân theo quy tắc cư trú | Có | Có, trong phạm vi cư dân | Không |
 | Thêm/sửa/tra cứu căn hộ | Có | Có | Chỉ xem căn hộ của mình |
 | Tiếp nhận chủ hộ, tạo hộ gia đình | Có | Có | Không tự tạo hộ |
 | Xem thông tin hộ, nhân khẩu | Toàn bộ | Toàn bộ | Chỉ hộ của mình |

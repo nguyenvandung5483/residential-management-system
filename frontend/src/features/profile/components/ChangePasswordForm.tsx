@@ -1,3 +1,4 @@
+import { AppIcon } from '../../../components/ui/AppIcon'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, ApiError } from '../../../lib/api'
@@ -61,10 +62,10 @@ export function ChangePasswordForm({ disabled = false, onBusyChange, onCancel }:
         onChange={event => { setValues(current => ({ ...current, [input.field]: event.target.value })); setFields(current => ({ ...current, [input.field]: undefined })); setError('') }}
         endAdornment={<button type="button" className="password-toggle" disabled={busy || disabled} aria-controls={input.id}
           aria-label={`${visible[input.field] ? 'Ẩn' : 'Hiện'} ${input.label.toLocaleLowerCase('vi')}`} aria-pressed={!!visible[input.field]}
-          onClick={() => setVisible(current => ({ ...current, [input.field]: !current[input.field] }))}>{visible[input.field] ? 'Ẩn' : 'Hiện'}</button>} />)}</div>
+          onClick={() => setVisible(current => ({ ...current, [input.field]: !current[input.field] }))}><AppIcon name={visible[input.field] ? 'passwordHide' : 'passwordShow'} />{visible[input.field] ? 'Ẩn' : 'Hiện'}</button>} />)}</div>
       {error && <p className="login-error" role="alert">{error}</p>}
       <div className="profile-actions"><Button variant="secondary" disabled={busy || disabled} onClick={() => {
         setValues(empty); setVisible({}); setFields({}); setError(''); onCancel?.()
-      }}>Hủy</Button><Button type="submit" busy={busy} busyLabel="Đang đổi…" disabled={disabled}>Đổi mật khẩu</Button></div>
+      }}>Hủy</Button><Button type="submit" busy={busy} busyLabel="Đang đổi…" disabled={disabled}><AppIcon name="key" />Đổi mật khẩu</Button></div>
   </ModalForm>
 }

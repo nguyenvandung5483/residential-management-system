@@ -1,3 +1,4 @@
+import { AppIcon } from './AppIcon'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { AriaAttributes, CSSProperties, KeyboardEvent, Ref } from 'react'
 import { createPortal } from 'react-dom'
@@ -102,7 +103,7 @@ export function DropdownSelect({ id, label, value, options, onValueChange, disab
       aria-activedescendant={expanded ? `${listId}-${active}` : undefined} onKeyDown={keyDown}
       onBlur={() => setOpen(false)} onClick={() => expanded ? setOpen(false) : show()}>
       <span id={`${triggerId}-value`}>{options[selected]?.label || 'Chọn một giá trị'}</span>
-      <svg className="ui-dropdown-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      <AppIcon className="ui-dropdown-chevron" name="chevronDown" />
     </button>
     {name && <input type="hidden" name={name} value={value} disabled={disabled} />}
     {expanded && createPortal(<div ref={menu} id={listId} role="listbox" popover="manual" aria-labelledby={label ? `${triggerId}-label` : triggerId} className="ui-dropdown-menu" style={position}
@@ -110,7 +111,7 @@ export function DropdownSelect({ id, label, value, options, onValueChange, disab
       {options.map((option, index) => <div key={option.value} id={`${listId}-${index}`} data-value={option.value} role="option" aria-selected={option.value === value} aria-disabled={option.disabled || undefined}
         className={`ui-dropdown-option${active === index ? ' is-active' : ''}`} onPointerMove={() => { if (!option.disabled) setActive(index) }} onClick={() => choose(index)}>
         <span>{option.label}</span>
-        {option.value === value && <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>}
+        {option.value === value && <AppIcon name="check" />}
       </div>)}
     </div>, trigger.current?.closest('dialog') || document.body)}
   </>

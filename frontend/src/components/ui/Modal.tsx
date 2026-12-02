@@ -1,6 +1,7 @@
 import { Children, Fragment, isValidElement, useEffect, useId, useRef, useState } from 'react'
 import type { ComponentProps, ReactElement, ReactNode, RefObject } from 'react'
 import { Button } from './Button'
+import { IconButton } from './ActionButton'
 import { lockScroll } from './scrollLock'
 
 function contentNodes(children: ReactNode): ReactNode[] {
@@ -53,7 +54,7 @@ export function Modal({ open, title, children, onClose, busy = false, initialFoc
   return <dialog ref={dialog} className="ui-modal" aria-labelledby={titleId} aria-busy={busy || undefined} closedby={busy ? 'none' : 'closerequest'}
     onKeyDown={event => { if (busy && event.key === 'Escape') { event.preventDefault(); event.stopPropagation() } }}
     onCancel={event => { event.preventDefault(); if (!busy) onClose() }}>
-    <div className="ui-modal-heading"><h2 id={titleId}>{title}</h2><Button variant="secondary" disabled={busy} onClick={onClose} aria-label="Đóng hộp thoại">×</Button></div>
+    <div className="ui-modal-heading"><h2 id={titleId}>{title}</h2><IconButton action="close" label="Đóng hộp thoại" disabled={busy} onClick={onClose} /></div>
     <div className="ui-modal-content"><ModalContent>{children}</ModalContent></div>
   </dialog>
 }

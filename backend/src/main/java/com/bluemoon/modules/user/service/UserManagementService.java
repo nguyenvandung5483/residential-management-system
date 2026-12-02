@@ -61,8 +61,10 @@ public class UserManagementService {
     @Transactional
     public ManagedUserResponse create(SessionUser actor, CreateUserRequest body) {
         var manager = authorizeWrite(actor);
+        if (manager.getRole() != Role.ADMIN) {
+            throw new UserManagementException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Chỉ Quản trị viên được cấp tài khoản trực tiếp", Map.of());
+        }
         validateAssignableRole(body.role());
-        if (manager.getRole() == Role.STAFF && body.role() != Role.RESIDENT) throw staffScope();
         if (body.password().getBytes(StandardCharsets.UTF_8).length > 72) throw invalid("password", "Mật khẩu tối đa 72 byte UTF-8");
         if (users.existsByUsername(body.username())) {
             throw new UserManagementException(HttpStatus.CONFLICT, "USERNAME_TAKEN", "Tên đăng nhập đã được sử dụng", Map.of("username", "Tên đăng nhập đã được sử dụng"));
@@ -95,6 +97,10 @@ public class UserManagementService {
         if (manager.getRole() != Role.ADMIN) throw staffScope();
         validateAssignableRole(role);
         var user = target(id);
+        if (user.getRole() == Role.RESIDENT) {
+            throw new UserManagementException(HttpStatus.CONFLICT, "RESIDENT_ROLE_IMMUTABLE",
+                    "Không được chuyển đổi vai trò giữa Cư dân và Quản trị viên/Nhân viên", Map.of("role", "Tài khoản cư dân không được đổi vai trò"));
+        }
         if (role != Role.ADMIN) protectLastAdmin(user);
         if (role != Role.RESIDENT && households.findByUserId(id).isPresent()) {
             throw new UserManagementException(HttpStatus.CONFLICT, "RESIDENT_HAS_HOUSEHOLD", "Tài khoản đang đại diện hộ gia đình; cần xử lý liên kết hộ trước khi đổi vai trò", Map.of());
@@ -114,12 +120,12 @@ public class UserManagementService {
                     "Chỉ được khóa tài khoản cư dân sau khi hộ gia đình đã chuyển đi", Map.of());
         }
         user.changeActive(active);
-        return ManagedUserResponse.from(users.saveAndFlush(user));
+        return response(users.saveAndFlush(user));
     }
 
     private static void validateAssignableRole(Role role) {
-        if (role == null) {
-            throw invalid("role", "Chỉ được cấp vai trò ADMIN, STAFF hoặc RESIDENT");
+        if (role != Role.ADMIN && role != Role.STAFF) {
+            throw invalid("role", "Chỉ được chọn Quản trị viên hoặc Nhân viên; tài khoản cư dân được tạo qua nghiệp vụ hộ gia đình");
         }
     }
 
@@ -138,14 +144,15 @@ public class UserManagementService {
     }
 
     private static UserManagementException staffScope() {
-        return new UserManagementException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Nhân viên chỉ được cấp, sửa liên hệ và khóa/mở tài khoản RESIDENT; không được đổi quyền", Map.of());
+        return new UserManagementException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Nhân viên chỉ được xem, sửa liên hệ và khóa/mở tài khoản cư dân theo quy định; không được cấp tài khoản trực tiếp hoặc đổi quyền", Map.of());
     }
 
     private ManagedUserResponse response(UserAccount account) {
         if (account.getRole() != Role.RESIDENT) return ManagedUserResponse.from(account);
         var profile = profiles.readOwnProfile(account.getId()).orElseThrow(UserManagementService::expired);
         return new ManagedUserResponse(profile.id(), profile.username(), profile.fullName(), profile.email(),
-                profile.phone(), profile.role(), account.isActive(), profile.createdAt(), profile.updatedAt());
+                profile.phone(), profile.role(), account.isActive(), profile.createdAt(), profile.updatedAt(),
+                households.findActiveByUserId(account.getId()).isPresent());
     }
 
     private UserAccount target(Long id) {

@@ -12,7 +12,7 @@ public record CreateUserRequest(
         @NotBlank(message = "Vui lòng nhập mật khẩu khởi tạo")
         @Size(min = 6, max = 72, message = "Mật khẩu cần ít nhất 6 ký tự và tối đa 72 byte UTF-8") String password,
         @NotBlank(message = "Vui lòng nhập họ và tên") @Size(max = 120, message = "Họ và tên tối đa 120 ký tự") String fullName,
-        Role role) {
+        @ManagementRoleOnly Role role) {
     public CreateUserRequest {
         username = username == null ? null : username.strip();
         fullName = fullName == null ? null : fullName.strip();

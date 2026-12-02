@@ -1,3 +1,4 @@
+import { AppIcon } from '../components/ui/AppIcon'
 import { pageTitle } from './pageTitle'
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
@@ -105,7 +106,7 @@ function FoundationPage() {
 
   return (
     <main className="shell">
-      <header className="brand"><span className="brand-mark">B</span> BlueMoon <Link className="login-link" to="/login">Đăng nhập →</Link></header>
+      <header className="brand"><span className="brand-mark">B</span> BlueMoon <Link className="login-link" to="/login">Đăng nhập <AppIcon name="next" /></Link></header>
       <section className="intro">
         <p className="eyebrow">QUẢN LÝ CHUNG CƯ</p>
         <h1>Một khởi đầu rõ ràng<br />cho ngôi nhà chung.</h1>

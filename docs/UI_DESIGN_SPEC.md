@@ -47,6 +47,59 @@ Spacing theo bội số 4: 4/8/12/16/24/32. Card radius 12–16px; button/input 
 
 ## 4. Component dùng chung
 
+### Icon và nút thao tác BlueMoon Modern — 02/12/2026
+
+- Dùng duy nhất `lucide-react` cho icon chức năng. Package được chốt tại **1.86.0** trong package.json/lockfile, đã kiểm tra các named export thực tế; không dùng tên icon suy đoán, emoji hoặc thêm thư viện icon khác. Cách dùng theo [Lucide React](https://lucide.dev/guide/react/getting-started).
+- `components/ui/AppIcon.tsx` tập trung ánh xạ tên ngữ nghĩa → Lucide component bằng static imports. Các trang dùng AppIcon, không tự vẽ lại SVG chức năng. ApartmentIcon cũ chỉ là compatibility export sang AppIcon; logo BlueMoon và minh họa kiến trúc dashboard giữ SVG nguyên bản.
+- `ActionButton` dùng lại Button, tập trung icon và tone theo tác vụ. `IconButton` dành cho nút chỉ có icon, bắt buộc label, có title và Tooltip. Tận dụng RowActions hiện có để căn hàng/gap. Không thêm DropdownMenu khi ba thao tác hiện tại đã phù hợp; không xây chức năng mới chỉ để dùng icon.
+- Token trong `components/ui/icons.css`: sidebar 20px, button/row action 18px, StatCard 24px, stroke 1.8, nút icon 36×36px, radius 8px, gap 8px, hover/transition 150ms. Có focus outline, disabled giảm độ đậm và không kích hoạt; hỗ trợ reduced motion. Nút có chữ có thể rộng theo nội dung, chiều cao khoảng 36px.
+- Tone dùng palette hiện có: primary xanh dương; success xanh lá; warning cam; danger đỏ; neutral xám. Bổ sung đúng hai token permission `#7C3AED`/`#F5F3FF` cho phân quyền theo yêu cầu, không thay primary/logo hoặc bảng màu thương hiệu. Nền tác vụ nhạt, viền nhẹ; hover nhấn bằng viền trong.
+- Tooltip dùng Popover top layer, hiện khi hover hoặc focus, định vị theo viewport để không bị table/modal cắt; đặt trong dialog khi có. Escape ẩn tooltip, blur rời tác vụ sẽ đóng; aria-label luôn có trên nút và aria-describedby nối với tooltip đang mở. Tác vụ disabled có wrapper focus được để đọc lý do nhưng button vẫn disabled.
+
+| Tác vụ | Icon Lucide | Tone |
+|---|---|---|
+| Xem chi tiết / Chỉnh sửa | Eye / Pencil | Primary |
+| Đổi vai trò, phân quyền | ShieldCheck | Permission |
+| Khóa / Mở khóa | LockKeyhole / LockKeyholeOpen | Danger / Success |
+| Đặt lại mật khẩu (khi có nghiệp vụ) | KeyRound | Warning |
+| Cấp tài khoản / Thêm thành viên | UserRoundPlus | Primary |
+| Thành viên chuyển đi | UserRoundMinus | Danger |
+| Xóa | Trash2 | Danger |
+| Phê duyệt / Từ chối | CircleCheck / CircleX | Success / Danger |
+| Hủy yêu cầu | CircleX | Neutral |
+| Lịch sử | History | Neutral |
+| Tìm kiếm / Bộ lọc / Xóa bộ lọc | Search / ListFilter / FilterX | Neutral |
+| Làm mới / Đăng xuất / Cài đặt | RefreshCw / LogOut / Settings | Neutral |
+| QR / Thu tiền mặt / Hóa đơn (module sau) | QrCode / Banknote / Receipt | Primary / Success / Primary |
+| Thêm căn hộ | Building2, có thể kết hợp Plus | Primary |
+| Thao tác khác / Quay lại / Đóng modal | Ellipsis / ArrowLeft / X | Neutral |
+
+| Mục điều hướng | Icon Lucide |
+|---|---|
+| Tổng quan / Căn hộ / Hộ gia đình | LayoutDashboard / Building2 / House |
+| Nhân khẩu / Yêu cầu nhân khẩu / Đăng ký cư trú | UsersRound / ClipboardList / ContactRound |
+| Quản lý tài khoản / Hồ sơ cá nhân | ShieldCheck / UserRound |
+| Hóa đơn / Thanh toán / Đóng góp | Receipt / Wallet / HandHeart |
+| Thống kê / Cài đặt | ChartNoAxesColumn / Settings |
+
+Chỉ hiển thị mục điều hướng/tác vụ đã có route, nghiệp vụ và quyền tương ứng. Bảng tài khoản ưu tiên IconButton gọn cho Sửa/Đổi vai trò/Khóa hoặc Mở khóa, giữ nguyên mọi điều kiện ẩn/disabled theo role và tình trạng cư trú. Không dùng DoorOpen cho khóa, hủy yêu cầu hoặc chuyển vai trò; DoorOpen chỉ diễn đạt căn hộ trống.
+
+### Quy chuẩn danh sách nhỏ gọn — giai đoạn A/B, 02/12/2026
+
+Hai trang mẫu Căn hộ và Hộ gia đình đã được người dùng cho phép dùng làm chuẩn. Tiếp tục áp dụng cho các danh sách đã triển khai: Nhân khẩu, Tài khoản, Yêu cầu nhân khẩu và Yêu cầu của tôi. Giữ logo, palette và nghiệp vụ hiện có; không tạo trang tài chính/đăng ký cư trú mới khi chưa có module.
+
+- `ListPageLayout` → `PageHeader` → `StatCardGroup` (khi có dữ liệu) → `DataTableCard`: tiêu đề danh sách và tổng bản ghi, `FilterBar`, `Table`, `Pagination`. Không tách card bộ lọc riêng; không lặp eyebrow, banner hoặc mô tả thống kê dưới từng thẻ.
+- Dùng lại Button/Input/DropdownSelect/SelectControl/Badge/Table/PageState/StatCard; không tạo hệ thống trạng thái, bảng hoặc loading/empty/error thứ hai. `SearchInput` bổ sung icon tìm kiếm; `RowActions` gom các hành động nghiệp vụ đã có, dùng icon outline hiện có và accessible label.
+- Token danh sách nằm tại `components/ui/list-page.css`: khoảng cách section 20px, padding trang desktop 24px/mobile 16px, card padding 16px/radius 12px, input/select 40px, button 36–40px, thao tác dòng 34px; StatCard tối thiểu 100px (mobile 88px), tên và số bên phải icon. H1 30px/mobile 28px, body vẫn 14px. Không scale/zoom hoặc giảm font để ép nội dung.
+- Bảng có header cao tối thiểu 42px, dòng tối thiểu 54px (tự tăng khi xuống dòng), padding ô 10px 12px, hover nhẹ; ngày dùng formatter dd/MM/yyyy, dữ liệu thiếu dùng “—”. Caption giữ cho công nghệ hỗ trợ, ẩn trực quan trong vùng bảng có định vị để không gây cuộn document.
+- `Pagination.sizeControl` là slot tùy chọn: khoảng bản ghi/tổng bên trái; kích thước trang, trước/số trang/sau bên phải, tự xuống dòng trên màn hình nhỏ. Chỉ hiển thị phân trang khi có kết quả hợp lệ; các trang chưa chuyển vẫn dùng API component cũ.
+- Khi API chỉ trả mảng một trang và không có tổng (`/residence-requests` quản trị), dùng `Pagination` với `itemCount`/`hasNext`, không truyền `total`: chỉ hiện khoảng dòng và số trang hiện tại, không dựng tổng hoặc số trang cuối. Giữ nút quay lại khi trang sau rỗng. Không bổ sung lọc/sắp xếp/tìm kiếm khi API và UI hiện có chưa hỗ trợ.
+- `StatCard` có thêm tone warning/danger dựa trên token có sẵn, dùng cho yêu cầu chờ duyệt/từ chối; `StatCardGroup` có class dense cho nhóm nhiều chỉ số. Không thêm KPI cho Nhân khẩu/Tài khoản khi không có dữ liệu tổng hợp phù hợp.
+- Nhân khẩu dùng toolbar nhiều trường chung, CCCD che trừ bốn số cuối trên bảng; dữ liệu đầy đủ vẫn nằm trong form/chi tiết theo quyền. Yêu cầu quản trị dùng bảng tóm tắt, mở Modal có sẵn để xem nội dung và xử lý PENDING; các điều kiện duyệt/từ chối và payload được giữ nguyên. Yêu cầu cư dân giữ thống kê API, lọc trạng thái, chi tiết và xác nhận hủy.
+- CSS kích thước mới chỉ áp dụng bên trong `.ui-list-page`; không thay đổi modal, wizard, dashboard hoặc các danh sách chưa được giao. Chỉ còn CSS riêng cho cột/avatar và chiều rộng tối thiểu theo nghiệp vụ.
+- Thống kê căn hộ dùng `/apartments/statistics`. Thống kê hộ dùng `totalElements` của hai truy vấn danh sách `active=true/false`, `size=1`, cùng từ khóa tìm kiếm: gồm tất cả các trang và lịch sử; bộ lọc trạng thái chỉ áp dụng bảng. Không cộng số dòng đang hiển thị hoặc giả lập số 0 khi lỗi.
+- Một vùng cuộn nội dung chính; bảng chỉ cuộn ngang riêng khi cần. Tại 1440×900, zoom 100%, tiêu đề, chỉ số, toolbar và các dòng dữ liệu đầu phải nhìn thấy ngay khi mở trang.
+
 AppLayout, Sidebar, Header, PageHeader, Breadcrumb; StatCard, SectionCard, DetailSection; DataTable (header, sorting, row actions, loading/empty/error), FilterBar, SearchInput, Pagination; StatusBadge; Button (primary/secondary/ghost/destructive); Input, Select, DatePicker, FormField (label, required, help/error); Modal, ConfirmDialog, FormStepper; Toast, LoadingSkeleton, EmptyState, ErrorState. Dùng thư viện biểu đồ hiện tại nếu có. Không tạo component không cần dùng.
 
 Tất cả form: lỗi theo trường, giữ dữ liệu khi lỗi, disable submit khi đang gửi, không submit trùng, thông báo kết quả thật. Bảng: xử lý loading/empty/error, không hiển thị phân trang giả khi không có dữ liệu; giữ bộ lọc khi điều hướng nếu phù hợp. Nút icon có tooltip và accessible name; focus visible, tương phản phù hợp, điều hướng bàn phím. Tối thiểu kiểm tra 1366×768, 1920×1080, tablet 768px và mobile 390px; zoom 125–150%.

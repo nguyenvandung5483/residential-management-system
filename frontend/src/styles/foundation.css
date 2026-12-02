@@ -146,4 +146,6 @@ textarea:focus-visible, [tabindex]:focus-visible {
 .ui-stat-card-icon { display: grid; place-items: center; width: 48px; height: 48px; flex-shrink: 0; border-radius: 12px; color: var(--color-primary); background: var(--color-primary-subtle); }
 .ui-stat-card--success .ui-stat-card-icon { color: var(--color-success); background: var(--color-success-subtle); }
 .ui-stat-card--neutral .ui-stat-card-icon { color: var(--color-neutral); background: var(--color-neutral-subtle); }
+.ui-stat-card--warning .ui-stat-card-icon { color: var(--color-warning); background: var(--color-warning-subtle); }
+.ui-stat-card--danger .ui-stat-card-icon { color: var(--color-danger); background: var(--color-danger-subtle); }
 @media (max-width: 1100px) { .ui-stat-card { padding: var(--space-4); gap: var(--space-3); } }

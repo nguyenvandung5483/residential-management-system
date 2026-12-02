@@ -64,6 +64,7 @@ class HouseholdResidentIntegrationTest {
     @Autowired HouseholdRepository households;
     @Autowired HouseholdService householdService;
     @Autowired UserRepository users;
+    @Autowired org.springframework.security.crypto.password.PasswordEncoder encoder;
     @MockitoSpyBean ResidentRepository residents;
 
     private String prefix;
@@ -102,13 +103,10 @@ class HouseholdResidentIntegrationTest {
     }
 
     private Long createUnassignedResidentAccount(String suffix) throws Exception {
-        var res = write(admin, post("/api/users"), Map.of(
-                "username", prefix + suffix,
-                "password", "Resident-Test-Only-2026",
-                "fullName", "Cư dân " + suffix,
-                "role", "RESIDENT"
-        )).andExpect(status().isCreated()).andReturn();
-        return mapper.readTree(res.getResponse().getContentAsString()).get("id").asLong();
+        // Legacy-data fixture only: the direct management API now rejects resident creation.
+        jdbc.update("insert into users(username,password_hash,full_name,role,active,auth_version,created_at,updated_at) values(?,?,?,'RESIDENT',true,0,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",
+                prefix + suffix, encoder.encode("Resident-Test-Only-2026"), "Cư dân " + suffix);
+        return jdbc.queryForObject("select id from users where username=?", Long.class, prefix + suffix);
     }
 
     private MockHttpSession login(String username, String password) throws Exception {

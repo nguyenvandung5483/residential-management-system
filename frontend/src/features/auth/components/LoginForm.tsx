@@ -1,3 +1,4 @@
+import { AppIcon } from '../../../components/ui/AppIcon'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../../../lib/api'
@@ -61,7 +62,7 @@ export function LoginForm({ onSubmit }: Props) {
             onChange={event => { setPassword(event.target.value); setFields(value => ({ ...value, password: undefined })); setError('') }}
             endAdornment={<button type="button" className="password-toggle" disabled={submitting}
             aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} aria-pressed={visible}
-            aria-controls="password" onClick={() => setVisible(value => !value)}>{visible ? 'Ẩn' : 'Hiện'}</button>} />
+            aria-controls="password" onClick={() => setVisible(value => !value)}><AppIcon name={visible ? 'passwordHide' : 'passwordShow'} />{visible ? 'Ẩn' : 'Hiện'}</button>} />
       {error && <p className="login-error" role="alert">{error}</p>}
       <Button className="login-submit" type="submit" busy={submitting} busyLabel="Đang đăng nhập…">Đăng nhập</Button>
       <p className="login-help">Sử dụng tài khoản do ban quản lý cấp. Liên hệ quản trị viên nếu bạn cần hỗ trợ truy cập.</p>

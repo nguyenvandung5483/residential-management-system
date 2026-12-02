@@ -1,3 +1,5 @@
+import { AppIcon } from '../../../components/ui/AppIcon'
+import { ActionButton } from '../../../components/ui/ActionButton'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { api, ApiError } from '../../../lib/api'
@@ -69,7 +71,7 @@ export function HouseholdDetailPage() {
   const inactiveCount = data ? data.members.length - activeMembers.length : 0
 
   return <>
-    <Link className="apartment-back-link" to="/households">← Danh sách hộ gia đình</Link>
+    <Link className="apartment-back-link" to="/households"><AppIcon name="back" />Danh sách hộ gia đình</Link>
     {loading ? <PageState kind="loading" title="Đang tải hộ gia đình…" />
       : notFound ? <PageState kind="empty" title="Không tìm thấy hộ gia đình" description="Hộ gia đình không tồn tại hoặc bạn không có quyền truy cập." />
       : error ? <PageState kind="error" title="Không tải được hộ gia đình" description={error} onRetry={() => setAttempt(v => v + 1)} />
@@ -84,15 +86,15 @@ export function HouseholdDetailPage() {
           </div>
           {canManage && data.active && (
             <div className="apartment-row-actions">
-              <Button variant="secondary" onClick={() => { setNotice(''); setEditingHousehold(true) }}>Sửa thông tin hộ</Button>
-              <Button variant="secondary"
+              <ActionButton action="edit" variant="secondary" onClick={() => { setNotice(''); setEditingHousehold(true) }}>Sửa thông tin hộ</ActionButton>
+              <ActionButton action="role" variant="secondary"
                 disabled={activeMembers.length < 2}
                 title={activeMembers.length < 2 ? 'Cần ít nhất 2 thành viên đang cư trú để đổi chủ hộ' : undefined}
                 onClick={() => { setNotice(''); setChangingRep(true) }}>
                 Đổi chủ hộ
-              </Button>
-              <Button onClick={() => { setNotice(''); setResidentEditor({ resident: null }) }}>Thêm thành viên</Button>
-              <Button variant="danger" onClick={() => { setNotice(''); setMovingOutHousehold(true) }}>Xác nhận cả hộ chuyển đi</Button>
+              </ActionButton>
+              <Button onClick={() => { setNotice(''); setResidentEditor({ resident: null }) }}><AppIcon name="addMember" />Thêm thành viên</Button>
+              <ActionButton action="moveOut" variant="danger" onClick={() => { setNotice(''); setMovingOutHousehold(true) }}>Xác nhận cả hộ chuyển đi</ActionButton>
             </div>
           )}
         </section>
@@ -153,7 +155,7 @@ export function HouseholdDetailPage() {
                 )}
               </div>
               {canManage && data.active && (
-                <Button variant="secondary" onClick={() => { setNotice(''); setResidentEditor({ resident: null }) }}>Thêm thành viên</Button>
+                <Button variant="secondary" onClick={() => { setNotice(''); setResidentEditor({ resident: null }) }}><AppIcon name="addMember" />Thêm thành viên</Button>
               )}
             </div>
             <Table caption="Danh sách nhân khẩu thuộc hộ gia đình" rows={data.members} rowKey={member => member.id}
@@ -188,19 +190,19 @@ export function HouseholdDetailPage() {
                     const isHead = member.representative || member.relationship === 'HEAD'
                     return (
                       <div className="apartment-row-actions">
-                        <Button variant="secondary" aria-label={`Lịch sử của ${member.fullName}`}
-                          onClick={() => setEventsResident(member)}>Lịch sử</Button>
+                        <ActionButton action="history" variant="secondary" aria-label={`Lịch sử của ${member.fullName}`}
+                          onClick={() => setEventsResident(member)}>Lịch sử</ActionButton>
                         {canManage && data.active && member.active && (
                           <>
-                            <Button variant="secondary" aria-label={`Sửa thông tin ${member.fullName}`}
-                              onClick={() => { setNotice(''); setResidentEditor({ resident: member }) }}>Sửa</Button>
-                            <Button variant="danger"
+                            <ActionButton action="edit" variant="secondary" aria-label={`Sửa thông tin ${member.fullName}`}
+                              onClick={() => { setNotice(''); setResidentEditor({ resident: member }) }}>Sửa</ActionButton>
+                            <ActionButton action="moveOut" variant="danger"
                               disabled={isHead}
                               title={isHead ? 'Dùng Đổi chủ hộ hoặc Xác nhận cả hộ chuyển đi đối với Chủ hộ' : `Ghi nhận ${member.fullName} rời hộ / qua đời`}
                               aria-label={`Ghi nhận rời hộ ${member.fullName}`}
                               onClick={() => { setNotice(''); setMovingOutResident(member) }}>
                               Rời hộ
-                            </Button>
+                            </ActionButton>
                           </>
                         )}
                       </div>

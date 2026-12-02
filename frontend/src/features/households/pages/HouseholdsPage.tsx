@@ -1,3 +1,5 @@
+import { ActionButton } from '../../../components/ui/ActionButton'
+import { ListPageLayout, StatCardGroup, DataTableCard, FilterBar, SearchInput, RowActions } from '../../../components/ui/ListPageLayout'
 ﻿import { SelectControl } from '../../../components/ui/SelectControl'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -5,15 +7,17 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../../lib/api'
 import { formatDate } from '../../../lib/format'
 import { Button } from '../../../components/ui/Button'
-import { Input } from '../../../components/ui/Input'
 import { Badge } from '../../../components/ui/Badge'
 import { Table } from '../../../components/ui/Table'
 import { Pagination } from '../../../components/ui/Pagination'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import { AppIcon } from '../../../components/ui/AppIcon'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import { HouseholdCreateModal } from '../components/HouseholdCreateModal'
-import { HouseholdEditModal } from '../components/HouseholdEditModal'
+import { StatCard } from '../../../components/ui/StatCard'
 import { householdTitle } from '../types'
-import type { Household, HouseholdPage } from '../types'
+import type { HouseholdPage } from '../types'
+import '../households-list.css'
 
 export function HouseholdsPage() {
   const { user } = useAuth()
@@ -32,9 +36,9 @@ export function HouseholdsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
-  const [notice, setNotice] = useState('')
   const [creating, setCreating] = useState(false)
-  const [editing, setEditing] = useState<Household | null>(null)
+  const [statistics, setStatistics] = useState<{ total: number; active: number; departed: number } | null>(null)
+  const [statisticsError, setStatisticsError] = useState('')
 
   useEffect(() => { setSearch(q) }, [q])
 
@@ -81,6 +85,24 @@ export function HouseholdsPage() {
     return () => controller.abort()
   }, [q, active, page, size, sort, attempt, setParams])
 
+  // Count server results across all pages, including historical residency periods.
+  // Status only filters the table; the cards compare both statuses for the search.
+  useEffect(() => {
+    const controller = new AbortController()
+    setStatistics(null)
+    setStatisticsError('')
+    const count = (active: string) => {
+      const query = new URLSearchParams({ q, active, page: '0', size: '1' })
+      return api<HouseholdPage>('/households?' + query, { signal: controller.signal })
+    }
+    Promise.all([count('true'), count('false')])
+      .then(([current, historical]) => {
+        if (!controller.signal.aborted) setStatistics({ total: current.totalElements + historical.totalElements, active: current.totalElements, departed: historical.totalElements })
+      })
+      .catch(() => { if (!controller.signal.aborted) setStatisticsError('Không tải được thống kê hộ gia đình.') })
+    return () => controller.abort()
+  }, [q, attempt])
+
   function filter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     updateQuery({ q: search.trim(), page: '0' })
@@ -91,23 +113,22 @@ export function HouseholdsPage() {
     if (createForApartmentId) updateQuery({ createForApartmentId: '' })
   }
 
-  return <>
-    <section className="dashboard-intro apartments-intro">
-      <div>
-        <p className="eyebrow">QUẢN LÝ CƯ DÂN</p>
-        <h1>Hộ gia đình</h1>
-        <p className="description">Quản lý các đợt cư trú theo căn hộ, chủ hộ hiện tại, thành viên và thời gian đến – đi.</p>
-      </div>
-      {canManage && <Button onClick={() => { setNotice(''); setCreating(true) }}>Tiếp nhận hộ gia đình</Button>}
-    </section>
-
-    <section className="panel apartments-panel" aria-labelledby="households-list-title">
-      <div className="panel-heading"><h2 id="households-list-title">Danh sách hộ gia đình</h2></div>
-      <form className="apartments-filters" onSubmit={filter} noValidate>
-        <Input id="households-search" label="Tìm kiếm" value={search} maxLength={120}
+  return <ListPageLayout className="households-list-page">
+    <PageHeader title="Hộ gia đình" description="Tra cứu chủ hộ, thành viên và lịch sử cư trú."
+      actions={canManage && <Button onClick={() => { setCreating(true) }}><AppIcon name="house" />Tiếp nhận hộ gia đình</Button>} />
+    <StatCardGroup className="household-statistics" label="Thống kê hộ gia đình">
+      <StatCard label="Tổng số hộ gia đình" value={statistics ? statistics.total.toLocaleString('vi-VN') : '—'} icon={<AppIcon name="people" />} />
+      <StatCard label="Đang cư trú" value={statistics ? statistics.active.toLocaleString('vi-VN') : '—'} tone="success" icon={<AppIcon name="building" />} />
+      <StatCard label="Đã chuyển đi" value={statistics ? statistics.departed.toLocaleString('vi-VN') : '—'} tone="neutral" icon={<AppIcon name="history" />} />
+    </StatCardGroup>
+    {statisticsError && <div role="alert" className="household-statistics-error">{statisticsError} <ActionButton action="refresh" variant="secondary" onClick={() => setAttempt(value => value + 1)}>Thử lại thống kê</ActionButton></div>}
+    <DataTableCard className="households-list-panel" title="Danh sách hộ gia đình" count={!loading && !error && data ? data.totalElements : undefined}
+      toolbar={
+      <FilterBar onSubmit={filter} noValidate>
+        <div className="ui-filter-fields">
+        <SearchInput id="households-search" label="Tìm kiếm" value={search} maxLength={120}
           placeholder="Tên chủ hộ, căn hộ, SĐT hoặc CCCD"
           onChange={event => setSearch(event.target.value)} />
-        <Button type="submit" variant="secondary">Tìm kiếm</Button>
         <div className="ui-field">
           <label htmlFor="households-active">Trạng thái cư trú</label>
           <SelectControl id="households-active" className="ui-input" value={active}
@@ -126,75 +147,45 @@ export function HouseholdsPage() {
             <option value="createdAt,desc">Tạo mới nhất</option>
           </SelectControl>
         </div>
-        <Button variant="secondary" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</Button>
-      </form>
-
-      {notice && <p className="profile-success" role="status">{notice}</p>}
-      <p className="apartments-scroll-hint ui-hint">Vuốt ngang bảng để xem đầy đủ thông tin và thao tác.</p>
+        </div>
+        <div className="ui-filter-actions"><ActionButton action="clearFilters" variant="secondary" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</ActionButton><Button type="submit">Tìm kiếm</Button>
+        </div>
+      </FilterBar>}>
+      <p className="household-table-hint ui-hint">Vuốt ngang bảng để xem đầy đủ thông tin và thao tác.</p>
 
       <Table caption="Danh sách hộ gia đình trong tòa nhà" rows={data?.items || []} rowKey={row => row.id}
         loading={loading} error={error} onRetry={() => setAttempt(value => value + 1)}
         columns={[
           {
-            key: 'household',
-            title: 'Hộ gia đình',
-            render: row => (
-              <>
-                <Link className="apartment-link" to={`/households/${row.id}`}>{householdTitle(row)}</Link>
-                {row.account && <div className="muted">TK: {row.account.username}</div>}
-              </>
-            ),
+            key: 'household', title: 'Chủ hộ',
+            render: row => <div className="household-head">
+              <span className="household-head-avatar" aria-hidden="true">{(row.representative?.fullName || '').trim().split(/\s+/).at(-1)?.charAt(0).toLocaleUpperCase('vi-VN') || 'H'}</span>
+              <div><Link className="household-head-name" to={`/households/${row.id}`}>{row.representative?.fullName || 'Chưa ghi nhận chủ hộ'}</Link>
+                {row.representative?.phone && <div className="muted">{row.representative.phone}</div>}
+              </div>
+            </div>,
           },
-          {
-            key: 'apartment',
-            title: 'Căn hộ',
-            render: row => (
-              <>
-                <Link className="apartment-link" to={`/apartments/${row.apartment.id}`}>{row.apartment.code}</Link>
-                <div className="muted">Tầng {row.apartment.floor}</div>
-              </>
-            ),
-          },
-          {
-            key: 'contact',
-            title: 'Liên hệ chủ hộ',
-            render: row => (
-              <>
-                <div>{row.representative?.phone || 'Chưa có SĐT'}</div>
-                {row.representative?.identityNumber && <div className="muted">CCCD: {row.representative.identityNumber}</div>}
-              </>
-            ),
-          },
-          {
-            key: 'residencyPeriod',
-            title: 'Thời gian cư trú',
-            render: row => (
-              <>
-                <div>Đến: {formatDate(row.moveInDate)}</div>
-                {row.moveOutDate && <div className="muted">Đi: {formatDate(row.moveOutDate)}</div>}
-              </>
-            ),
-          },
-          { key: 'memberCount', title: 'Nhân khẩu', align: 'right', render: row => row.memberCount },
+          { key: 'apartment', title: 'Căn hộ', render: row => <Link className="apartment-link" to={`/apartments/${row.apartment.id}`}>{row.apartment.code}</Link> },
+          { key: 'memberCount', title: 'Số nhân khẩu', render: row => `${row.memberCount} người` },
+          { key: 'moveInDate', title: 'Ngày chuyển vào', render: row => formatDate(row.moveInDate) },
+          { key: 'moveOutDate', title: 'Ngày chuyển đi', render: row => row.moveOutDate ? formatDate(row.moveOutDate) : '—' },
           {
             key: 'active',
-            title: 'Trạng thái',
+            title: 'Trạng thái cư trú',
             render: row => <Badge tone={row.active ? 'success' : 'neutral'}>{row.active ? 'Đang cư trú' : 'Đã chuyển đi'}</Badge>,
           },
           {
             key: 'actions',
             title: 'Thao tác',
-            render: row => <div className="apartment-row-actions">
-              <Link className="apartment-link" to={`/households/${row.id}`}>Chi tiết</Link>
-              {canManage && row.active && (
-                <Button variant="secondary" aria-label={`Sửa ${householdTitle(row)}`} onClick={() => { setNotice(''); setEditing(row) }}>Sửa</Button>
-              )}
-            </div>,
+            render: row => <RowActions>
+              <Link className="household-list-action" to={`/households/${row.id}`} aria-label={`Chi tiết ${householdTitle(row)}`}><AppIcon name="eye" />Chi tiết</Link>
+            </RowActions>,
           },
         ]} />
 
-      <div className="apartments-pagination">
-        <div className="ui-field">
+      {!loading && !error && !!data?.totalElements && <div className="household-list-pagination">
+        <Pagination page={page + 1} pageSize={size} total={data?.totalElements || 0} disabled={loading || !!error}
+          onPageChange={next => updateQuery({ page: String(next - 1) })} sizeControl={<div className="ui-field">
           <label htmlFor="households-page-size">Mỗi trang</label>
           <SelectControl id="households-page-size" className="ui-input" value={size}
             onChange={event => updateQuery({ size: event.target.value, page: '0' })}>
@@ -202,11 +193,9 @@ export function HouseholdsPage() {
             <option value={20}>20 hộ gia đình</option>
             <option value={50}>50 hộ gia đình</option>
           </SelectControl>
-        </div>
-        <Pagination page={page + 1} pageSize={size} total={data?.totalElements || 0} disabled={loading || !!error}
-          onPageChange={next => updateQuery({ page: String(next - 1) })} />
-      </div>
-    </section>
+        </div>} />
+      </div>}
+    </DataTableCard>
 
     {creating && (
       <HouseholdCreateModal initialApartmentId={createForApartmentId} onClose={closeCreate}
@@ -215,13 +204,5 @@ export function HouseholdsPage() {
           navigate(`/households/${created.id}`, { state: { notice: `Đã tiếp nhận ${householdTitle(created)} vào căn hộ ${created.apartment.code}.` } })
         }} />
     )}
-    {editing && (
-      <HouseholdEditModal household={editing} onClose={() => setEditing(null)}
-        onSaved={updated => {
-          setEditing(null)
-          setNotice(`Đã cập nhật thông tin ${householdTitle(updated)}.`)
-          setAttempt(value => value + 1)
-        }} />
-    )}
-  </>
+  </ListPageLayout>
 }

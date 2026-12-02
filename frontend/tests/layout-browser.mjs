@@ -1,6 +1,8 @@
 ﻿// Run against a Vite server and a dedicated headless Chrome with --remote-debugging-port=9334.
 // API traffic is fulfilled locally: these checks never write application data.
 import fs from 'node:fs/promises'
+import { listResponse, runListGroup, rollout } from './list-rollout.mjs'
+await fs.mkdir('.local', { recursive: true })
 const base = process.env.BLUEMOON_UI_URL || 'http://127.0.0.1:5173'
 const debugUrl = process.env.BLUEMOON_BROWSER_DEBUG_URL || 'http://127.0.0.1:9334'
 const tabs = await (await fetch(debugUrl + '/json')).json()
@@ -16,6 +18,8 @@ const privateApartmentReads = []
 let apartmentFormMode = 'blocked'
 let releaseApartmentSave
 const apartmentSubmissions = []
+let householdsMode = 'legacy'
+const householdQueries = []
 const pending = new Map(), results = [], errors = [], writes = []
 function cmd(method, params = {}) { const id = ++seq; return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); ws.send(JSON.stringify({ id, method, params })) }) }
 const stamp = '2026-12-02T00:00:00Z'
@@ -40,7 +44,24 @@ ws.addEventListener('message', async event => {
     else if (url.pathname === '/api/auth/csrf') data = { headerName: 'X-CSRF-TOKEN', token: 'fixture' }
     else if (request.method !== 'GET') {
       writes.push(url.pathname)
-      if (apartmentFormMode !== 'blocked' && /^\/api\/apartments(?:\/\d+)?$/.test(url.pathname)) {
+      if (process.env.LIST_GROUP === 'users' && request.method === 'POST' && url.pathname === '/api/users') {
+        const payload=JSON.parse(request.postData)
+        rollout.mutations.push({path:url.pathname,method:request.method,payload,headers:request.headers})
+        if(role!=='ADMIN'){status=403;data={message:'Chỉ Quản trị viên được cấp tài khoản'}}
+        else if(!['ADMIN','STAFF'].includes(payload.role)){status=400;data={message:'Vai trò không hợp lệ',fieldErrors:{role:'Chỉ chọn Quản trị viên hoặc Nhân viên'}}}
+        else {data={id:'99',...payload,email:null,phone:null,active:true,residing:false,createdAt:stamp,updatedAt:stamp};delete data.password;rollout.createdUsers.push(data)}
+      }
+      else if (process.env.LIST_GROUP && /^\/api\/residence-requests\/\d+\/(?:review|cancel)$/.test(url.pathname)) {
+        const payload=JSON.parse(request.postData)
+        rollout.mutations.push({path:url.pathname,method:request.method,payload,headers:request.headers})
+        if(rollout.writeMode==='failure'){status=500;data={message:'Chưa lưu được yêu cầu kiểm thử'}}
+        else {
+          const id=url.pathname.split('/')[3]
+          rollout.statuses[id]=url.pathname.endsWith('/cancel')?'CANCELLED':payload.approved?'APPROVED':'REJECTED'
+          data={}
+        }
+      }
+      else if (apartmentFormMode !== 'blocked' && /^\/api\/apartments(?:\/\d+)?$/.test(url.pathname)) {
         const payload = JSON.parse(request.postData)
         apartmentSubmissions.push({method:request.method,path:url.pathname,payload,headers:request.headers})
         if (apartmentFormMode === 'pending') await new Promise(resolve => { releaseApartmentSave=resolve })
@@ -53,6 +74,12 @@ ws.addEventListener('message', async event => {
     }
     else if (url.pathname === '/api/health') data = { status: 'UP', application: 'BlueMoon API', database: 'MySQL' }
     else if (url.pathname === '/api/users/me') data = { ...users[0], role }
+    else if (process.env.LIST_GROUP && ['/api/residents','/api/users','/api/residence-requests','/api/residence-requests/mine'].includes(url.pathname)) {
+      rollout.queries.push({path:url.pathname,query:url.search,role})
+      if (rollout.mode === 'loading') await new Promise(resolve=>setTimeout(resolve,800))
+      if (rollout.mode === 'error') {status=500;data={message:'Lỗi danh sách kiểm thử'}}
+      else data=listResponse(url,role)
+    }
     else if (url.pathname === '/api/users') data = page(users)
     else if (url.pathname === '/api/apartments/statistics') {
       statisticsReads.push(role)
@@ -84,7 +111,20 @@ ws.addEventListener('message', async event => {
       if (historyMode === 'error') { status=500; data={message:'Lỗi lịch sử minh họa'} }
       else data = historyMode === 'empty' ? [] : [{ ...household, id: '11', headName: owner.fullName, current: true }]
     }
-    else if (url.pathname === '/api/households') data = page(Array.from({ length: 20 }, (_, i) => ({ ...household, id: String(i + 11) })))
+    else if (url.pathname === '/api/households') {
+      householdQueries.push(url.search)
+      if (householdsMode === 'loading') await new Promise(resolve=>setTimeout(resolve,800))
+      if (householdsMode === 'error') { status=500;data={message:'Lỗi danh sách hộ minh họa'} }
+      else if (householdsMode === 'legacy') data = page(Array.from({ length: 20 }, (_, i) => ({ ...household, id: String(i + 11) })))
+      else {
+        const query=url.searchParams, current=Number(query.get('page'))||0, size=Number(query.get('size'))||20
+        const items=Array.from({length:25},(_,i)=>({...household,id:String(i+11),active:i%3!==0,moveOutDate:i%3===0?'2026-11-01':null,
+          apartment:{...household.apartment,id:String(i+2),code:String(i+102)},representative:{...owner,fullName:`Nguyễn Văn ${i+1}`}}))
+          .filter(item=>(!query.get('active')||String(item.active)===query.get('active'))&&
+            [item.apartment.code,item.representative.fullName,item.representative.phone,item.representative.identityNumber].join(' ').includes(query.get('q')||''))
+        data={items:items.slice(current*size,(current+1)*size),page:current,size,totalElements:items.length,totalPages:Math.ceil(items.length/size)}
+      }
+    }
     else if (url.pathname === '/api/households/me' || /^\/api\/households\/\d+$/.test(url.pathname)) data = household
     else if (url.pathname === '/api/household-intake/apartment-candidates') data = page([apartments[0]])
     else if (url.pathname.endsWith('/events')) { privateApartmentReads.push({role,path:url.pathname}); data = events }
@@ -111,7 +151,7 @@ async function fill(id, value) {
     await evaluate(`document.getElementById(${JSON.stringify(id)}).focus();document.getElementById(${JSON.stringify(id)}).click()`)
     await until('document.querySelector(".ui-dropdown-menu")')
     await evaluate(`(() => {const option=[...document.querySelectorAll('.ui-dropdown-option')].find(n=>n.dataset.value===${JSON.stringify(value)});if(!option)throw new Error('Missing dropdown option');option.click()})()`)
-    await delay(80)
+    await until(`document.getElementById(${JSON.stringify(id)})?.value===${JSON.stringify(value)} && !document.querySelector('.ui-table .ui-spinner')`)
     return
   }
   await evaluate(`(() => { const n=document.getElementById(${JSON.stringify(id)}); if (!n) throw new Error('Missing input'); Object.getOwnPropertyDescriptor(n instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype, 'value').set.call(n, ${JSON.stringify(value)}); n.dispatchEvent(new Event(n instanceof HTMLSelectElement ? 'change' : 'input', { bubbles:true })); })()`)
@@ -168,10 +208,63 @@ try {
   await go('/dashboard')
   check(await evaluate('!document.querySelector(".management-dashboard")'), 'resident retains own dashboard without management statistics')
   check(statisticsReads.length === readsBeforeResident, 'resident dashboard never requests global apartment statistics')
-  if (process.env.SELECTS_ONLY === '1') {
+  if (process.env.LIST_GROUP) {
+    await runListGroup(process.env.LIST_GROUP,{go,size,fill,clickText,check,evaluate,until,metrics,screenshot,modal,cmd,base,setRole:value=>{role=value}})
+    check(errors.length===0,'list rollout has no uncaught errors',errors)
+    check(writes.every(path=>/^\/api\/residence-requests\/\d+\/(?:review|cancel)$/.test(path)||(process.env.LIST_GROUP==='users'&&path==='/api/users')),'all list writes intercepted by explicit account or request fixture',writes)
+    console.log('PASS '+results.length+' '+process.env.LIST_GROUP+' list assertions')
+  } else if (process.env.HOUSEHOLDS_ONLY === '1') {
+    householdsMode='ready'
+    for (const managementRole of ['ADMIN','STAFF']) {
+      role=managementRole;await size(1366,768);await go('/households')
+      check(await evaluate('document.querySelectorAll(".ui-table tbody tr").length===20&&document.querySelector(".ui-list-count").textContent.includes("25")'),role+' household total comes from server, not current page')
+      await until('document.querySelector(".household-statistics .ui-stat-card-value").textContent!=="—"')
+      check(await evaluate('JSON.stringify([...document.querySelectorAll(".household-statistics .ui-stat-card-value")].map(n=>n.textContent))===JSON.stringify(["25","16","9"])'),role+' statistics include all current and historical households across pages')
+      check(await evaluate('!document.querySelector(".ui-row-actions button")&&document.querySelectorAll(".household-head-avatar").length===20'),role+' list provides details and small initial avatars')
+      check(await evaluate('!["012345678901","8901","Hộ #","head102","Tầng 1"].some(text=>document.querySelector(".ui-table").textContent.includes(text))'),role+' default list hides identity, account, household ID and floor')
+      check(await evaluate('document.querySelector(".households-list-panel form")&&!document.querySelector(".household-list-filters")'),role+' search and filters share the table panel')
+      await go('/households/11');await clickText('Sửa thông tin hộ');await modal(role+' household edit remains available in details');await go('/households')
+    }
+    role='ADMIN';await fill('households-page-size','10');await until('document.querySelectorAll(".ui-table tbody tr").length===10')
+    check(await evaluate('new URLSearchParams(location.search).get("size")==="10"'),'household page size persists in query')
+    await clickText('Sau');await until('new URLSearchParams(location.search).get("page")==="1"&&!document.querySelector(".ui-spinner")')
+    check(await evaluate('document.querySelector(".ui-table tbody tr .apartment-link").textContent==="112"'),'household pagination fetches next server page')
+    await fill('households-search','126');await clickText('Tìm kiếm');await until('document.querySelectorAll(".ui-table tbody tr").length===1&&!document.querySelector(".ui-spinner")')
+    check(await evaluate('new URLSearchParams(location.search).get("page")==="0"&&document.querySelector(".ui-table tbody tr .apartment-link").textContent==="126"'),'household search resets pagination and filters through API')
+    await fill('households-search','012345678901');await clickText('Tìm kiếm');await until('!document.querySelector(".ui-spinner")&&document.querySelector(".ui-list-count").textContent.includes("25")')
+    check(await evaluate('!document.querySelector(".ui-table").textContent.includes("012345678901")'),'CCCD remains searchable without appearing in rows')
+    await clickText('Xóa bộ lọc');await until('!location.search&&!document.querySelector(".ui-spinner")')
+    await fill('households-active','false');await until('!document.querySelector(".ui-spinner")&&document.querySelectorAll(".ui-table tbody tr").length===9')
+    check(await evaluate('!document.querySelector(".ui-row-actions button")'),'moved-out filter has read-only rows')
+    await fill('households-sort','createdAt,desc');await until('new URLSearchParams(location.search).get("sort")==="createdAt,desc"&&!document.querySelector(".ui-spinner")')
+    check(householdQueries.some(query=>query.includes('sort=createdAt%2Cdesc')),'household sort is passed to API')
+    await fill('households-search','no-match');await clickText('Tìm kiếm');await until('document.querySelector(".ui-page-state--empty")')
+    check(await evaluate('!document.querySelector(".household-list-pagination")'),'empty households hide pagination')
+    householdsMode='error';await go('/households');check(await evaluate('!!document.querySelector(".ui-page-state--error")&&!document.querySelector(".household-list-pagination")'),'household list error exposes retry without fake pagination')
+    householdsMode='ready';await clickText('Thử lại');await until('document.querySelectorAll(".ui-table tbody tr").length===20')
+    check(await evaluate('!!document.querySelector(".household-list-pagination")'),'retry restores household rows and pagination')
+    householdsMode='loading';await cmd('Page.navigate',{url:base+'/households'});await until('document.querySelector(".ui-spinner")')
+    check(await evaluate('!document.querySelector(".household-list-pagination")'),'loading households hide stale pagination');await until('document.querySelectorAll(".ui-table tbody tr").length===20');householdsMode='ready'
+    await go('/households?createForApartmentId=1');await until('document.querySelector(".intake-page")')
+    check(await evaluate('document.getElementById("household-apartmentId").value==="1"'),'legacy createForApartmentId query still opens preselected intake')
+    await clickText('Hủy');await until('!document.querySelector(".intake-page")&&!location.search')
+    check(await evaluate('!!document.querySelector(".households-list-page")'),'cancel intake restores household list and clears create query')
+    for (const [w,h] of [[1366,768],[1440,900],[1920,1080],[768,1024],[390,844],[1093,614],[911,512]]) {
+      await size(w,h);await go('/households');await metrics(`household list ${w}x${h}`)
+      check(await evaluate('[...document.querySelectorAll(".household-list-action")].every(n=>n.scrollWidth<=n.clientWidth+1)'),`household action content fits buttons ${w}x${h}`)
+      await evaluate('document.querySelector(".app-scroll").scrollTop=0')
+      if (w === 1440) check(await evaluate('document.querySelector(".ui-table tbody tr").getBoundingClientRect().bottom<innerHeight&&document.querySelector(".ui-filter-bar").getBoundingClientRect().top>document.querySelector(".app-header").getBoundingClientRect().bottom'),'household toolbar and first data row visible on opening at 1440x900')
+      check(await evaluate('document.querySelector("h1").getBoundingClientRect().top>=document.querySelector(".app-header").getBoundingClientRect().bottom'),`household title clears fixed header ${w}x${h}`)
+      await screenshot(`households-modern-${w}`)
+    }
+    role='RESIDENT';await go('/households');check(await evaluate('!document.querySelector(".households-list-page")&&document.body.textContent.includes("Không có quyền")'),'resident cannot access management household list')
+    check(errors.length===0,'household list has no uncaught browser errors',errors);check(writes.length===0,'household list checks never write business data',writes)
+    console.log('PASS '+results.length+' household list assertions')
+  } else if (process.env.SELECTS_ONLY === '1') {
     role='ADMIN'
     const press = async (key, code, vk) => { await cmd('Input.dispatchKeyEvent',{type:'keyDown',key,code,windowsVirtualKeyCode:vk});await cmd('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:vk}) }
     const inspectMenu = async (id, inDialog=false) => {
+      await until(`document.getElementById(${JSON.stringify(id)}) && !document.querySelector('.ui-table .ui-spinner')`)
       await evaluate(`document.getElementById(${JSON.stringify(id)}).focus();document.getElementById(${JSON.stringify(id)}).click()`)
       await until('document.querySelector(".ui-dropdown-menu:popover-open")')
       check(await evaluate('(() => {const r=document.querySelector(".ui-dropdown-menu").getBoundingClientRect();return r.top>=0&&r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()'),id+' popup fits viewport')
@@ -191,10 +284,11 @@ try {
     }
     await clickText('Cấp tài khoản');await inspectMenu('managed-role',true)
     await evaluate('document.getElementById("managed-role").focus();document.getElementById("managed-role").click()');await until('document.querySelector(".ui-dropdown-menu:popover-open")')
-    const rolePoint=await evaluate('(() => {const r=document.querySelector(".ui-dropdown-option[data-value=RESIDENT]").getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()')
+    check(await evaluate('!document.querySelector(".ui-dropdown-option[data-value=RESIDENT]")'),'direct creation excludes resident role')
+    const rolePoint=await evaluate('(() => {const r=document.querySelector(".ui-dropdown-option[data-value=ADMIN]").getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()')
     await cmd('Input.dispatchMouseEvent',{type:'mousePressed',...rolePoint,button:'left',clickCount:1});await cmd('Input.dispatchMouseEvent',{type:'mouseReleased',...rolePoint,button:'left',clickCount:1})
-    await until('document.getElementById("managed-role").value==="RESIDENT"&&!document.querySelector(".ui-dropdown-menu")')
-    check(await evaluate('document.getElementById("managed-role").value==="RESIDENT"'),'account editor pointer selection updates role inside dialog')
+    await until('document.getElementById("managed-role").value==="ADMIN"&&!document.querySelector(".ui-dropdown-menu")')
+    check(await evaluate('document.getElementById("managed-role").value==="ADMIN"'),'account editor pointer selection updates role inside dialog')
     await screenshot('dropdown-account-modal');await clickText('Hủy')
     await go('/households')
     for(const [id,value] of [['households-active','false'],['households-sort','createdAt,desc'],['households-page-size','10']]) {
@@ -210,7 +304,7 @@ try {
     await go('/households/11');await clickText('Đổi chủ hộ');await inspectMenu('previous-head-relationship',true);await clickText('Hủy')
     role='RESIDENT';await go('/my-household');await clickText('Thêm thành viên');await inspectMenu('own-gender',true);await fill('own-gender','FEMALE');await inspectMenu('own-relationship',true);await fill('own-relationship','Con');await clickText('Hủy bỏ')
     role='STAFF';await go('/users');check(await evaluate('document.getElementById("users-role").disabled'),'STAFF role filter remains locked')
-    await clickText('Cấp tài khoản');check(await evaluate('document.getElementById("managed-role").disabled&&document.getElementById("managed-role").value==="RESIDENT"'),'STAFF cannot change account role');await clickText('Hủy')
+    check(await evaluate('![...document.querySelectorAll("button")].some(n=>n.textContent.includes("Cấp tài khoản"))'),'STAFF cannot create accounts directly')
     role='ADMIN';await size(390,844);await go('/users');await inspectMenu('users-status');await clickText('Cấp tài khoản');await inspectMenu('managed-role',true);await screenshot('dropdown-account-modal-mobile');await clickText('Hủy')
     await go('/tests/intake-browser.html');await until('document.getElementById("result")?.textContent.startsWith("PASS")||document.getElementById("result")?.textContent.startsWith("FAIL")')
     check(await evaluate('document.getElementById("result").textContent.startsWith("PASS")'),'intake fixture completes validation, draft and atomic submit regression',await evaluate('document.getElementById("result").textContent'))
@@ -263,13 +357,13 @@ try {
     await until('!document.querySelector("dialog[open]")')
     check(apartmentSubmissions.length===beforePending+1, 'duplicate submit sends exactly one request')
     check(await evaluate('document.querySelector(".profile-success").textContent.includes("A-NEW-2")'), 'successful create closes modal and reports saved code')
-    await until('document.querySelector(".apartment-row-actions button")')
-    await evaluate('document.querySelector(".apartment-row-actions button").focus();document.querySelector(".apartment-row-actions button").click()');await until('document.getElementById("apartment-code")')
+    await until('document.querySelector(".ui-row-actions button")')
+    await evaluate('document.querySelector(".ui-row-actions button").focus();document.querySelector(".ui-row-actions button").click()');await until('document.getElementById("apartment-code")')
     check(await evaluate('document.getElementById("apartment-code").value==="101"&&document.getElementById("apartment-area").value==="100"'), 'edit form preloads existing code and decimal string')
     await moveAcrossForm('focused edit form')
     apartmentFormMode='success';await fill('apartment-code','101-MOD');await submitApartment();await until('!document.querySelector("dialog[open]")')
     check(apartmentSubmissions.at(-1).method==='PUT'&&apartmentSubmissions.at(-1).path==='/api/apartments/1', 'edit uses existing PUT endpoint and apartment id')
-    for (const [w,h] of [[1366,768],[1920,1080],[768,1024],[390,844],[720,450]]) {
+    for (const [w,h] of [[1366,768],[1440,900],[1920,1080],[768,1024],[390,844],[720,450]]) {
       await size(w,h);await go('/apartments');await clickText('Thêm căn hộ');await until('document.getElementById("apartment-code")')
       check(await evaluate('document.querySelector("dialog[open]").scrollWidth<=document.querySelector("dialog[open]").clientWidth+1'),`apartment form has no horizontal overflow ${w}x${h}`)
       await screenshot(`apartment-form-modern-${w}`);await modal(`apartment form ${w}x${h}`)
@@ -306,7 +400,7 @@ try {
     detailMode='forbidden';await cmd('Page.navigate',{url:base+'/apartments/2'});await until('document.querySelector(".ui-page-state--error")')
     check(await evaluate('document.body.textContent.includes("Bạn không có quyền truy cập căn hộ này.")&&!document.querySelector(".apartment-basic-facts")'), 'forbidden detail hides apartment data')
     detailMode='ready';await clickText('Thử lại');await until('document.querySelector(".apartment-basic-facts")')
-    for (const [w,h] of [[1366,768],[1920,1080],[768,1024],[390,844]]) {
+    for (const [w,h] of [[1366,768],[1440,900],[1920,1080],[768,1024],[390,844]]) {
       await size(w,h)
       for (const id of ['1','2']) {
         await go('/apartments/'+id);await metrics(`apartment detail ${id} ${w}x${h}`)
@@ -325,7 +419,7 @@ try {
       role = managementRole
       await go('/apartments')
       check(await evaluate('document.querySelectorAll(".ui-table tbody tr").length===20 && !!document.querySelector(".apartments-filters")'), role + ' apartment list and filters available')
-      check(await evaluate('[...document.querySelectorAll(".apartment-row-actions")].every(n=>n.querySelectorAll("a,button").length===2)'), role + ' each row has only detail and edit actions')
+      check(await evaluate('[...document.querySelectorAll(".ui-row-actions")].every(n=>n.querySelectorAll("a,button").length===2)'), role + ' each row has only detail and edit actions')
     }
     role = 'ADMIN'
     await evaluate('document.getElementById("apartments-occupancy").focus();document.getElementById("apartments-occupancy").click()')
@@ -359,7 +453,7 @@ try {
     check(await evaluate('location.search.includes("size=10")'), 'apartment page size reflected in URL')
     await clickText('Sau'); await until('new URLSearchParams(location.search).get("page")==="1" && !document.querySelector(".ui-spinner")')
     check(await evaluate('document.querySelector(".ui-table tbody tr td").textContent==="111"'), 'apartment pagination loads server second page')
-    check(await evaluate('document.querySelector(".apartment-row-actions a").getAttribute("href").includes("page=1")'), 'apartment details preserve list query')
+    check(await evaluate('document.querySelector(".ui-row-actions a").getAttribute("href").includes("page=1")'), 'apartment details preserve list query')
     await fill('apartments-search','101'); await clickText('Tìm kiếm')
     await until('document.querySelectorAll(".ui-table tbody tr").length===1 && !document.querySelector(".ui-spinner")')
     check(await evaluate('new URLSearchParams(location.search).get("page")==="0" && document.querySelector(".ui-table tbody tr td").textContent==="101"'), 'search uses API filter and resets page')
@@ -373,20 +467,20 @@ try {
     await fill('apartments-sort','area,desc'); await until('new URLSearchParams(location.search).get("sort")==="area,desc" && !document.querySelector(".ui-spinner")')
     check(apartmentQueries.at(-1).includes('sort=area%2Cdesc'), 'sorting sent to server')
     await fill('apartments-search','no-match'); await clickText('Tìm kiếm'); await until('document.querySelector(".ui-page-state--empty")')
-    check(await evaluate('!document.querySelector(".apartments-pagination")'), 'empty filter results hide pagination')
+    check(await evaluate('!document.querySelector(".ui-pagination")'), 'empty filter results hide pagination')
     apartmentMode = 'error'; await go('/apartments')
-    check(await evaluate('!!document.querySelector(".ui-table .ui-page-state--error") && !document.querySelector(".apartments-pagination")'), 'list error hides pagination and exposes retry')
+    check(await evaluate('!!document.querySelector(".ui-table .ui-page-state--error") && !document.querySelector(".ui-pagination")'), 'list error hides pagination and exposes retry')
     apartmentMode = 'ready'; await clickText('Thử lại'); await until('document.querySelectorAll(".ui-table tbody tr").length===20')
-    check(await evaluate('!!document.querySelector(".apartments-pagination")'), 'retry restores list pagination')
+    check(await evaluate('!!document.querySelector(".ui-pagination")'), 'retry restores list pagination')
     apartmentMode = 'loading'; await cmd('Page.navigate',{url:base+'/apartments'}); await until('document.querySelector(".ui-table .ui-spinner")')
-    check(await evaluate('!document.querySelector(".apartments-pagination")'), 'loading list hides pagination')
+    check(await evaluate('!document.querySelector(".ui-pagination")'), 'loading list hides pagination')
     await until('document.querySelectorAll(".ui-table tbody tr").length===20'); apartmentMode='ready'
     await clickText('Thêm căn hộ'); await modal('existing apartment create form')
-    await evaluate('document.querySelector(".apartment-row-actions button").focus();document.querySelector(".apartment-row-actions button").click()');await modal('existing apartment edit form')
-    for (const [w,h] of [[1366,768],[1920,1080],[768,1024],[390,844]]) {
+    await evaluate('document.querySelector(".ui-row-actions button").focus();document.querySelector(".ui-row-actions button").click()');await modal('existing apartment edit form')
+    for (const [w,h] of [[1366,768],[1440,900],[1920,1080],[768,1024],[390,844]]) {
       await size(w,h);await go('/apartments');await metrics(`apartment list ${w}x${h}`)
       check(await evaluate(`(() => {
-        const actions = [...document.querySelectorAll('.apartment-row-actions a,.apartment-row-actions button')];
+        const actions = [...document.querySelectorAll('.ui-row-actions a,.ui-row-actions button')];
         return actions.length > 0 && actions.every(action => {
           const box = action.getBoundingClientRect(), icon = action.querySelector('svg'), label = action.querySelector('span');
           const iconBox = icon.getBoundingClientRect(), labelBox = label.getBoundingClientRect();
@@ -394,7 +488,9 @@ try {
             iconBox.left >= box.left && labelBox.right <= box.right - 4 && labelBox.left >= iconBox.right;
         });
       })()`), `apartment action labels and icons fit inside buttons at ${w}x${h}`)
-      await evaluate('document.querySelector(".app-scroll").scrollTop=0');await screenshot(`apartments-modern-${w}`)
+      await evaluate('document.querySelector(".app-scroll").scrollTop=0')
+      if (w === 1440) check(await evaluate('document.querySelector(".ui-table tbody tr").getBoundingClientRect().bottom<innerHeight&&document.querySelector("h1").getBoundingClientRect().top>=document.querySelector(".app-header").getBoundingClientRect().bottom'),'apartment title and first data row visible on opening at 1440x900')
+      await screenshot(`apartments-modern-${w}`)
       await evaluate('document.getElementById("apartments-occupancy").focus();document.getElementById("apartments-occupancy").click()');await until('document.querySelector(".ui-dropdown-menu")')
       check(await evaluate('(() => {const r=document.querySelector(".ui-dropdown-menu").getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight})()'),`dropdown stays inside viewport ${w}x${h}`)
       await delay(200);await screenshot(`apartment-dropdown-modern-${w}`)
@@ -405,15 +501,15 @@ try {
     check(await evaluate('document.querySelector(".ui-dropdown-menu").getBoundingClientRect().bottom<=document.getElementById("apartments-page-size").getBoundingClientRect().top'),'page-size menu opens upward near viewport bottom')
     await cmd('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await cmd('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27})
     role='RESIDENT';const beforeResidentStats=statisticsReads.length;await go('/apartments')
-    check(await evaluate('!document.querySelector(".apartments-filters")&&!document.querySelector(".apartment-statistics")&&!document.querySelector(".apartment-row-actions button")'), 'resident has no management controls or global KPIs')
-    check(await evaluate('document.querySelectorAll(".apartment-row-actions a").length===1'), 'resident can open own apartment detail')
+    check(await evaluate('!document.querySelector(".apartments-filters")&&!document.querySelector(".apartment-statistics")&&!document.querySelector(".ui-row-actions button")'), 'resident has no management controls or global KPIs')
+    check(await evaluate('document.querySelectorAll(".ui-row-actions a").length===1'), 'resident can open own apartment detail')
     check(statisticsReads.length===beforeResidentStats, 'resident list never requests global statistics')
     check(errors.length===0,'apartment list has no uncaught browser errors',errors)
     check(writes.length===0,'apartment list checks never write business data',writes)
     console.log('PASS '+results.length+' apartment list assertions')
   } else if (process.env.DASHBOARD_ONLY === '1') {
     role = 'ADMIN'
-    for (const [w,h] of [[1366,768],[1920,1080],[768,1024],[390,844]]) {
+    for (const [w,h] of [[1366,768],[1440,900],[1920,1080],[768,1024],[390,844]]) {
       await size(w,h); await go('/dashboard'); await metrics(`dashboard ${w}x${h}`)
       await evaluate('document.querySelector(".app-scroll").scrollTop=0')
       await screenshot(`dashboard-modern-${w}`)
@@ -435,11 +531,11 @@ try {
   check(await evaluate("getComputedStyle(document.querySelector('.app-scroll > .app-content:not(.workspace-page)')).display === 'none'"), 'intake replaces underlying detail instead of nesting a scrollport')
   await evaluate("document.querySelector('.sidebar-collapse').click()")
   await metrics('intake collapsed sidebar')
-  await size(390,844); await metrics('intake mobile'); await clickText('Tiếp tục →')
+  await size(390,844); await metrics('intake mobile'); await clickText('Tiếp tục')
   await until('document.querySelector(".intake-steps [aria-current=step]")?.textContent.includes("Chủ hộ")')
   await metrics('intake owner mobile')
   for (const [id,value] of Object.entries({ 'household-account-username':'layouthead', 'household-account-password':'Not-saved-2026', 'household-representative-fullName':'Nguyễn Văn An', 'household-representative-birthDate':'1985-05-01', 'household-representative-gender':'MALE', 'household-representative-identityNumber':'012345678901' })) await fill(id,value)
-  await clickText('Tiếp tục →'); await until('document.querySelector(".intake-steps [aria-current=step]")?.textContent.includes("Thành viên")')
+  await clickText('Tiếp tục'); await until('document.querySelector(".intake-steps [aria-current=step]")?.textContent.includes("Thành viên")')
   for (let i=0;i<3;i++) {
     await clickText('+ Thêm thành viên')
     for (const [id,value] of Object.entries({ 'intake-member-fullName':'Thành viên ' + i, 'intake-member-birthDate':'2010-01-01', 'intake-member-gender':'FEMALE', 'intake-member-identityNumber':'01234567890' + (i+2) })) await fill(id,value)
@@ -447,7 +543,7 @@ try {
   }
   await metrics('intake member table mobile')
   check(await evaluate("(() => {const t=document.querySelector('.intake-table');t.scrollLeft=100;return t.scrollLeft>0})()"), 'wide intake table scrolls horizontally in its own region')
-  await clickText('Tiếp tục →'); await until('document.querySelector(".intake-steps [aria-current=step]")?.textContent.includes("Xác nhận")')
+  await clickText('Tiếp tục'); await until('document.querySelector(".intake-steps [aria-current=step]")?.textContent.includes("Xác nhận")')
   await metrics('intake confirmation mobile'); await screenshot('layout-intake-mobile')
   await size(720,450); await metrics('intake confirmation 200-percent-equivalent viewport')
   await size(1440,900); await metrics('intake confirmation desktop'); await screenshot('layout-intake-desktop')
@@ -495,7 +591,7 @@ try {
   role='RESIDENT'; await go('/my-household'); await clickText('Thêm thành viên'); await modal('resident add member mobile')
   await go('/my-requests'); await clickText('Chi tiết'); await modal('resident request detail mobile')
   role='ADMIN'; await size(720,450); await go('/households/11'); await clickText('Thêm thành viên'); await screenshot('layout-modal-short-viewport'); await modal('resident editor short viewport')
-  await size(1440,900); await go('/apartments'); await evaluate("document.querySelector('.apartment-row-actions button').click()"); await modal('apartment editor desktop')
+  await size(1440,900); await go('/apartments'); await evaluate("document.querySelector('.ui-row-actions button').click()"); await modal('apartment editor desktop')
   await size(390,844); await go('/households/11'); await evaluate("[...document.querySelectorAll('button')].find(n=>n.getClientRects().length&&n.textContent.includes('Lịch sử')).click()"); await until("[...document.querySelectorAll('dialog[open] button')].some(n=>n.textContent==='Xem đối chiếu')")
   await evaluate("[...document.querySelectorAll('dialog[open] button')].find(n=>n.textContent==='Xem đối chiếu').click()")
   await until("document.querySelectorAll('dialog[open]').length===2")
@@ -518,4 +614,4 @@ try {
   console.log('PASS ' + results.length + ' layout assertions')
   }
 } catch (error) { console.error('FAIL',await evaluate('location.pathname'),error.message,errors.slice(-3)); process.exitCode=1 }
-finally { await fs.mkdir('.local',{recursive:true}); await fs.writeFile(process.env.SELECTS_ONLY === '1' ? '.local/selects-results.json' : process.env.APARTMENT_FORM_ONLY === '1' ? '.local/apartment-form-results.json' : process.env.APARTMENT_DETAIL_ONLY === '1' ? '.local/apartment-detail-results.json' : process.env.APARTMENTS_ONLY === '1' ? '.local/apartments-results.json' : process.env.DASHBOARD_ONLY === '1' ? '.local/dashboard-results.json' : process.env.LAYOUT_DETAILS_ONLY === '1' ? '.local/layout-results-details.json' : '.local/layout-results.json',JSON.stringify({results,errors,writes},null,2)); ws.close() }
+finally { await fs.mkdir('.local',{recursive:true}); await fs.writeFile(process.env.LIST_GROUP ? '.local/'+process.env.LIST_GROUP+'-list-results.json' : process.env.HOUSEHOLDS_ONLY === '1' ? '.local/households-results.json' : process.env.SELECTS_ONLY === '1' ? '.local/selects-results.json' : process.env.APARTMENT_FORM_ONLY === '1' ? '.local/apartment-form-results.json' : process.env.APARTMENT_DETAIL_ONLY === '1' ? '.local/apartment-detail-results.json' : process.env.APARTMENTS_ONLY === '1' ? '.local/apartments-results.json' : process.env.DASHBOARD_ONLY === '1' ? '.local/dashboard-results.json' : process.env.LAYOUT_DETAILS_ONLY === '1' ? '.local/layout-results-details.json' : '.local/layout-results.json',JSON.stringify({results,errors,writes},null,2)); ws.close() }
