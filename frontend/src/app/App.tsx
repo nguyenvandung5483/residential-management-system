@@ -19,6 +19,7 @@ import { ApartmentDetailPage } from '../features/apartments/pages/ApartmentDetai
 import { HouseholdsPage } from '../features/households/pages/HouseholdsPage'
 import { HouseholdDetailPage } from '../features/households/pages/HouseholdDetailPage'
 import { ResidentsPage } from '../features/residents/pages/ResidentsPage'
+import { ResidentDetailPage } from '../features/residents/pages/ResidentDetailPage'
 import { ResidenceRequestsPage } from '../features/residents/pages/ResidenceRequestsPage'
 
 type Health = {
@@ -57,6 +58,7 @@ export function App() {
           <Route path="/households" element={<HouseholdsPage />} />
           <Route path="/households/:id" element={<HouseholdDetailPage />} />
           <Route path="/residents" element={<ResidentsPage />} />
+          <Route path="/residents/:id" element={<ResidentDetailPage />} />
         </Route>
         <Route element={<ProtectedRoute roles={['ADMIN', 'STAFF']} />}>
           <Route path="/users" element={<UsersPage />} />

@@ -158,3 +158,18 @@ Nghiệm thu: đúng nghiệp vụ/role; dữ liệu API thật; không nested s
 ## Ưu tiên tài liệu hiện có trong repository
 
 Không tạo bản sao hay ghi đè đặc tả nghiệp vụ. Đọc `BlueMoon_v1.0_Codex_Spec.md` và `TIEN_DO.md` tại vị trí thực tế trong repository; nếu phần cũ mâu thuẫn với cập nhật nghiệp vụ ngày 02/12/2026, ưu tiên cập nhật mới đã chốt và báo điểm xung đột. `UI_IMPLEMENTATION_PLAN.md` chỉ mô tả phạm vi/thứ tự redesign; mọi trạng thái, nhật ký và blocker ghi ở `TIEN_DO.md` hiện có. Không tạo bảng theo dõi tiến độ song song. Giữ nguyên API, quyền xem hóa đơn theo tài khoản chịu trách nhiệm, lịch thu phí và các nghiệp vụ đã chốt.
+
+
+### Tooltip và thao tác dạng icon
+
+- Dùng `IconButton` và `Tooltip` chung; không thêm HTML `title` hay tooltip riêng. Tooltip chỉ ghi tên chức năng, không chứa tên, ID hoặc lý do chặn. Giữ `aria-label`.
+- Tooltip nền `#0F172A`, chữ trắng 12px, bo góc 8px, padding 6px 10px; delay 250ms, chuyển opacity 120ms (tôn trọng reduced motion). Ưu tiên phía trên, dùng portal và popover để tránh overflow; hỗ trợ hover, focus và Escape.
+- Thao tác hợp lệ mở form hoặc ConfirmDialog. Chặn nghiệp vụ dùng `blockedReason` trên ActionButton/IconButton: nút vẫn nhận click và keyboard, có `aria-disabled`, mở WarningDialog chung và không gọi handler thay đổi dữ liệu. Không dùng `disabled` cho trường hợp này; disabled chỉ dùng khi đang xử lý hoặc điều khiển không cần giải thích.
+- Không có quyền: ẩn thao tác theo phạm vi phân quyền hiện hành. Backend luôn kiểm tra lại quyền và nghiệp vụ, kể cả trạng thái thay đổi sau khi tải trang. Không suy luận ADMIN cuối cùng từ một trang kết quả có phân trang/lọc; dùng kiểm tra có thẩm quyền ở backend.
+
+### Danh sách và chi tiết nhân khẩu
+
+- Danh sách dùng `ListPageLayout`, `DataTableCard` (đơn vị `countLabel`), `StatCardGroup`, `StatCard`, `RowActions`, `IconButton` và phân trang chung. `IconButton` hỗ trợ `to` để giữ liên kết điều hướng; `tooltipLabel` chỉ dùng tên chức năng khi cần rõ ngữ cảnh.
+- `StatCard` có thể nhận `onClick` và `selected`: dùng nút phủ trong thẻ, hỗ trợ bàn phím và `aria-pressed`. Lọc bằng tham số có sẵn, về trang đầu và giữ các bộ lọc khác. Thống kê lấy tổng toàn bộ từ API, không đếm số dòng của trang hiện tại; khi lỗi không hiển thị số 0 giả.
+- Danh sách nhân khẩu có tám cột, avatar chữ cái, không chứa CCCD; tìm kiếm CCCD vẫn hoạt động. Bộ lọc hộ, gồm hộ lịch sử, nằm trong phần nâng cao. Không hiển thị hướng dẫn cuộn ngang cố định theo độ rộng màn hình.
+- Chi tiết có breadcrumb, liên kết quay về giữ bộ lọc, ba tab hỗ trợ phím mũi tên/Home/End. Hiển thị CCCD đầy đủ trong phạm vi ADMIN/STAFF như API hiện có. Tái sử dụng form sửa/rời hộ và lịch sử đã triển khai; tab đăng ký cư trú chỉ thông báo chưa hỗ trợ cho đến khi hoàn thành nghiệp vụ Phase 8. Không suy diễn thường trú/tạm trú/tạm vắng từ trường `active`.

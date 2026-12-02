@@ -12,7 +12,7 @@ type Statistics = { total: number; occupied: number; vacant: number }
 const shortcuts = [
   { to: '/apartments', title: 'Căn hộ', description: 'Tra cứu căn hộ và tình trạng cư trú.', icon: 'building' },
   { to: '/households', title: 'Hộ gia đình', description: 'Xem hồ sơ hộ và tiếp nhận hộ mới.', icon: 'house' },
-  { to: '/residents', title: 'Cư dân', description: 'Tra cứu nhân khẩu và lịch sử cư trú.', icon: 'people' },
+  { to: '/residents', title: 'Nhân khẩu', description: 'Tra cứu nhân khẩu và lịch sử cư trú.', icon: 'people' },
   { to: '/residence-requests', title: 'Yêu cầu nhân khẩu', description: 'Xem và xử lý đề nghị của cư dân.', icon: 'requests' },
 ] as const
 

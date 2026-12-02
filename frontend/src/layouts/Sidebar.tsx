@@ -1,3 +1,4 @@
+import { Tooltip } from '../components/ui/Tooltip'
 import { AppIcon } from '../components/ui/AppIcon'
 import { Link, NavLink } from 'react-router'
 import { useAuth } from '../features/auth/hooks/AuthProvider'
@@ -18,41 +19,41 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
       </Link>
       <div className="sidebar-section sidebar-label">KHÔNG GIAN LÀM VIỆC</div>
       <nav aria-label="Điều hướng chính">
-        <NavLink className="sidebar-link" to="/dashboard" end aria-label="Tổng quan" title="Tổng quan">
+        <Tooltip label="Tổng quan"><NavLink className="sidebar-link" to="/dashboard" end aria-label="Tổng quan">
           <AppIcon name="dashboard" />
           <span className="sidebar-label">Tổng quan</span>
-        </NavLink>
-        <NavLink className="sidebar-link" to="/profile" end aria-label="Hồ sơ cá nhân" title="Hồ sơ cá nhân">
+        </NavLink></Tooltip>
+        <Tooltip label="Hồ sơ cá nhân"><NavLink className="sidebar-link" to="/profile" end aria-label="Hồ sơ cá nhân">
           <AppIcon name="profile" /><span className="sidebar-label">Hồ sơ cá nhân</span>
-        </NavLink>
-        {(user?.role === 'ADMIN' || user?.role === 'STAFF') && <NavLink className="sidebar-link" to="/users" end aria-label="Quản lý tài khoản" title="Quản lý tài khoản">
+        </NavLink></Tooltip>
+        {(user?.role === 'ADMIN' || user?.role === 'STAFF') && <Tooltip label="Quản lý tài khoản"><NavLink className="sidebar-link" to="/users" end aria-label="Quản lý tài khoản">
           <AppIcon name="role" /><span className="sidebar-label">Quản lý tài khoản</span>
-        </NavLink>}
+        </NavLink></Tooltip>}
         {(user?.role === 'ADMIN' || user?.role === 'STAFF' || user?.role === 'RESIDENT') &&
-          <NavLink className="sidebar-link" to="/apartments" aria-label="Căn hộ" title="Căn hộ">
+          <Tooltip label="Căn hộ"><NavLink className="sidebar-link" to="/apartments" aria-label="Căn hộ">
             <AppIcon name="building" /><span className="sidebar-label">Căn hộ</span>
-          </NavLink>}
-        {user?.role === 'RESIDENT' && <NavLink className="sidebar-link" to="/my-household" aria-label="Hộ gia đình" title="Hộ gia đình"><AppIcon name="house" /><span className="sidebar-label">Hộ gia đình</span></NavLink>}
+          </NavLink></Tooltip>}
+        {user?.role === 'RESIDENT' && <Tooltip label="Hộ gia đình"><NavLink className="sidebar-link" to="/my-household" aria-label="Hộ gia đình"><AppIcon name="house" /><span className="sidebar-label">Hộ gia đình</span></NavLink></Tooltip>}
         {user?.role !== 'RESIDENT' && <>
-          <NavLink className="sidebar-link" to="/households" aria-label="Hộ gia đình" title="Hộ gia đình">
+          <Tooltip label="Hộ gia đình"><NavLink className="sidebar-link" to="/households" aria-label="Hộ gia đình">
             <AppIcon name="house" /><span className="sidebar-label">Hộ gia đình</span>
-          </NavLink>
-          <NavLink className="sidebar-link" to="/residents" aria-label="Cư dân" title="Cư dân">
-            <AppIcon name="people" /><span className="sidebar-label">Cư dân</span>
-          </NavLink>
+          </NavLink></Tooltip>
+          <Tooltip label="Nhân khẩu"><NavLink className="sidebar-link" to="/residents" aria-label="Nhân khẩu">
+            <AppIcon name="people" /><span className="sidebar-label">Nhân khẩu</span>
+          </NavLink></Tooltip>
         </>}
         {(user?.role === 'ADMIN' || user?.role === 'STAFF' || user?.role === 'RESIDENT') &&
-          <NavLink className="sidebar-link" to={user?.role === 'RESIDENT' ? '/my-requests' : '/residence-requests'} aria-label={user?.role === 'RESIDENT' ? 'Yêu cầu của tôi' : 'Yêu cầu nhân khẩu'} title={user?.role === 'RESIDENT' ? 'Yêu cầu của tôi' : 'Yêu cầu nhân khẩu'}>
+          <Tooltip label={user?.role === 'RESIDENT' ? 'Yêu cầu của tôi' : 'Yêu cầu nhân khẩu'}><NavLink className="sidebar-link" to={user?.role === 'RESIDENT' ? '/my-requests' : '/residence-requests'} aria-label={user?.role === 'RESIDENT' ? 'Yêu cầu của tôi' : 'Yêu cầu nhân khẩu'}>
             <AppIcon name="requests" /><span className="sidebar-label">{user?.role === 'RESIDENT' ? 'Yêu cầu của tôi' : 'Yêu cầu nhân khẩu'}</span>
-          </NavLink>}
+          </NavLink></Tooltip>}
       </nav>
       <div className="sidebar-bottom">
         <p className="sidebar-label">BlueMoon<br /><span>Hệ thống quản lý nội bộ</span></p>
-        <button className="sidebar-collapse" type="button" onClick={onCollapse} aria-controls="app-sidebar"
+        <Tooltip label={collapsed ? 'Mở rộng' : 'Thu gọn'}><button className="sidebar-collapse" type="button" onClick={onCollapse} aria-controls="app-sidebar"
           aria-expanded={!collapsed} aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
-          title={collapsed ? 'Mở rộng' : 'Thu gọn'}>
+         >
           <AppIcon className="sidebar-collapse-icon" name={collapsed ? 'chevronRight' : 'chevronLeft'} /><span className="sidebar-label">Thu gọn</span>
-        </button>
+        </button></Tooltip>
       </div>
     </aside>
   )

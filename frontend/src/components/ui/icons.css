@@ -25,6 +25,14 @@
 .ui-button.ui-action-button.ui-icon-button { width: var(--icon-action-size); height: var(--icon-action-size); min-width: var(--icon-action-size); min-height: var(--icon-action-size); padding: 0; }
 .ui-tooltip-anchor { display: inline-flex; flex: 0 0 auto; border-radius: var(--radius-control); }
 .apartment-row-actions:has(.ui-action-button) { gap: 8px; }
-.ui-tooltip { position: fixed; inset: auto; margin: 0; padding: 6px 10px; border: 0; border-radius: 8px; background: var(--color-text); color: var(--color-surface); font: 12px/1.5 var(--font-body); max-width: min(300px, calc(100vw - 16px)); overflow-wrap: anywhere; pointer-events: none; box-shadow: var(--shadow-card); }
+.ui-tooltip { position: fixed; inset: auto; margin: 0; padding: 6px 10px; border: 0; border-radius: 8px; background: #0F172A; color: #fff; font: 12px/1.5 var(--font-body); max-width: min(300px, calc(100vw - 16px)); overflow-wrap: anywhere; pointer-events: none; box-shadow: var(--shadow-card); }
 .ui-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
 @media(prefers-reduced-motion:reduce) { .ui-button.ui-action-button { transition: none; } }
+
+.ui-action-button[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.ui-button.ui-action-button:link, .ui-button.ui-action-button:visited { color: var(--action-color); text-decoration: none; }
+.ui-button.ui-action-button:focus-visible { outline: 2px solid var(--action-color); outline-offset: 2px; }
+.ui-tooltip { opacity: 0; transition: opacity 120ms ease; z-index: 10000; }
+.ui-tooltip.is-visible { opacity: 1; }
+@starting-style { .ui-tooltip.is-visible { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ui-tooltip { transition: none; } }

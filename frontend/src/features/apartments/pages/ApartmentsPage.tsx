@@ -1,8 +1,8 @@
-import { ActionButton } from '../../../components/ui/ActionButton'
+import { ActionButton, IconButton } from '../../../components/ui/ActionButton'
 import { ListPageLayout, StatCardGroup, DataTableCard, FilterBar, SearchInput, RowActions } from '../../../components/ui/ListPageLayout'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { api } from '../../../lib/api'
 import { formatArea, formatDate } from '../../../lib/format'
 import { Button } from '../../../components/ui/Button'
@@ -94,14 +94,16 @@ export function ApartmentsPage() {
   return <ListPageLayout className="apartment-list-page">
     <PageHeader title={isResident ? 'Căn hộ của tôi' : 'Căn hộ'}
       description={isResident ? 'Xem thông tin căn hộ của hộ gia đình đang cư trú.' : 'Quản lý mã căn hộ, tầng, diện tích và tình trạng cư trú.'}
-      actions={canManage && <Button onClick={() => { setNotice(''); setEditor({ apartment: null }) }}><AppIcon name="building" />Thêm căn hộ</Button>} />
+      actions={canManage && <Button onClick={() => { setNotice(''); setEditor({ apartment: null }) }}><AppIcon name="plus" />Thêm căn hộ</Button>} />
     {canManage && <StatCardGroup className="apartment-statistics" label="Thống kê toàn bộ căn hộ">
       {([{ key: 'total', label: 'Tổng căn hộ', icon: 'building', tone: 'primary' }, { key: 'occupied', label: 'Đang có hộ cư trú', icon: 'people', tone: 'success' }, { key: 'vacant', label: 'Căn hộ trống', icon: 'vacant', tone: 'neutral' }] as const).map(item =>
         <StatCard key={item.key} label={item.label} icon={<AppIcon name={item.icon} />} tone={item.tone}
+          onClick={() => updateQuery({ occupancy: item.key === 'total' ? '' : item.key === 'occupied' ? 'OCCUPIED' : 'VACANT', page: '0' })}
+          selected={occupancy === (item.key === 'total' ? '' : item.key === 'occupied' ? 'OCCUPIED' : 'VACANT')}
           value={statistics ? statistics[item.key].toLocaleString('vi-VN') : '—'} />)}
       {statisticsError && <p className="login-error" role="alert">{statisticsError} <ActionButton action="refresh" variant="secondary" onClick={() => setAttempt(value => value + 1)}>Thử lại</ActionButton></p>}
     </StatCardGroup>}
-    <DataTableCard className="apartments-panel" title={isResident ? 'Căn hộ đang cư trú' : 'Danh sách căn hộ'} count={!loading && !error && data ? data.totalElements : undefined}
+    <DataTableCard className="apartments-panel" countLabel="căn hộ" title={isResident ? 'Căn hộ đang cư trú' : 'Danh sách căn hộ'} count={!loading && !error && data ? data.totalElements : undefined}
       toolbar={canManage && (
         <FilterBar className="apartments-filters" onSubmit={filter} noValidate>
           <div className="ui-filter-fields ui-filter-fields--four">
@@ -109,8 +111,8 @@ export function ApartmentsPage() {
               onChange={event => setSearch(event.target.value)} />
             <Input id="apartments-floor" label="Tầng" type="number" min={1} max={30} step={1} value={floorInput} placeholder="Tất cả tầng"
               error={filterError} onChange={event => { setFloorInput(event.target.value); setFilterError('') }} />
-            <DropdownSelect label="Tình trạng ở" id="apartments-occupancy" value={occupancy}
-              onValueChange={value => updateQuery({ occupancy: value, page: '0' })} options={[{value:'',label:'Tất cả tình trạng'},{value:'OCCUPIED',label:'Có hộ đang ở'},{value:'VACANT',label:'Còn trống'}]} />
+            <DropdownSelect label="Tình trạng cư trú" id="apartments-occupancy" value={occupancy}
+              onValueChange={value => updateQuery({ occupancy: value, page: '0' })} options={[{value:'',label:'Tất cả tình trạng'},{value:'OCCUPIED',label:'Đang có hộ cư trú'},{value:'VACANT',label:'Còn trống'}]} />
             <DropdownSelect label="Sắp xếp" id="apartments-sort" value={sort}
               onValueChange={value => updateQuery({ sort: value, page: '0' })} options={[{value:'code,asc',label:'Mã căn A–Z'},{value:'floor,asc',label:'Tầng tăng dần'},{value:'area,desc',label:'Diện tích giảm dần'},{value:'createdAt,desc',label:'Mới nhất'}]} />
           </div>
@@ -132,10 +134,10 @@ export function ApartmentsPage() {
           { key: 'area', title: 'Diện tích', align: 'right', render: apartment => formatArea(apartment.area) },
           {
             key: 'occupied',
-            title: 'Tình trạng ở',
+            title: 'Tình trạng cư trú',
             render: apartment => apartment.occupied && apartment.household
               ? <>
-                <Badge tone="success">Có hộ đang ở</Badge>
+                <Badge tone="success">Đang có hộ cư trú</Badge>
               </>
               : <Badge tone="neutral">Còn trống</Badge>,
           },
@@ -144,8 +146,8 @@ export function ApartmentsPage() {
             : '—' },
           { key: 'moveIn', title: 'Ngày chuyển vào', render: apartment => formatDate(apartment.household?.moveInDate) },
           { key: 'actions', title: 'Thao tác', render: apartment => <RowActions>
-            <Link className="apartment-list-action" aria-label={`Chi tiết căn hộ ${apartment.code}`} title="Chi tiết" to={detailUrl(apartment.id)}><AppIcon name="eye" /><span>Chi tiết</span></Link>
-            {canManage && <Button className="apartment-list-action" variant="secondary" title="Chỉnh sửa" aria-label={`Chỉnh sửa căn hộ ${apartment.code}`} onClick={() => { setNotice(''); setEditor({ apartment }) }}><AppIcon name="pencil" /><span>Chỉnh sửa</span></Button>}</RowActions> },
+            <IconButton action="view" label="Xem chi tiết" to={detailUrl(apartment.id)} />
+            {canManage && <IconButton action="edit" label="Chỉnh sửa căn hộ" tooltipLabel="Chỉnh sửa căn hộ" onClick={() => { setNotice(''); setEditor({ apartment }) }} />}</RowActions> },
         ]} />
       </>}
       {canManage && !loading && !error && !!data?.totalElements && (

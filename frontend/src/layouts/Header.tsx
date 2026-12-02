@@ -1,3 +1,4 @@
+import { Tooltip } from '../components/ui/Tooltip'
 import { AppIcon } from '../components/ui/AppIcon'
 import { pageTitle } from '../app/pageTitle'
 import { useRef, useState } from 'react'
@@ -27,21 +28,21 @@ export function Header({ menuOpen, onToggleMenu }: Props) {
   return (
     <header className="app-header">
       <div className="header-row">
-        <button id="mobile-menu-toggle" className="mobile-menu-toggle" type="button" onClick={onToggleMenu}
-          title={menuOpen ? 'Đóng menu' : 'Mở menu'} aria-controls="app-sidebar" aria-expanded={menuOpen} aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}>
+        <Tooltip label={menuOpen ? 'Đóng menu' : 'Mở menu'}><button id="mobile-menu-toggle" className="mobile-menu-toggle" type="button" onClick={onToggleMenu}
+          aria-controls="app-sidebar" aria-expanded={menuOpen} aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}>
           <AppIcon name={menuOpen ? 'close' : 'menu'} />
-        </button>
+        </button></Tooltip>
         <span className="header-title" title={title}>{title}</span>
-        <Link className="header-account" to="/profile" aria-label={`Hồ sơ của ${user.fullName}`} title="Hồ sơ cá nhân">
+        <Tooltip label="Hồ sơ cá nhân"><Link className="header-account" to="/profile" aria-label={`Hồ sơ của ${user.fullName}`}>
           <span className="account-avatar" aria-hidden="true">{user.fullName.trim().charAt(0).toLocaleUpperCase('vi')}</span>
-          <div className="header-account-text"><strong title={user.fullName}>{user.fullName}</strong><span>{user.role === 'ADMIN' ? 'Quản trị viên' : user.role === 'RESIDENT' ? 'Cư dân' : 'Nhân viên'}</span></div>
-        </Link>
-        <Button variant="secondary" className="logout-button" onClick={() => void signOut()} disabled={pending}
+          <div className="header-account-text"><strong>{user.fullName}</strong><span>{user.role === 'ADMIN' ? 'Quản trị viên' : user.role === 'RESIDENT' ? 'Cư dân' : 'Nhân viên'}</span></div>
+        </Link></Tooltip>
+        <Tooltip label="Đăng xuất" disabled={pending}><Button variant="secondary" className="logout-button" onClick={() => void signOut()} disabled={pending}
           aria-busy={pending || undefined} aria-label={pending ? 'Đang đăng xuất…' : 'Đăng xuất'} title={pending ? 'Đang đăng xuất…' : 'Đăng xuất'}>
           {pending ? <span className="ui-spinner header-logout-spinner" aria-hidden="true" /> :
             <AppIcon name="logout" />}
           <span className="header-logout-label">{pending ? 'Đang đăng xuất…' : 'Đăng xuất'}</span>
-        </Button>
+        </Button></Tooltip>
       </div>
       {error && <p className="login-error header-error" role="alert">{error}</p>}
     </header>

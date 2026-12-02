@@ -270,8 +270,6 @@ input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; marg
 .apartment-icon-action, .apartment-workspace .ui-button.apartment-icon-action { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 42px; min-height: 42px; padding: 9px; border: 1px solid #e2eaf3; border-radius: 10px; color: #173f69; background: #f1f5fa; text-decoration: none; }
 .apartment-icon-action:hover { background: #e4edf7; }
 .apartment-icon-action:focus-visible { outline: 2px solid #286195; outline-offset: 3px; }
-.apartment-tooltip { visibility: hidden; opacity: 0; position: absolute; bottom: calc(100% + 5px); right: 0; padding: 5px 9px; border-radius: 5px; background: #173f69; color: white; font-size: 12px; white-space: nowrap; pointer-events: none; z-index: 2; }
-.apartment-icon-action:hover .apartment-tooltip, .apartment-icon-action:focus-visible .apartment-tooltip { visibility: visible; opacity: 1; }
 .apartment-workspace .ui-table td { padding-block: 15px; }
 .apartment-breadcrumb { display: flex; gap: 12px; align-items: center; margin-bottom: 24px; color: #6b7f92; font-size: 14px; }
 .apartment-breadcrumb a { color: #173f69; }
@@ -416,3 +414,11 @@ footer { padding-top: 30px; color: #8a99a7; font-size: 12px; }
 @media (max-width: 600px) {
   .apartment-form-row { grid-template-columns: minmax(0, 1fr); }
 }
+
+.app-sidebar nav > .ui-tooltip-anchor { display: flex; width: 100%; }
+.app-sidebar nav > .ui-tooltip-anchor > .sidebar-link { width: 100%; }
+
+.header-row > .ui-tooltip-anchor:has(.header-account) { margin-left: auto; min-width: 0; }
+.header-row > .ui-tooltip-anchor:has(.mobile-menu-toggle) { display: none; }
+.sidebar-bottom > .ui-tooltip-anchor { width: 100%; }
+@media (max-width: 800px) { .header-row > .ui-tooltip-anchor:has(.mobile-menu-toggle) { display: inline-flex; } }

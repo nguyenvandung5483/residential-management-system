@@ -84,3 +84,11 @@ export function ConfirmDialog({ open, title, description, confirmLabel = 'Xác n
       <Button variant={danger ? 'danger' : 'primary'} busy={busy} onClick={() => void confirm()}>{confirmLabel}</Button></div>
   </Modal>
 }
+
+export function WarningDialog({ description, onClose }: { description: string; onClose: () => void }) {
+  const closeButton = useRef<HTMLButtonElement>(null)
+  return <Modal open title="Không thể thực hiện thao tác" onClose={onClose} initialFocus={closeButton}>
+    <p role="alert" className="description">{description}</p>
+    <div className="ui-modal-actions"><Button ref={closeButton} onClick={onClose}>Đã hiểu</Button></div>
+  </Modal>
+}
