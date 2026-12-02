@@ -63,6 +63,13 @@ class HouseholdContactIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsBytes(body)));
     }
 
+    private static final java.util.concurrent.atomic.AtomicLong IDENTITY_SEQ =
+            new java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis() % 8_000_000_000L);
+
+    String nextIdentity() {
+        return String.format("08%010d", IDENTITY_SEQ.incrementAndGet() % 10_000_000_000L);
+    }
+
     JsonNode intake(String suffix) throws Exception {
         jdbc.update("insert into apartments(code,floor,area,created_at,updated_at) values(?,1,80,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))", prefix+suffix);
         Long apartment = jdbc.queryForObject("select id from apartments where code=?", Long.class, prefix+suffix);
@@ -73,7 +80,8 @@ class HouseholdContactIntegrationTest {
                         "fullName", "Head "+suffix,
                         "birthDate", "1990-01-01",
                         "gender", "MALE",
-                        "phone", "0900000001"),
+                        "phone", "0900000001",
+                        "identityNumber", nextIdentity()),
                 "account", Map.of("username", prefix+suffix, "password", "abc123", "email", "head@example.test")))
             .andExpect(status().isCreated()).andReturn();
         return mapper.readTree(result.getResponse().getContentAsByteArray());
@@ -84,7 +92,7 @@ class HouseholdContactIntegrationTest {
         var session = login(prefix+"ADD", "abc123");
         Long householdId = own.path("id").asLong();
         int accounts = jdbc.queryForObject("select count(*) from users", Integer.class);
-        var data = Map.of("fullName", "Thành viên mới", "birthDate", "2010-05-20", "gender", "FEMALE", "relationship", "Con");
+        var data = Map.of("fullName", "Thành viên mới", "birthDate", "2010-05-20", "gender", "FEMALE", "relationship", "Con", "identityNumber", nextIdentity());
         var body = Map.of("reason", "Bổ sung thành viên", "data", data, "phone", "0901234567", "startDate", "2026-11-15", "note", "Ghi chú thành viên");
         write(session, post("/api/residence-requests/add-member"), body).andExpect(status().isCreated());
         assertThat(jdbc.queryForObject("select count(*) from residents where household_id=?", Integer.class, householdId)).isEqualTo(1);
@@ -116,7 +124,7 @@ class HouseholdContactIntegrationTest {
         var session = login(prefix+"ADD2", "abc123");
         var other = intake("OTHER");
         var otherSession = login(prefix+"OTHER", "abc123");
-        var data = new HashMap<String,Object>(Map.of("fullName", "Child", "relationship", "Con", "birthDate", "2010-05-20", "gender", "FEMALE"));
+        var data = new HashMap<String,Object>(Map.of("fullName", "Child", "relationship", "Con", "birthDate", "2010-05-20", "gender", "FEMALE", "identityNumber", nextIdentity()));
         var body = new HashMap<String,Object>(Map.of("reason", "Bổ sung", "data", data, "startDate", "2026-11-15"));
         data.put("relationship", "HEAD");
         write(session, post("/api/residence-requests/add-member"), body).andExpect(status().isBadRequest());
@@ -164,13 +172,13 @@ class HouseholdContactIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(own.path("id").asText())).andExpect(jsonPath("$.memberCount").value(1));
         mvc.perform(get("/api/household-contacts/household").session(admin)).andExpect(status().isForbidden());
         mvc.perform(get("/api/households/me").session(admin)).andExpect(status().isForbidden());
-        var changed=Map.of("fullName","Head STATS","birthDate","1990-01-01","gender","MALE","relationship","HEAD","status","TEMPORARY_ABSENT");
+        var changed=Map.of("fullName","Head STATS","birthDate","1990-01-01","gender","MALE","relationship","HEAD","identityNumber",own.path("representative").path("identityNumber").asText(),"status","TEMPORARY_ABSENT");
         write(session,post("/api/residence-requests"),Map.of("residentId",own.path("representative").path("id").asLong(),"reason","Invalid registration","data",changed)).andExpect(status().isBadRequest());
     }
 
     @Test void addMemberStartDateMustBeExplicitAndCompatibleWithHouseholdAndBirthDate() throws Exception {
         var own=intake("DATES"); var session=login(prefix+"DATES","abc123");
-        var details=Map.of("fullName","New member","relationship","Con","birthDate","2010-01-01","gender","MALE");
+        var details=Map.of("fullName","New member","relationship","Con","birthDate","2010-01-01","gender","MALE","identityNumber",nextIdentity());
         var body=new HashMap<String,Object>(Map.of("reason","Test dates","data",details));
         write(session,post("/api/residence-requests/add-member"),body).andExpect(status().isBadRequest());
         for(String date:new String[]{"2009-01-01","2026-10-01","2999-01-01"}) {
@@ -184,7 +192,7 @@ class HouseholdContactIntegrationTest {
     @Test void concurrentApprovalAddsExactlyOneMemberAndEvent() throws Exception {
         var own=intake("RACE"); var session=login(prefix+"RACE","abc123");
         var staff=login("test_staff","Staff-Test-Only-2026");
-        var details=Map.of("fullName","Concurrent member","relationship","Con","birthDate","2010-01-01","gender","MALE");
+        var details=Map.of("fullName","Concurrent member","relationship","Con","birthDate","2010-01-01","gender","MALE","identityNumber",nextIdentity());
         write(session,post("/api/residence-requests/add-member"),Map.of("reason","Concurrent approval","data",details,"startDate","2026-11-15")).andExpect(status().isCreated());
         Long requestId=jdbc.queryForObject("select id from residence_requests where household_id=?",Long.class,own.path("id").asLong());
         var gate=new java.util.concurrent.CyclicBarrier(2);
@@ -245,7 +253,8 @@ class HouseholdContactIntegrationTest {
                 "fullName", "Child",
                 "birthDate", "2010-05-01",
                 "gender", "MALE",
-                "relationship", "Con"))
+                "relationship", "Con",
+                "identityNumber", nextIdentity()))
             .andExpect(status().isCreated()).andReturn();
         String memberId = mapper.readTree(memberResult.getResponse().getContentAsByteArray()).path("id").asText();
         String otherId = other.path("representative").path("id").asText();
@@ -263,7 +272,7 @@ class HouseholdContactIntegrationTest {
         }
         write(session, put("/api/household-contacts/members/"+memberId+"/phone"), Map.of("phone", "bad"))
             .andExpect(status().isBadRequest());
-        write(session, put("/api/residents/"+memberId), Map.of("fullName", "Forged", "birthDate", "2010-05-01", "gender", "MALE", "relationship", "HEAD"))
+        write(session, put("/api/residents/"+memberId), Map.of("fullName", "Forged", "birthDate", "2010-05-01", "gender", "MALE", "relationship", "HEAD", "identityNumber", nextIdentity()))
             .andExpect(status().isForbidden());
         assertThat(jdbc.queryForObject("select phone from residents where id=?", String.class, memberId)).isEqualTo("0900000003");
         assertThat(jdbc.queryForObject("select phone from residents where id=?", String.class, otherId)).isEqualTo("0900000001");
@@ -281,7 +290,8 @@ class HouseholdContactIntegrationTest {
                 "fullName", "Second head",
                 "birthDate", "1991-01-01",
                 "gender", "MALE",
-                "relationship", "HEAD"))
+                "relationship", "HEAD",
+                "identityNumber", nextIdentity()))
             .andExpect(status().isUnprocessableEntity())
             .andExpect(jsonPath("$.code").value("MULTIPLE_HEAD_NOT_ALLOWED"));
         write(admin, post("/api/residents"), Map.of(
@@ -290,6 +300,7 @@ class HouseholdContactIntegrationTest {
                 "birthDate", "2010-01-01",
                 "gender", "MALE",
                 "relationship", "Con",
+                "identityNumber", nextIdentity(),
                 "email", "child@example.test"))
             .andExpect(status().isBadRequest());
     }
@@ -303,7 +314,8 @@ class HouseholdContactIntegrationTest {
                 "birthDate", "1992-01-01",
                 "gender", "FEMALE",
                 "relationship", "Vợ",
-                "phone", "0900000009"))
+                "phone", "0900000009",
+                "identityNumber", nextIdentity()))
             .andExpect(status().isCreated()).andReturn();
         String nextId = mapper.readTree(result.getResponse().getContentAsByteArray()).path("id").asText();
         write(admin, put("/api/households/"+own.path("id").asText()+"/representative"), Map.of(
@@ -325,7 +337,8 @@ class HouseholdContactIntegrationTest {
         var own=intake("A"); var other=intake("B");
         var session=login(prefix+"A","abc123");
         String headId=own.path("representative").path("id").asText();
-        Map<String,Object> data=Map.of("fullName","Approved name","birthDate","1990-01-01","gender","MALE","relationship","HEAD");
+        String headIdentity=own.path("representative").path("identityNumber").asText();
+        Map<String,Object> data=Map.of("fullName","Approved name","birthDate","1990-01-01","gender","MALE","relationship","HEAD","identityNumber",headIdentity);
         write(session,post("/api/residence-requests"),Map.of("residentId",other.path("representative").path("id").asLong(),"reason","Correction","data",data))
             .andExpect(status().isNotFound());
         write(session,post("/api/residence-requests"),Map.of("residentId",Long.valueOf(headId),"reason","Correction","data",data))

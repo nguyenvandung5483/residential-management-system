@@ -130,6 +130,13 @@ class HouseholdResidentIntegrationTest {
                 .content(mapper.writeValueAsString(body)));
     }
 
+    private static final java.util.concurrent.atomic.AtomicLong IDENTITY_SEQ =
+            new java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis() % 8_000_000_000L);
+
+    private String nextIdentity() {
+        return String.format("07%010d", IDENTITY_SEQ.incrementAndGet() % 10_000_000_000L);
+    }
+
     private Map<String, Object> householdPayload(Long apartmentId, String repName, String phone, String identityNumber) {
         return householdPayload(apartmentId, repName, phone, identityNumber,
                 prefix + UUID.randomUUID().toString().replace("-", "").substring(0, 12));
@@ -146,7 +153,7 @@ class HouseholdResidentIntegrationTest {
         rep.put("birthDate", "1990-04-15");
         rep.put("gender", "MALE");
         if (phone != null) rep.put("phone", phone);
-        if (identityNumber != null) rep.put("identityNumber", identityNumber);
+        rep.put("identityNumber", identityNumber != null ? identityNumber : nextIdentity());
 
         Map<String, Object> body = new HashMap<>();
         body.put("apartmentId", apartmentId);
@@ -202,7 +209,7 @@ class HouseholdResidentIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.items[0].id").value(aptId.toString()));
 
-        String natId1 = prefix.substring(0, 8) + "0001";
+        String natId1 = nextIdentity();
         var createRes = write(admin, post("/api/households"), householdPayload(aptId, "Nguyễn Văn An", "0901234567", natId1))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isString())
@@ -227,7 +234,7 @@ class HouseholdResidentIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(0));
 
-        String natId2 = prefix.substring(0, 8) + "0002";
+        String natId2 = nextIdentity();
         write(admin, post("/api/residents"), Map.of(
                 "householdId", hhId,
                 "fullName", "Trần Thị Bình",
@@ -241,22 +248,25 @@ class HouseholdResidentIntegrationTest {
                 .andExpect(jsonPath("$.active").value(true))
                 .andExpect(jsonPath("$.apartmentCode").value(aptCode));
 
+        String natId3 = nextIdentity();
         write(admin, post("/api/residents"), Map.of(
                 "householdId", hhId,
                 "fullName", "Nguyễn Minh Khang",
                 "birthDate", "2020-05-10",
                 "gender", "MALE",
-                "relationship", "Con"
+                "relationship", "Con",
+                "identityNumber", natId3
         )).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.phone").isEmpty())
-                .andExpect(jsonPath("$.identityNumber").isEmpty());
+                .andExpect(jsonPath("$.identityNumber").value(natId3));
 
         write(staff, post("/api/residents"), Map.of(
                 "householdId", hhId,
                 "fullName", "Nguyễn Bảo Ngọc",
                 "birthDate", "2022-09-01",
                 "gender", "FEMALE",
-                "relationship", "Con"
+                "relationship", "Con",
+                "identityNumber", nextIdentity()
         )).andExpect(status().isCreated());
 
         mvc.perform(get("/api/households").session(staff).param("q", aptCode))
@@ -316,7 +326,7 @@ class HouseholdResidentIntegrationTest {
                 LocalDate.of(2026, 11, 1),
                 "Rollback test",
                 new CreateHouseholdRequest.RepresentativeInput(
-                        "Người Lỗi Giữa Chừng", LocalDate.of(1990, 1, 1), Gender.MALE, null, null, null),
+                        "Người Lỗi Giữa Chừng", LocalDate.of(1990, 1, 1), Gender.MALE, null, nextIdentity(), null),
                 new CreateHouseholdRequest.AccountInput(rollbackUsername, "Resident-Test-2026", null)
         );
         Mockito.doThrow(new IllegalStateException("Simulated failure after household insert"))
@@ -357,7 +367,7 @@ class HouseholdResidentIntegrationTest {
                             LocalDate.of(2026, 11, 1),
                             null,
                             new CreateHouseholdRequest.RepresentativeInput(
-                                    "Người Race", LocalDate.of(1990, 1, 1), Gender.OTHER, null, null, null),
+                                    "Người Race", LocalDate.of(1990, 1, 1), Gender.OTHER, null, nextIdentity(), null),
                             new CreateHouseholdRequest.AccountInput(
                                     prefix + UUID.randomUUID().toString().replace("-", "").substring(0, 10),
                                     "Resident-Test-2026",
@@ -401,7 +411,8 @@ class HouseholdResidentIntegrationTest {
                 "birthDate", "1995-03-10",
                 "gender", "FEMALE",
                 "relationship", "Con",
-                "phone", "0905555555"
+                "phone", "0905555555",
+                "identityNumber", nextIdentity()
         )).andExpect(status().isCreated()).andReturn();
         Long member2Id = mapper.readTree(member2Res.getResponse().getContentAsString()).get("id").asLong();
 
@@ -410,7 +421,8 @@ class HouseholdResidentIntegrationTest {
                 "fullName", "Thành Viên Thứ Ba",
                 "birthDate", "1998-07-12",
                 "gender", "MALE",
-                "relationship", "Con"
+                "relationship", "Con",
+                "identityNumber", nextIdentity()
         )).andExpect(status().isCreated()).andReturn();
         Long member3Id = mapper.readTree(member3Res.getResponse().getContentAsString()).get("id").asLong();
 
@@ -521,10 +533,10 @@ class HouseholdResidentIntegrationTest {
     }
 
     @Test
-    void movesOutIndividualMemberWithoutDeletingAndAllowsIdentityReuse() throws Exception {
+    void movesOutIndividualMemberWithoutDeletingAndEnforcesV16IdentityUniqueness() throws Exception {
         Long apt1 = insertApartment("MO1", 2, "65.00");
         Long apt2 = insertApartment("MO2", 2, "70.00");
-        String sharedIdentity = prefix.substring(0, 8) + "8888";
+        String sharedIdentity = nextIdentity();
 
         var hh1Res = write(admin, post("/api/households"), householdPayload(apt1, "Chủ Hộ Một", "0901111111", null))
                 .andExpect(status().isCreated()).andReturn();
@@ -599,14 +611,25 @@ class HouseholdResidentIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("RESIDENT_ALREADY_INACTIVE"));
 
-        // Same identityNumber can now be registered in household 2 as an active resident
+        // V16 enforces global identity uniqueness across all history until returning-resident re-linking is added
         write(admin, post("/api/residents"), Map.of(
                 "householdId", hh2Id,
-                "fullName", "Thành Viên Chuyển Sang Hộ 2",
+                "fullName", "Thành Viên Trùng CCCD Lịch Sử",
                 "birthDate", "1996-05-05",
                 "gender", "MALE",
                 "relationship", "Em",
                 "identityNumber", sharedIdentity
+        )).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RESIDENT_IDENTITY_NUMBER_TAKEN"));
+
+        // Registering with a distinct 12-digit identity in household 2 succeeds cleanly
+        String nextMemberIdentity = nextIdentity();
+        write(admin, post("/api/residents"), Map.of(
+                "householdId", hh2Id,
+                "fullName", "Thành Viên Hộ 2",
+                "birthDate", "1996-05-05",
+                "gender", "MALE",
+                "relationship", "Em",
+                "identityNumber", nextMemberIdentity
         )).andExpect(status().isCreated()).andExpect(jsonPath("$.active").value(true));
     }
 
@@ -614,7 +637,7 @@ class HouseholdResidentIntegrationTest {
     void confirmsHouseholdMoveOutReleasesApartmentAndIsolatesNewEpisode() throws Exception {
         Long aptA = insertApartment("EP1", 8, "75.00");
         Long aptOther = insertApartment("EP2", 8, "80.00");
-        String returningIdentity = prefix.substring(0, 8) + "7777";
+        String returningIdentity = nextIdentity();
         String firstUser = prefix + "ep1";
         String secondUser = prefix + "ep2";
 
@@ -668,8 +691,15 @@ class HouseholdResidentIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1));
 
-        // New residency episode on the same apartment (even reusing returningIdentity!) succeeds cleanly
-        var hh2Payload = householdPayload(aptA, "Hộ Đợt 2", "0908888888", returningIdentity, secondUser);
+        // Duplicate historical identity in a brand-new intake is rejected by V16 until re-linking exists
+        var duplicateHistoryPayload = householdPayload(aptA, "Hộ Đợt 2", "0908888888", returningIdentity, secondUser);
+        duplicateHistoryPayload.put("moveInDate", "2026-11-28");
+        write(staff, post("/api/household-intake"), duplicateHistoryPayload)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("RESIDENT_IDENTITY_NUMBER_TAKEN"));
+
+        // New residency episode on the same apartment with a distinct identity succeeds cleanly
+        var hh2Payload = householdPayload(aptA, "Hộ Đợt 2", "0908888888", nextIdentity(), secondUser);
         hh2Payload.put("moveInDate", "2026-11-28");
         var hh2Res = write(staff, post("/api/household-intake"), hh2Payload)
                 .andExpect(status().isCreated())
@@ -760,21 +790,32 @@ class HouseholdResidentIntegrationTest {
                 "fullName", "Trần Văn A",
                 "birthDate", "1990-04-15",
                 "gender", "MALE",
-                "relationship", "HEAD"
+                "relationship", "HEAD",
+                "identityNumber", nextIdentity()
         )).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
 
+        String updatedIdentity = nextIdentity();
         write(staff, put("/api/residents/" + repId), Map.of(
                 "fullName", "Trần Văn A Đã Sửa",
                 "birthDate", "1990-04-15",
                 "gender", "MALE",
                 "relationship", "HEAD",
                 "phone", "",
-                "identityNumber", ""
+                "identityNumber", updatedIdentity
         )).andExpect(status().isOk())
                 .andExpect(jsonPath("$.fullName").value("Trần Văn A Đã Sửa"))
                 .andExpect(jsonPath("$.householdId").value(hhId.toString()))
                 .andExpect(jsonPath("$.phone").isEmpty())
-                .andExpect(jsonPath("$.identityNumber").isEmpty());
+                .andExpect(jsonPath("$.identityNumber").value(updatedIdentity));
+
+        write(staff, put("/api/residents/" + repId), Map.of(
+                "fullName", "Trần Văn A",
+                "birthDate", "1990-04-15",
+                "gender", "MALE",
+                "relationship", "HEAD",
+                "phone", "",
+                "identityNumber", ""
+        )).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -823,8 +864,8 @@ class HouseholdResidentIntegrationTest {
         write(residentSession, post("/api/household-intake"), householdPayload(aptAId, "Blocked", null, null)).andExpect(status().isForbidden());
         write(residentSession, put("/api/households/" + hhAId), Map.of("moveInDate", "2026-11-01")).andExpect(status().isForbidden());
         write(residentSession, post("/api/households/" + hhAId + "/move-out"), Map.of("moveOutDate", "2026-11-10", "reason", "x")).andExpect(status().isForbidden());
-        write(residentSession, post("/api/residents"), Map.of("householdId", hhAId, "fullName", "X", "birthDate", "2010-01-01", "gender", "MALE", "relationship", "Con")).andExpect(status().isForbidden());
-        write(residentSession, put("/api/residents/" + repAId), Map.of("fullName", "X", "birthDate", "1990-01-01", "gender", "MALE", "relationship", "HEAD")).andExpect(status().isForbidden());
+        write(residentSession, post("/api/residents"), Map.of("householdId", hhAId, "fullName", "X", "birthDate", "2010-01-01", "gender", "MALE", "relationship", "Con", "identityNumber", nextIdentity())).andExpect(status().isForbidden());
+        write(residentSession, put("/api/residents/" + repAId), Map.of("fullName", "X", "birthDate", "1990-01-01", "gender", "MALE", "relationship", "HEAD", "identityNumber", nextIdentity())).andExpect(status().isForbidden());
         write(residentSession, post("/api/residents/" + repAId + "/move-out"), Map.of("effectiveDate", "2026-11-10", "reason", "x")).andExpect(status().isForbidden());
 
         // Anonymous -> 401; DELETE by ADMIN -> 405

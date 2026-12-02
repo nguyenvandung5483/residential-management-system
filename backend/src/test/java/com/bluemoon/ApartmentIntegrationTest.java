@@ -93,9 +93,10 @@ class ApartmentIntegrationTest {
                 + "values (?,?,?,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",
                 apartmentId, userId, moveInDate, moveOutDate);
         Long hhId = jdbc.queryForObject("select id from households where user_id=?", Long.class, userId);
-        jdbc.update("insert into residents (household_id,full_name,birth_date,gender,relationship,phone,active,created_at,updated_at) "
-                + "values (?,?,'1990-01-01','MALE','HEAD','0901112233',?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",
-                hhId, "Chủ hộ " + suffix, active);
+        String identityNumber = String.valueOf(java.util.concurrent.ThreadLocalRandom.current().nextLong(100_000_000_000L, 999_999_999_999L));
+        jdbc.update("insert into residents (household_id,full_name,birth_date,gender,relationship,phone,identity_number,active,created_at,updated_at) "
+                + "values (?,?,'1990-01-01','MALE','HEAD','0901112233',?,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",
+                hhId, "Chủ hộ " + suffix, identityNumber, active);
         return userId;
     }
 
