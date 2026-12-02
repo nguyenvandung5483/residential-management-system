@@ -1,3 +1,4 @@
+﻿import { SelectControl } from '../../../components/ui/SelectControl'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -76,8 +77,8 @@ export function UserEditor({ account, onClose, onSaved }: Props) {
           <Input readOnly={account?.role === 'RESIDENT'} hint={account?.role === 'RESIDENT' ? 'Sửa số điện thoại tại hồ sơ nhân khẩu.' : undefined} id="managed-phone" label="Số điện thoại" type="tel" value={draft.phone} maxLength={20} disabled={busy}
             error={fields.phone} onChange={event => change('phone', event.target.value)} />
         </> : <>
-          <div className="ui-field"><label htmlFor="managed-role">Vai trò</label><select id="managed-role" className="ui-input" value={draft.role}
-            disabled={busy || user?.role === 'STAFF'} onChange={event => change('role', event.target.value)}><option value="STAFF">STAFF — Nhân viên</option><option value="ADMIN">ADMIN — Quản trị viên</option><option value="RESIDENT">RESIDENT — Cư dân</option></select>
+          <div className="ui-field"><label htmlFor="managed-role">Vai trò</label><SelectControl id="managed-role" className="ui-input" value={draft.role}
+            disabled={busy || user?.role === 'STAFF'} onChange={event => change('role', event.target.value)}><option value="STAFF">STAFF — Nhân viên</option><option value="ADMIN">ADMIN — Quản trị viên</option><option value="RESIDENT">RESIDENT — Cư dân</option></SelectControl>
             <p className="ui-hint">Quản trị viên có quyền cấp, khóa và đổi quyền các tài khoản.</p></div>
           <Input id="managed-password" label="Mật khẩu khởi tạo" autoComplete="new-password" type={visible ? 'text' : 'password'}
             value={draft.password} required maxLength={72} disabled={busy} error={fields.password} hint="Ít nhất 6 ký tự, tối đa 72 byte UTF-8."

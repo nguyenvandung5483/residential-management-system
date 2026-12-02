@@ -328,3 +328,76 @@ Kiểm tra thực tế trên Chrome headless với React/Vite đang chạy:
 Chạy lại kiểm tra: mở Chrome riêng bằng `--headless --remote-debugging-port=9334 --user-data-dir=<thư mục test>`, giữ Vite ở 5173 rồi chạy `node frontend/tests/layout-browser.mjs` từ root. Script chặn toàn bộ API bằng fixture, chỉ cho phép validation giả lập, không gửi thay đổi tới database. Kết quả `.local/layout-results.json` và `.local/layout-results-details.json`; kiểm tra live `.local/layout-live-results.json`. Ảnh đã xem: `.local/layout-intake-mobile.png`, `.local/layout-intake-desktop.png`, `.local/layout-modal-short-viewport.png`.
 
 Phạm vi thay đổi chỉ frontend dùng chung và tích hợp wizard/form mật khẩu; không sửa API, schema, phân quyền hoặc nghiệp vụ ở đợt layout này. Chưa kiểm tra Safari/Firefox bằng trình duyệt thật.
+
+### BlueMoon Modern UI-2C — 02/12/2026
+
+Kết quả mới sau sidebar/header Modern và phần responsive/menu mobile:
+
+- Node portable 22.23.5: `npm.cmd --prefix frontend run build` PASS (TypeScript + Vite, 76 modules); `npm.cmd --prefix frontend run test:intake` PASS 6/6; `node --experimental-strip-types --test --experimental-test-isolation=none frontend/tests/format.test.ts` PASS 6/6; `git diff --check` PASS.
+- `frontend/tests/layout-browser.mjs`: **PASS 876 assertions**. Viewport đăng nhập: 1366×768, 1920×1080, 768×700, 390×844, 320×568, 720×450; toàn bộ route theo ADMIN/STAFF/RESIDENT như harness hiện có. Kiểm tra overflow, vùng cuộn, header/sidebar cố định, modal lồng, wizard, menu mobile, Tab/Shift+Tab, Escape và trả focus sau bấm nền. Kết quả `.local/layout-results.json`, errors rỗng; ba lời gọi validate được fixture xử lý, không gửi đến database.
+- Chạy Chrome headless riêng ngoài sandbox sau khi sandbox gây lỗi IPC Access denied; profile `.local/ui2c-chrome`, debug 9340. Dùng `BLUEMOON_BROWSER_DEBUG_URL=http://127.0.0.1:9340`, `BLUEMOON_UI_URL=http://127.0.0.1:5173` rồi chạy harness. Đóng Chrome riêng khi hoàn tất, tái sử dụng Vite 5173 đang chạy.
+- Preview bổ sung `.local/ui2c-preview.mjs`: **PASS 34 assertions**, 4 viewport 1366×768/1920×1080/768×1024/390×844, lọc/phân trang/reset, loading/empty/error/retry, thông báo lỗi theo trường, scroll modal và phục hồi focus sau Escape. Kết quả `.local/ui1-preview-results.json`; errors/writes rỗng. Script kiểm tra tạm và ảnh nằm ở `.local/`, không thêm route/mock production. Helper đã focus nút trước DOM click; lỗi assertion focus trước đó không tái hiện.
+- Đã xem ảnh mới `.local/ui1-preview-1366.png`, `.local/ui1-preview-390.png`; có thêm ảnh 1920 và 768. Các ảnh chứa dữ liệu fixture minh họa.
+
+Giới hạn: chưa kiểm tra zoom thật từ menu trình duyệt 125–150%, Safari/Firefox, logout với backend thật hoặc hồi quy MySQL trong đợt này. Không coi viewport nhỏ là zoom thật; không dùng kết quả fixture thay nghiệm thu tích hợp dữ liệu/quyền backend.
+
+### BlueMoon Modern UI-3A — dashboard quản trị — 02/12/2026
+
+- `npm.cmd --prefix frontend run build` với Node portable 22.23.5: PASS TypeScript + Vite (79 modules); `git diff --check`: PASS.
+- `frontend/tests/layout-browser.mjs` với `DASHBOARD_ONLY=1`, `BLUEMOON_BROWSER_DEBUG_URL=http://127.0.0.1:9340`, frontend 5173: **PASS 32 assertions**. Chrome headless riêng ngoài sandbox, profile `.local/ui3-chrome`, đóng sau khi chạy.
+- API fixture kiểm tra ADMIN/STAFF tải KPI đúng endpoint, loading không hiện số 0, lỗi có retry phục hồi, tổng 0 có empty state; bốn shortcut đúng URL. RESIDENT giữ màn riêng và không gửi GET thống kê chung. Không uncaught browser errors hoặc API ghi.
+- Kiểm tra không tràn ngang, vùng cuộn chính, header/sidebar cố định và cuộn tới cuối ở 1366×768, 1920×1080, 768×1024, 390×844. Kết quả `.local/dashboard-results.json`. Ảnh `.local/dashboard-modern-{1366,1920,768,390}.png`; đã xem trực tiếp 1366 và 390.
+- Chỉ chạy tập dashboard phù hợp phạm vi thay đổi; không nhận lại 876 assertions của UI-2C là kiểm tra mới cho UI-3A. Không test lại nghiệp vụ backend/DB không đổi. Fixture không thay kiểm tra API với phiên/backend thật; zoom trình duyệt thật và Safari/Firefox vẫn chưa kiểm tra.
+
+### BlueMoon Modern UI-4A.1 — danh sách căn hộ — 02/12/2026
+
+- Node portable 22.23.5, `npm.cmd --prefix frontend run build`: PASS TypeScript + Vite, 80 modules; `git diff --check`: PASS.
+- `frontend/tests/layout-browser.mjs` với `APARTMENTS_ONLY=1`, `BLUEMOON_BROWSER_DEBUG_URL=http://127.0.0.1:9340`, frontend 5173: **PASS 56 assertions**, chạy lại trên bản cuối sau khi chuyển CSS StatCard sang nền tảng dùng chung. Chrome headless riêng ngoài sandbox, đóng sau kiểm tra.
+- Dashboard theo role/loading/error/retry/empty vẫn được kiểm tra trước tập căn hộ. Căn hộ: ADMIN/STAFF có bảng/bộ lọc và đúng hai thao tác dòng; kích thước trang và trang thứ hai dùng kết quả server; chi tiết giữ query; tìm kiếm reset trang; tầng 31 báo lỗi không gửi request; occupancy/sort được gửi lên API; số KPI toàn tòa nhà không bị thay bởi số dòng đang lọc. Loading/empty/error ẩn phân trang; retry phục hồi; form thêm/sửa cũ mở/đóng, modal body cuộn và khóa/mở nền.
+- Viewport 1366×768, 1920×1080, 768×1024, 390×844: không tràn ngang document/main, vùng cuộn chính, header/sidebar cố định, cuộn tới cuối được. RESIDENT không thấy bộ lọc/quản lý/KPI, chỉ có liên kết chi tiết và không gọi API thống kê chung.
+- Bằng chứng `.local/apartments-results.json`: errors/writes rỗng. Ảnh `.local/apartments-modern-{1366,1920,768,390}.png`; đã xem 1366 và 390. Tất cả là fixture, không thay dữ liệu production hoặc DB.
+- Giới hạn: không thử submit form/backend MySQL thật trong đợt danh sách; chưa kiểm tra zoom trình duyệt thật, Safari/Firefox. Không chạy lại toàn bộ hồi quy 876 ca vì phạm vi lần này là danh sách và style StatCard dùng chung.
+
+### Sửa tràn chữ nút Chỉnh sửa — 02/12/2026
+
+- Tách class cho thao tác có chữ khỏi rule icon-only rộng 42px. Bổ sung assertion từng nhãn và SVG nằm trong khung nút, SVG không bị co, ở 1366×768, 1920×1080, 768×1024, 390×844.
+- `APARTMENTS_ONLY=1`: PASS **60 assertions dev 5173**, PASS **60 assertions bản build trên Vite preview 5176**, cùng fixture API không ghi DB. Build TypeScript + Vite PASS, 80 modules; diff check PASS. Đã xem ảnh mới `.local/apartments-modern-1920.png`; kết quả cuối production tại `.local/apartments-results.json`. Đóng Chrome riêng và preview 5176 sau chạy.
+
+### BlueMoon Modern UI-4A.2 — chi tiết căn hộ — 02/12/2026
+
+- Build TypeScript + Vite với Node portable 22.23.5 PASS (81 modules); `git diff --check` PASS.
+- `frontend/tests/layout-browser.mjs` với `APARTMENT_DETAIL_ONLY=1`, `BLUEMOON_BROWSER_DEBUG_URL=http://127.0.0.1:9340`, frontend 5173: **PASS 79 assertions** bằng fixture. Chrome headless riêng ngoài sandbox, đóng sau kiểm tra.
+- ADMIN/STAFF: căn có hộ hiện đúng chủ hộ và URL xem hộ; căn trống mở wizard đúng căn được chọn sẵn và khóa; hủy khôi phục detail; edit modal mở/đóng và scroll đúng; breadcrumb giữ nguyên query danh sách. Loading không hiện dữ liệu cũ; 403 không hiện thông tin căn; lịch sử empty/error/retry riêng không làm mất hộ hiện tại. RESIDENT chỉ đọc thông tin và không gọi history/events.
+- Hai trạng thái căn trống/có hộ ở 1366×768, 1920×1080, 768×1024, 390×844: kiểm tra overflow/scroll/khung cố định và cuộn tới cuối. File `.local/apartment-detail-results.json`, errors/writes rỗng; ảnh `.local/apartment-detail-modern-{1,2}-{1366,1920,768,390}.png`, đã xem căn có hộ 1366 và căn trống 390.
+- Không gửi submit sửa căn/tiếp nhận, không test DB hoặc backend thật trong đợt trình bày detail. Chưa kiểm tra zoom trình duyệt thật hoặc Safari/Firefox; fixture không thay nghiệm thu quyền server.
+
+### BlueMoon Modern UI-4A.3 — form căn hộ — 02/12/2026
+
+- Build TypeScript + Vite PASS, 82 modules với Node portable 22.23.5; `git diff --check` PASS.
+- `frontend/tests/layout-browser.mjs` với `APARTMENT_FORM_ONLY=1`: **PASS 46 assertions**. CSRF/POST/PUT đều bị fixture chặn; không ghi DB. Kiểm tra required, focus lỗi đầu, tầng/diện tích sai, code trim/diện tích chuỗi đổi dấu phẩy, lỗi server theo trường/lỗi chung giữ draft, pending disable/khóa Escape/chống submit trùng, thành công đóng modal và thông báo, edit preload và PUT đúng ID, quyền STAFF.
+- Phát hiện lỗi Escape đóng dialog khi đang busy với cancel event không cancelable. Sửa Modal dùng closedby none khi busy kèm keydown guard. Fixture giữ phản hồi chủ động đến khi kiểm tra xong trạng thái pending để tránh assertion phụ thuộc tốc độ máy.
+- Sau sửa modal dùng chung, chạy `LAYOUT_DETAILS_ONLY=1`: **PASS 98 assertions** modal/form/wizard/nested dialog/menu/scroll/focus và dashboard nền. Không chạy lại toàn bộ ma trận route vì thay đổi giới hạn form/modal; kiểm tra dùng chung phủ các modal liên quan.
+- Form được kiểm tra tại 1366×768, 1920×1080, 768×1024, 390×844, 720×450; không tràn ngang, body cuộn khi dài, heading/footer đứng yên và nền khóa/mở đúng. Ảnh `.local/apartment-form-modern-{1366,1920,768,390,720}.png`; đã xem 1366 và 390. Kết quả `.local/apartment-form-results.json`, `.local/layout-results-details.json`, errors rỗng.
+- Chrome headless riêng ngoài sandbox debug 9340, dùng Vite 5173 hiện có và đóng Chrome sau chạy. Chưa thử ghi backend/MySQL thật, zoom thật hay Safari/Firefox; fixture không thay nghiệm thu tích hợp.
+
+### Sửa khung form co giãn khi hover — 02/12/2026
+
+- Tái hiện bằng `Input.dispatchMouseEvent`: input mã căn hộ từ 504px khi con trỏ ngoài modal xuống 495px khi hover; hộp thoại vẫn rộng 560px. Sửa specificity reset scrollbar-color cho cả hover trong nhánh webkit để không chuyển giữa gutter custom/native. Viền ô nhập của apartment-editor cũng giữ theo focus/error, không thay đổi theo hover.
+- Build PASS 82 modules; diff check PASS. `APARTMENT_FORM_ONLY=1`: **PASS 61 assertions**, bổ sung 15 ca di chuột qua các ô/heading rồi ra ngoài với form focus/form lỗi/form sửa; so sánh border/outline/shadow/width/height của dialog và trường nhập (cùng note khi có).
+- `LAYOUT_DETAILS_ONLY=1`: **PASS 100 assertions**, gồm hồi quy modal/form lồng/wizard/menu, width workspace ổn định khi chuột vào và scrollbar custom giữ 6px. Kết quả mới `.local/apartment-form-results.json`, `.local/layout-results-details.json`. API fixture xử lý toàn bộ thao tác ghi, không chạm DB. Chrome riêng ngoài sandbox được đóng sau test; giới hạn Safari/Firefox và zoom thật vẫn còn.
+
+### Dropdown căn hộ — 02/12/2026
+
+- Build TypeScript + Vite PASS, 84 modules, Node portable 22.23.5; diff check PASS. `APARTMENTS_ONLY=1` chạy qua `frontend/tests/layout-browser.mjs`: **PASS 75 assertions** bằng fixture không ghi DB, không uncaught browser errors.
+- Ngoài hồi quy danh sách/role/bộ lọc/phân trang, kiểm tra tick mục được chọn, End/Enter chọn, Escape giữ giá trị, Tab đóng và sang field kế, click thật bằng CDP chọn đúng option/giữ focus, gõ `ta` tìm Tầng không dấu. Helper chờ field sau khi bảng tải và nhãn sau khi React render, không dùng setter của native select cho combobox custom.
+- Menu nằm trong viewport 1366×768, 1920×1080, 768×1024, 390×844; bấm ngoài đóng; page size mở lên trên khi trigger sát đáy. Ảnh `.local/apartment-dropdown-modern-{1366,1920,768,390}.png`, đã xem desktop/mobile; kết quả `.local/apartments-results.json`. Chrome riêng ngoài sandbox được đóng sau chạy.
+- Phạm vi chỉ ba dropdown danh sách căn hộ; select native khác giữ nguyên. Chưa kiểm tra screen reader, touch thiết bị thật, Safari/Firefox hoặc zoom trình duyệt thật.
+
+### Dropdown dùng chung toàn ứng dụng — 02/12/2026
+
+- Theo yêu cầu mở rộng của người dùng, chuyển mọi select hiển thị trong các trang tài khoản/hộ/cư dân/yêu cầu, modal, wizard và preview sang DropdownSelect/SelectControl. Chỉ có select ẩn nội bộ hỗ trợ native required validity; không thay đổi API/option/quyền hoặc payload.
+- Build TypeScript + Vite PASS 85 modules với Node portable 22.23.5; unit intake PASS 6/6; format PASS 6/6 (runner `--experimental-test-isolation=none`); diff check PASS.
+- `SELECTS_ONLY=1`: **PASS 95 assertions**, kiểm tra các bộ lọc/page size theo trang, handler giữ đúng giá trị, popup luôn trong viewport; modal menu nằm trong dialog nhưng ở Popover top layer và hit-test không bị che, click thật chọn vai trò, Escape đóng popup giữ modal. Required giữ invalid/valid khi chưa/chọn giá trị. STAFF không đổi role, RESIDENT chọn giới tính/quan hệ đúng. Suite chạy fixture intake validation/draft/submit đến PASS, không gửi dữ liệu thật.
+- Chạy toàn bộ `layout-browser.mjs` không giới hạn suite: **PASS 892 assertions** cho ma trận role/route/viewport và hồi quy modal/menu/wizard/scroll/focus. `APARTMENTS_ONLY=1`: **PASS 75 assertions** kiểm tra custom dropdown/bộ lọc/phân trang và hướng mở lên khi sát đáy. Tất cả chạy lại trên bản cuối sau khi thêm portal Popover và tính hướng theo chiều cao menu thực tế.
+- Chrome headless riêng ngoài sandbox với debug 9340, dùng Vite 5173 hiện có; đóng Chrome sau ba suite. Kết quả `.local/selects-results.json`, `.local/layout-results.json`, `.local/apartments-results.json`; không uncaught browser errors, API ghi chỉ được fixture xử lý. Đã xem `.local/shared-dropdown-modal-1366.png` và `...-390.png`, menu hiển thị trên modal, không bị cắt.
+- Giới hạn: chưa kiểm thử screen reader, touch thiết bị thật, Safari/Firefox, zoom thật hoặc backend/MySQL thật; viewport mobile và fixture không thay các kiểm tra này. Không tuyên bố các trang đã hoàn tất redesign chỉ vì dropdown đã đồng bộ.

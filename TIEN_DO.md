@@ -4,6 +4,8 @@ Cập nhật: **02/12/2026**. Đây là **file duy nhất theo dõi tiến độ
 
 ## 1. Hiện đang ở đâu?
 
+**Đợt hiện tại — BlueMoon Modern, UI-0 (02/12/2026): READY_FOR_REVIEW.** Đã khảo sát frontend và lập kế hoạch theo mã nguồn; chỉ cập nhật tài liệu, chưa triển khai redesign. Xem [kế hoạch UI](docs/UI_IMPLEMENTATION_PLAN.md) và mục **BlueMoon Modern — UI-0** cuối file này. Chờ chủ dự án duyệt; chưa chuyển UI-1. Các ghi nhận Phase nghiệp vụ dưới đây giữ làm lịch sử, không phải kết quả kiểm thử mới của UI-0. Cập nhật tiếp nhận ngày 02/12 và V16 ở cuối spec có ưu tiên hơn mô tả V15 cũ về CCCD/tái tiếp nhận; docs/TESTING.md đã ghi V16 áp dụng local thành công, UI-0 không tự kiểm tra hoặc nâng database.
+
 **Hiện tại — hoàn tất triển khai Phase 7 (`P07.01` → `P07.13`, 02/12/2026):** toàn bộ Database (`V15__household_residency_lifecycle.sql` + `database/database.sql` / `B15`), Backend và Frontend cho vòng đời cư trú đã đồng bộ và build/test đạt:
 - **Database (`V15` / `B15`):** `households` là các đợt cư trú có `move_in_date NOT NULL`, `move_out_date`, `user_id NOT NULL UNIQUE`, cột sinh `current_apartment_id` unique (chỉ 1 hộ đang ở mỗi căn tại một thời điểm, vẫn lưu các đợt lịch sử), bỏ `code`/`status`/`representative_resident_id` và `household_code_sequence`. `residents` chuẩn hóa `birth_date`, `gender`, `identity_number`, `active`, hai cột sinh `active_head_household_id` unique và `active_identity_number` unique (giải phóng CCCD khi `active = false`). Trạng thái căn hộ `VACANT`/`OCCUPIED` và bảo vệ khóa tài khoản `RESIDENT` dựa trên `move_out_date IS NULL`.
 - **Backend (`ADMIN`/`STAFF` & `RESIDENT`):** hoàn tất `ResidenceEventService`, tiếp nhận đợt cư trú mới (`POST /api/household-intake`, `/api/households`), đổi chủ hộ nguyên tử + khóa/thu hồi phiên chủ hộ cũ (`PUT /api/households/{id}/representative`), ghi nhận thành viên rời hộ/qua đời không xóa bản ghi (`POST /api/residents/{id}/move-out`), xác nhận cả hộ chuyển đi giải phóng căn hộ + chặn ngày tương lai (`POST /api/households/{id}/move-out`), cổng `RESIDENT` (`GET /api/households/me`) và các endpoint đọc biến động cư trú (`/households/{id}/events`, `/residents/{id}/events`, `/apartments/{id}/events`).
@@ -436,3 +438,161 @@ Tài khoản vietanhcho đã chuyển sang RESIDENT theo yêu cầu; chưa gắn
 ### Layout/scroll frontend dùng chung — 02/12/2026
 
 Đã sửa AppLayout, CSS chung, Modal/ModalForm, WorkspacePage và scrollLock: một vùng cuộn nội dung, header/sidebar cố định, scrollbar 6px, bảng cuộn ngang riêng, modal body cuộn với footer/heading đứng yên và khóa nền có đếm modal lồng nhau. Wizard không dùng lớp fixed có cuộn riêng. PASS: 735 kiểm tra layout Chrome (toàn bộ route/3 role/5 viewport), 80 kiểm tra bổ sung modal/wizard/menu, 32 kiểm tra route/viewport với backend thật ADMIN/STAFF; regression wizard 10, unit validation 6, build frontend. Chi tiết và giới hạn tại docs/TESTING.md.
+
+### BlueMoon Modern — UI-0 — 02/12/2026
+
+- **Trạng thái: READY_FOR_REVIEW**, chưa DONE vì chưa được chủ dự án chấp nhận. UI-1 và các đợt sau chưa bắt đầu. Mã UI-* là giai đoạn redesign, không thay thế Phase nghiệp vụ P01–P16.
+- Phạm vi: đọc đặc tả gốc (gồm cập nhật cuối ngày 02/12), toàn bộ TIEN_DO hiện có, UI_DESIGN_SPEC, UI_IMPLEMENTATION_PLAN, CODEX_PROMPTS; xem trực tiếp cả 10 ảnh tham chiếu. Đối chiếu README, API/kiểm thử liên quan, route/layout/component/CSS, feature frontend và controller/DTO liên quan. Không tìm thấy AGENTS.md trong repository khi rà soát bằng rg.
+- Đầu vào Git: các tài liệu UI, README_UI, CODEX_PROMPTS và ui-references đang untracked; giữ nguyên nội dung người dùng ngoài phần kế hoạch được yêu cầu. Không đổi nhánh, commit hoặc push.
+- File sửa: `docs/UI_IMPLEMENTATION_PLAN.md` — bổ sung stack, route/quyền, API/DTO, file thật cho từng đợt, thứ tự/phụ thuộc và gate; `TIEN_DO.md` — tích hợp tiến độ, baseline và blocker tại đây. Không sửa đặc tả, mã ứng dụng, package/lockfile, backend, API, database hoặc Flyway. Build chỉ tạo artifact ignored trong dist/node_modules.
+- Kết luận frontend: React/TS/Vite + CSS thuần; chưa có UI kit/icon/chart dependency. Đã có component nền tảng, wizard 4 bước, transaction members, phone sửa trực tiếp đúng endpoint và scroll chung. Dashboard còn là thông tin tài khoản; tài chính/đăng ký/báo cáo chưa có feature/controller thực thi (các thư mục module tương ứng tồn tại nhưng chưa có file triển khai). Enum sự kiện không phải bằng chứng đã có module đăng ký cư trú.
+- Quyết định đề xuất để duyệt: tái sử dụng CSS/component/native dialog/portal; token tập trung, sidebar sáng, SVG outline nội bộ; font hệ thống trước khi có Be Vietnam Pro local hợp lệ. Chưa thêm dependency. Chia phần có API và phần chờ nghiệp vụ; không dựng menu, KPI hoặc dữ liệu giả cho đủ ảnh.
+
+**Baseline chạy thực tế trong UI-0:**
+
+| Lệnh / môi trường | Kết quả |
+|---|---|
+| `npm.cmd --prefix frontend run build` với Node mặc định 20.17.0 | Build qua nhưng Vite cảnh báo Node không đạt yêu cầu; không chọn làm môi trường chuẩn |
+| `npm.cmd --prefix frontend run test:format` / `test:intake` với Node 20.17.0 | Không chạy được vì không hỗ trợ `--experimental-strip-types` |
+| Thêm `.tools/node-v22.23.5-win-x64` vào PATH của tiến trình, `node --version` | v22.23.5; không đổi cấu hình hệ thống |
+| `npm.cmd --prefix frontend run build` với Node portable | PASS TypeScript + Vite, 71 modules |
+| `npm.cmd --prefix frontend run test:intake` với Node portable | PASS 6/6 |
+| `npm.cmd --prefix frontend run test:format` với Node portable | Runner bị sandbox chặn tạo process: `spawn EPERM`; không phải kết luận test assertion thất bại |
+| `.\.tools\node-v22.23.5-win-x64\node.exe --experimental-strip-types --test --experimental-test-isolation=none frontend/tests/format.test.ts` | PASS 6/6, chạy cùng file test trong tiến trình hiện tại, không sửa test/script |
+
+Không có script lint/test tổng trong package.json. `scripts/frontend.ps1` chưa nhận Task test:intake, dùng npm trực tiếp khi cần. Chưa chạy lại Chrome/browser, backend test hoặc MySQL trong UI-0; chưa có ảnh chụp giao diện chạy mới. Các con số browser 735/80/32 và wizard 10 phía trên là bằng chứng đợt trước, không nhận là kết quả UI-0. Kế hoạch QA giữ harness `frontend/tests/layout-browser.mjs` và fixture intake, bổ sung viewport/zoom thật theo UI spec. Không cài package, không khởi động backend để tránh tự chạy migration.
+
+**Sai lệch, phụ thuộc và blocker (nguồn theo dõi duy nhất):**
+
+| Mã | Bằng chứng và ảnh hưởng | Đề xuất / đợt liên quan |
+|---|---|---|
+| UI-B01 | `frontend/src/app/App.tsx` chưa có route tài chính; các module fee/invoice/payment/contribution/report chưa có controller triển khai. `DashboardPage.tsx` chỉ đọc user. Chưa có nguồn KPI tài chính, biểu đồ 6 tháng, thay đổi %; list hộ chỉ có tổng theo truy vấn, chưa có bộ KPI như ảnh 03 | Phụ thuộc nghiệp vụ Phase 9–15, DTO/quyền/kiểm thử riêng; provider QR còn chưa chốt. Chặn đầy đủ UI-3/4B, UI-6A/B/C, UI-7B và phần tài chính UI-7A/7C; làm dashboard giới hạn bằng `/apartments/statistics` + route thật trước nếu được duyệt. Không tính KPI toàn hệ thống từ một trang dữ liệu, không mặc định thiếu dữ liệu là 0 |
+| UI-B02 | Không có controller `residence_registrations`; frontend chỉ có nhân khẩu/events. Các yêu cầu mới REMOVE/CHANGE_REPRESENTATIVE/MOVE_OUT và đăng ký chưa có luồng resident tương ứng | Phụ thuộc Phase 8, chặn phần đăng ký UI-5A và loại yêu cầu tương ứng UI-5B/7A; redesign nhân khẩu/lịch sử và ADD/UPDATE đang có trước, không tự thêm thủ tục |
+| UI-B03 | `ResidenceRequestController.list()` chỉ trả mảng 20 bản ghi với residentId/name, requestType, data, reason, status, reviewNote, createdAt; thiếu householdId/căn/chủ hộ/người gửi/ngày xử lý/snapshot trước và tổng/lọc trạng thái. `ResidenceRequestsPage.tsx` đang là các bài chi tiết nối nhau, chưa có list/detail như ảnh 04 | Mức chặn cao cho UI-5B đầy đủ. Đề xuất task API riêng khi được giao, trả ngữ cảnh có quyền và snapshot lúc gửi; UI chỉ trình bày trường sẵn có. Không lọc 20 dòng rồi tuyên bố đã lọc toàn hệ thống; không dùng hồ sơ hiện tại thay dữ liệu trước lúc gửi |
+| UI-B04 | Spec NV02/8.2 và ghi nhận Phase 7 cũ cho CCCD tùy chọn/unique active/tái sử dụng; mục cập nhật 02/12 cuối spec và V16 đổi thành bắt buộc 12 số, unique toàn hệ thống, từ chối định danh đã có lịch sử | Ưu tiên cập nhật mới, không sửa spec trong UI-0. Không còn blocker thiếu members/transaction cho UI-4C. Giới hạn tái tiếp nhận cần task mô hình nghiệp vụ riêng; UI-4C/5A/7A phải hiển thị lỗi thật và không hứa tái sử dụng CCCD |
+| UI-B05 | `ResidentsPage.tsx` đang hiển thị `identityNumber` nguyên văn ở bảng; UI spec yêu cầu che bớt. `OwnMemberModal.tsx` đã kiểm tra 12 số/phone tùy chọn, `savePhone()` dùng PUT household-contacts/members/id/phone; không thiếu chức năng sửa phone | Sai lệch trình bày cần sửa ở UI-5A; giữ xem đầy đủ trong detail theo quyền. UI-7A làm rõ tách phone trực tiếp với thay đổi gửi duyệt. Nhánh form RESIDENT cũ trong ResidenceRequestsPage không còn route vào trực tiếp, không coi validation cũ ở đó là luồng active |
+| UI-B06 | Ảnh 01/05 có phí gửi xe, Excel/hạn thanh toán; 01–06 có search/notification; 07–10 sidebar tối và menu chưa có route; ảnh 03 tổng hộ không nhất quán; ảnh 06 lộ toàn bộ CCCD ở bảng | Xung đột ảnh được giải quyết bằng đặc tả nghiệp vụ/UI: bỏ phần ngoài phạm vi, không tạo chức năng giả, sidebar sáng thống nhất, số liệu theo phạm vi API và CCCD che bớt. Không chặn UI-1/2; không coi mockup là hợp đồng API |
+
+**Điểm dừng và nội dung cần duyệt:** phạm vi/file thật và hướng thiết kế ở kế hoạch UI; lựa chọn tái sử dụng stack/component; dashboard đợt đầu chỉ có dữ liệu hỗ trợ; tách các phần chờ API/Phase nghiệp vụ khỏi redesign hiện có. Có thể bắt đầu UI-1 sau khi chủ dự án duyệt. Không tự chuyển đợt, không tự xử lý blocker backend/DB. Việc nghiệm thu UI không đồng nghĩa nghiệm thu rollback/concurrency/MySQL V16 còn thiếu trong các ghi nhận trước.
+
+### BlueMoon Modern — UI-1 — 02/12/2026
+
+- Người dùng đã đồng ý tiến trình sau UI-0; thực hiện duy nhất nền tảng UI. Trạng thái **IN_PROGRESS**, chờ hoàn tất kiểm tra focus và người dùng xem preview; chưa chuyển UI-2.
+- Đầu vào đã có thay đổi chưa commit ở Button, UiPreviewPage, main.tsx và foundation.css; giữ lại và hoàn thiện trên bản nháp này.
+- Phạm vi: token CSS tập trung và style component dùng chung; variant ghost, bảo toàn aria-busy của Button; dấu bắt buộc ở Input; thêm Select native với label/hint/error liên kết; preview palette, các trạng thái điều khiển, bảng và modal. Không đổi route/quyền/API/DB hoặc cài dependency.
+- File liên quan: `frontend/src/styles/foundation.css`, `frontend/src/main.tsx`, `frontend/src/components/ui/{Button,Input,Select}.tsx`, `frontend/src/features/dev/UiPreviewPage.tsx`.
+- PASS với Node portable 22.23.5: `npm.cmd --prefix frontend run build` (73 modules); `npm.cmd --prefix frontend run test:intake` (6/6); `node --experimental-strip-types --test --experimental-test-isolation=none frontend/tests/format.test.ts` (6/6).
+- Kiểm tra trình duyệt tạm thời đã kiểm tra preview ở 1366×768, 1920×1080, 768×1024, 390×844: overflow, cuộn chính, modal body/footer, khóa/mở cuộn nền; bảng lỗi/retry/trống/loading, phân trang và reset khi lọc, liên kết thông báo lỗi. Ảnh local `.local/ui1-preview-{1366,1920,768,390}.png`.
+- Chưa kết luận PASS toàn bộ browser: harness layout đầy đủ timeout khi mở `/apartments`; harness preview dừng ở assertion phục hồi focus sau Escape (helper dùng DOM click, cần kiểm tra lại với thao tác focus/chuột thực). Chưa kiểm tra zoom thật 125–150%, hồi quy đủ role/MySQL; không nhận kết quả cũ là kết quả mới. Không gọi API ghi nghiệp vụ trong fixture preview.
+- Người dùng yêu cầu mở project và kiểm tra RAM trong lúc QA: tái sử dụng frontend 5173/backend 8080 đang chạy (health UP/MySQL); mở `/dev/ui`, dừng Vite kiểm thử 5175 để giảm tiến trình phụ. Không commit/push.
+- Tiếp tục theo yêu cầu “làm từng phần nhỏ”: thêm `components/ui/PageHeader.tsx` (tiêu đề/mô tả/nhãn và vùng thao tác responsive), dùng tại preview cùng nút đặt lại bộ lọc/trạng thái/phân trang. Chưa áp dụng sang trang nghiệp vụ hoặc UI-2.
+- Build sau phần PageHeader: PASS TypeScript + Vite, 74 modules. Sửa helper browser local để focus nút trước DOM click; chưa xác minh lại assertion vì Chrome debug 9337 không kết nối được (`ECONNREFUSED`), không kết luận đây là lỗi modal. Giữ IN_PROGRESS cho kiểm tra focus/zoom còn thiếu; phần component hiện tại sẵn để chủ dự án xem tại `/dev/ui` với ADMIN.
+
+### BlueMoon Modern — UI-2A: Sidebar — 02/12/2026
+
+- Người dùng đồng ý làm riêng sidebar sau khi được giải thích thứ tự UI-2. **READY_FOR_REVIEW** cho phần sidebar; chưa DONE/toàn bộ UI-2. Kiểm tra focus/zoom UI-1 còn thiếu vẫn giữ nguyên, không đánh dấu đã hoàn thành.
+- Phạm vi: sidebar trắng, chữ/icon trung tính, menu active xanh nhạt và chữ xanh, viền phân cách nhẹ; logo trăng khuyết SVG nội bộ; nút thu gọn dùng SVG outline; style thu gọn và drawer mobile dùng token Modern.
+- File sửa: `frontend/src/layouts/Sidebar.tsx`, `frontend/src/main.tsx`; thêm `frontend/src/styles/sidebar.css` để tách phạm vi style khỏi header/trang nghiệp vụ. Giữ nguyên điều kiện role, URL, NavLink, state/menu/scroll và cơ chế portal; chưa làm header.
+- Kiểm tra: `npm.cmd --prefix frontend run build` với Node portable 22.23.5 PASS TypeScript + Vite (75 modules); `git diff --check` thực hiện trước bàn giao. Không thêm package, không đổi API/DB, không commit/push.
+- Giới hạn QA: thử Chrome/Edge headless riêng để kiểm tra focus UI-1 và sidebar; cổng debug có lúc `ECONNREFUSED`, lần Edge kết nối được nhưng ngắt khi `Page.enable` (Node báo unsettled top-level await). Chưa có kết quả browser mới hợp lệ cho UI-2A; cần xem thu gọn/mobile/ba role và zoom 125–150% thực tế trước nghiệm thu. Không nhận ảnh UI-1 cũ là ảnh sidebar mới.
+- Xem giao diện tại frontend đang chạy `http://127.0.0.1:5173`; dừng ở sidebar theo phạm vi nhỏ đã thống nhất. Header là phần tiếp theo sau khi người dùng xem.
+- Người dùng đã xem và duyệt phần sidebar (“oke r đó”). Ghi nhận chấp nhận giao diện; giới hạn kiểm thử tự động phía trên còn nguyên, chưa coi là QA hoàn tất toàn bộ UI-2.
+
+### BlueMoon Modern — UI-2B: Header — 02/12/2026
+
+- Người dùng đồng ý làm tiếp riêng header. Trạng thái **READY_FOR_REVIEW**; chưa chuyển dashboard hoặc trang nghiệp vụ.
+- File: `frontend/src/layouts/Header.tsx`, `frontend/src/main.tsx`; thêm `frontend/src/styles/header.css`.
+- Header trắng dùng token Modern, chiều cao mục tiêu 64px desktop; tiêu đề có ellipsis, tài khoản có avatar/tên/vai trò và liên kết `/profile`. Mobile giữ tiêu đề, rút gọn tên/vai trò và nhãn nút đăng xuất khi thiếu chỗ; icon có accessible name. Thông báo lỗi đăng xuất giữ role alert, xuống dòng với nội dung dài.
+- Giữ `logout()`, pending/ref chống gửi trùng, onToggleMenu/aria-expanded và pageTitle. Nút đăng xuất hiển thị spinner/aria-busy khi gửi, disabled trong lúc chờ. Không thêm search/thông báo/menu giả; không sửa route, quyền, session/API/DB hoặc dependency.
+- PASS: `npm.cmd --prefix frontend run build` với Node portable 22.23.5 (TypeScript + Vite, 76 modules); `git diff --check`. Chưa kiểm tra browser mới cho header, bao gồm responsive thực tế, bàn phím và luồng đăng xuất thành công/thất bại. Giới hạn kết nối browser ở UI-2A vẫn còn; không dùng build để tuyên bố browser PASS.
+- Dừng để người dùng xem header tại frontend 5173; phần tiếp theo là kiểm tra/cải thiện responsive và scroll chung của UI-2. Không commit/push.
+- Người dùng đã xem và chấp nhận phần header (“oke r”), sau đó đồng ý làm tiếp responsive/menu mobile/scroll.
+
+### BlueMoon Modern — UI-2C: Responsive, menu mobile và scroll — 02/12/2026
+
+- **READY_FOR_REVIEW**; chưa tự chuyển UI-3. Header/sidebar đã được người dùng duyệt riêng, phần UI-2C chờ xem.
+- `AppLayout.tsx`: mở drawer đưa focus vào liên kết đầu tiên; Tab/Shift+Tab giới hạn trong menu và nút toggle; Escape/bấm backdrop trả focus về toggle; giữ inert và khóa scroll nền, đóng khi điều hướng/đổi desktop như cũ.
+- `styles/global.css`: thêm fallback `100vh` trước `100dvh`; bỏ giới hạn nội dung 1400px, padding desktop 24×32, tablet 24×20, mobile 24×16. Không đổi grid, portal wizard hay cơ chế modal.
+- `styles/sidebar.css`: sửa cascade khiến `.brand` làm logo hiện lại trên mobile; ẩn rõ brand/nhóm/footer trong drawer như thiết kế hiện có, tránh phát sinh điểm focus ngoài menu dự kiến.
+- `tests/layout-browser.mjs`: thêm endpoint debug tùy chọn qua BLUEMOON_BROWSER_DEBUG_URL, kiểm tra focus vòng Tab/Escape/backdrop, viewport 1366×768 và 1920×1080; helper focus trước click để mô phỏng thao tác người dùng khi kiểm tra trả focus.
+- PASS mới: **876 assertions** layout/role/route trên Chrome headless với API fixture; **34 assertions** bổ sung preview UI-1 (lọc/phân trang/loading/empty/error, liên kết lỗi, modal và Escape trả focus). Ca focus còn thiếu của UI-1 đã được xác minh, không phải lỗi modal. Không có uncaught browser error; 3 lời gọi validate trong suite chính đều được fixture xử lý, không ghi database; preview không gọi API ghi.
+- PASS build (TypeScript + Vite 76 modules), intake 6/6, format 6/6 và diff check. Bằng chứng/giới hạn tại `docs/TESTING.md`. Chrome trong sandbox bị lỗi IPC Access denied; chạy ngoài sandbox qua escalation được chấp nhận, trình duyệt riêng được đóng sau kiểm tra; không tạo thêm Vite/backend.
+- Đã xem ảnh preview mới desktop 1366 và mobile 390; header/sidebar đúng khung, vùng nội dung cuộn riêng. Zoom menu trình duyệt thật 125–150%, Safari/Firefox và tích hợp MySQL/luồng đăng xuất thật vẫn chưa kiểm tra trong đợt này; viewport nhỏ không được ghi thành zoom thật.
+- UI-1 hiện sẵn review với focus/browser đã qua, còn giới hạn zoom nêu trên. Không commit/push, không thay API/DB/quyền hoặc mở rộng trang nghiệp vụ.
+- Người dùng đã xem/chấp nhận UI-2C và đồng ý bắt đầu phần đầu dashboard ADMIN/STAFF.
+
+### BlueMoon Modern — UI-3A: Dashboard quản trị, phần đầu — 02/12/2026
+
+- **READY_FOR_REVIEW** cho phạm vi có API; chưa DONE toàn bộ dashboard, chưa chuyển UI-4A. Người dùng yêu cầu tiếp tục theo từng phần nhỏ.
+- Thêm `features/dashboard/ManagementDashboard.tsx`, `features/dashboard/dashboard.css`, `components/ui/StatCard.tsx`; cập nhật `features/dashboard/DashboardPage.tsx` và `tests/layout-browser.mjs`.
+- ADMIN/STAFF: banner gọn với hình kiến trúc SVG nội bộ; PageHeader và ba KPI tổng/có hộ/trống từ GET `/apartments/statistics`; bốn lối tắt đến căn hộ/hộ/cư dân/yêu cầu đang tồn tại. Không dùng tổng một trang danh sách làm KPI; không thêm số thay đổi %, biểu đồ/tài chính hoặc dữ liệu mẫu vào ứng dụng.
+- Có AbortController, loading riêng, lỗi có retry; không thay thiếu dữ liệu/lỗi bằng 0. Chỉ khi API trả tổng 0 mới hiện trạng thái chưa có căn hộ. RESIDENT giữ dashboard hiện có, không mount component quản trị và không gọi API thống kê toàn bộ.
+- PASS `npm.cmd --prefix frontend run build` với Node portable 22.23.5 (TypeScript + Vite, 79 modules), `git diff --check`; **32 assertions** trình duyệt dashboard bằng fixture trên Chrome riêng ngoài sandbox. Kiểm tra ADMIN/STAFF loading/error/retry/empty và KPI, bốn route, RESIDENT không gọi API chung, scroll/overflow/khung cố định ở 1366×768, 1920×1080, 768×1024, 390×844. Không lỗi browser, không API ghi.
+- Đã xem ảnh mới `.local/dashboard-modern-1366.png` và `.local/dashboard-modern-390.png`; ảnh còn lại 1920 và 768. Ảnh dùng fixture, không được coi là dữ liệu thật. Lúc sử dụng bình thường component luôn lấy API thật.
+- Giữ UI-B01: thống kê tài chính, biểu đồ, biến động, KPI hộ/người/yêu cầu còn phụ thuộc API riêng. Không gọi UI-3A là hoàn tất toàn bộ UI-3. Chưa kiểm tra API dashboard với phiên đăng nhập/backend thật trong đợt này; zoom trình duyệt thật/Safari/Firefox còn giới hạn cũ.
+- Dừng để người dùng xem `/dashboard` bằng ADMIN/STAFF. Không thêm dependency, đổi API/DB/role/session, commit hoặc push.
+- Người dùng đã xem và duyệt phong cách dashboard (“oke r”), đồng ý làm tiếp danh sách căn hộ theo từng phần nhỏ.
+
+### BlueMoon Modern — UI-4A.1: Danh sách căn hộ — 02/12/2026
+
+- **READY_FOR_REVIEW** cho danh sách/bộ lọc/phân trang. Chi tiết căn hộ và redesign form thêm/sửa chưa nằm trong phần này; giữ form hiện có và kiểm tra vẫn mở/đóng được.
+- `features/apartments/pages/ApartmentsPage.tsx`: PageHeader dùng chung, ba StatCard toàn tòa nhà, khối bộ lọc riêng, bảng có ngày chuyển vào từ household DTO, diện tích căn phải; mỗi dòng quản trị chỉ Chi tiết/Chỉnh sửa có chữ và icon. Select dùng chung cho tình trạng/sắp xếp/kích thước trang; ẩn phân trang khi loading/error/không có kết quả.
+- Thêm `features/apartments/apartments-list.css` giới hạn style trong `.apartment-list-page`, không áp vào trang chi tiết. Chuyển style StatCard từ dashboard CSS sang `styles/foundation.css` vì đã có hai nơi dùng; giữ giao diện dashboard.
+- Giữ API/query/validation tầng 1–30, định dạng ID/diện tích chuỗi, quyền RESIDENT chỉ đọc và hai thao tác dòng. KPI lấy `/apartments/statistics` độc lập bộ lọc; số kết quả bảng theo `totalElements` server, không lấy số dòng trang hiện tại làm tổng. Không đổi nghiệp vụ/API/DB hoặc cài dependency.
+- Mở rộng `tests/layout-browser.mjs` với `APARTMENTS_ONLY=1`: fixture lọc/phân trang và chế độ loading/error để kiểm tra hành vi, không đưa fixture vào app.
+- PASS mới trên bản cuối: build TypeScript + Vite (80 modules, Node portable 22.23.5), diff check; **56 assertions** trình duyệt gồm dashboard theo role, danh sách ADMIN/STAFF, hai thao tác mỗi dòng, tìm/lọc/sort/page size/page/query, tầng sai không gửi request, KPI không đổi theo một dòng lọc, loading/empty/error/retry, mở/đóng form cũ, layout ở bốn viewport, RESIDENT không có nút quản lý/KPI chung. Không lỗi browser, không API ghi.
+- Ảnh mới `.local/apartments-modern-{1366,1920,768,390}.png`, đã xem 1366 và 390. Kết quả `.local/apartments-results.json`; Chrome riêng chạy ngoài sandbox và đóng sau kiểm tra, dùng Vite hiện có 5173.
+- Chưa kiểm tra ghi form/backend MySQL thật, zoom trình duyệt thật hoặc Safari/Firefox; không nhận kiểm tra fixture thay nghiệm thu quyền server. Không commit/push, dừng để người dùng xem `/apartments`.
+
+### UI-4A.1 — Sửa khung nút Chỉnh sửa — 02/12/2026
+
+- Người dùng gửi ảnh chữ Chỉnh sửa tràn khung. Nguyên nhân: nút có chữ vẫn mang class icon-only `apartment-icon-action`, xung đột rule global rộng 42px theo thứ tự nạp CSS. Kiểm tra trước đó thiếu assertion nội dung nằm trong nút.
+- Đổi riêng hai thao tác dòng sang `apartment-list-action`, dùng kích thước theo nội dung, không co flex và không co SVG. Không đổi hành vi hoặc trang chi tiết/form.
+- Thêm assertion hình học cho nhãn/icon trong khung trên bốn viewport. PASS build 80 modules; **60 assertions trên dev 5173 và 60 trên bản production qua Vite preview 5176**. Đã xem ảnh 1920 mới, chữ/icon nằm trong nút. Trình duyệt và preview kiểm thử đã đóng; dev hiện có giữ nguyên. Không ghi DB/commit/push. READY_FOR_REVIEW cho bản sửa.
+- Người dùng đã xác nhận bản sửa ổn và đồng ý làm tiếp riêng trang chi tiết căn hộ.
+
+### BlueMoon Modern — UI-4A.2: Chi tiết căn hộ — 02/12/2026
+
+- **READY_FOR_REVIEW**; chưa chuyển sang redesign form thêm/sửa hoặc hộ gia đình.
+- Cập nhật `features/apartments/pages/ApartmentDetailPage.tsx`, thêm `features/apartments/apartment-detail.css` scoped theo `.apartment-detail-page`. PageHeader dùng chung, breadcrumb giữ query danh sách, trạng thái trung tính cho căn trống; đồng bộ thông tin căn, chủ hộ/liên hệ/nhân khẩu/ngày vào, trạng thái căn trống và bảng lịch sử. Grid tự xuống dòng trên tablet/mobile; không thay transport/API/DB hoặc nghiệp vụ.
+- Giữ nút sửa, xem hộ, tiếp nhận căn trống, lịch sử và nhật ký theo canManage. RESIDENT không thấy thao tác quản trị, lịch sử hoặc liên kết trang quản trị hộ. Nội dung trợ giúp căn trống phân biệt theo quyền. Wizard/form cũ không redesign trong phần này, giữ initialApartmentId/code và cơ chế WorkspacePage.
+- Mở rộng `tests/layout-browser.mjs` qua `APARTMENT_DETAIL_ONLY=1`: **PASS 79 assertions**, gồm các ca dashboard nền theo role, ADMIN/STAFF căn có hộ/căn trống, bảo toàn query, edit modal, tiếp nhận chọn sẵn/khóa căn và hủy trở lại detail, loading, 403 che dữ liệu, lịch sử rỗng/lỗi/retry độc lập; RESIDENT không gửi history/events và không có thao tác quản trị.
+- Layout hai trạng thái căn tại 1366×768, 1920×1080, 768×1024, 390×844: không tràn ngang document/main, vùng cuộn đúng, header/sidebar cố định, cuộn đến cuối. Chrome riêng ngoài sandbox với fixture; không lỗi browser, không API ghi. Đóng Chrome sau test, giữ frontend 5173.
+- Build PASS TypeScript + Vite (81 modules, Node portable 22.23.5), diff check PASS. Đã xem ảnh `.local/apartment-detail-modern-2-1366.png` và `.local/apartment-detail-modern-1-390.png`; kết quả `.local/apartment-detail-results.json`.
+- Chưa kiểm tra ghi/sửa DB, tiếp nhận hoàn tất với backend thật, zoom thật hoặc Safari/Firefox; không nhận kiểm tra fixture là nghiệm thu quyền server. Dừng để người dùng xem, không commit/push.
+- Người dùng đã xem/chấp nhận trang chi tiết và đồng ý làm tiếp form thêm/sửa căn hộ.
+
+### BlueMoon Modern — UI-4A.3: Form thêm/sửa căn hộ — 02/12/2026
+
+- **READY_FOR_REVIEW**. `features/apartments/components/ApartmentForm.tsx`: dùng ModalForm hiện có, phần giới thiệu ngắn, nhãn/hướng dẫn mã/tầng/diện tích, placeholder, note sửa thông tin và lỗi chung đồng bộ token. Thêm `features/apartments/apartment-form.css` scoped riêng cho form; modal 560px, hai cột desktop/một cột mobile, footer Hủy/Lưu rõ ràng. Giữ validation/payload/API/CSRF và ref chống submit trùng.
+- Kiểm thử phát hiện Chrome gửi cancel không thể preventDefault trong một ca Escape khi busy; modal bị đóng dù pending. Sửa tối thiểu `components/ui/Modal.tsx`: `closedby=none` khi busy và chặn phím Escape khi đang gửi; khi rảnh dùng closerequest và cơ chế cancel/onClose hiện có. Không thay focus/scrollLock/modal native.
+- `tests/layout-browser.mjs` thêm `APARTMENT_FORM_ONLY=1`, fixture POST/PUT chỉ bật rõ trong suite form, không chạm DB. Dùng phản hồi được giữ chủ động để kiểm tra pending, không dựa vào thời gian chờ ngẫu nhiên.
+- PASS mới: **46 assertions form** (ba trường bắt buộc, lỗi/focus, validation tầng/diện tích, giữ draft khi lỗi field/lỗi chung, code trim/area chuỗi thập phân, CSRF, pending khóa nút/field và Escape, chống gửi trùng, thành công/PUT, ADMIN/STAFF, năm viewport). **98 assertions hồi quy dùng chung** với LAYOUT_DETAILS_ONLY=1: modal/form/nested dialog/wizard/menu/scroll/focus cùng dashboard nền. Không uncaught browser errors; mọi ghi đều fixture, không ghi dữ liệu thật.
+- Build PASS TypeScript + Vite (82 modules, Node portable 22.23.5), diff check PASS. Đã xem ảnh mới `.local/apartment-form-modern-1366.png` và `.local/apartment-form-modern-390.png`; kết quả `.local/apartment-form-results.json`, `.local/layout-results-details.json`. Chrome riêng ngoài sandbox được đóng sau test, không thêm Vite/backend.
+- Chưa kiểm tra submit với backend/MySQL thật, zoom thật hoặc Safari/Firefox. Không nhận các giới hạn này là đã nghiệm thu. Không commit/push; dừng để người dùng xem form trên `/apartments` hoặc trang chi tiết, chưa chuyển UI-4B.
+
+### UI-4A.3 — Sửa khung form thay đổi khi di chuột — 02/12/2026
+
+- Người dùng báo khung bên trong form sửa thay đổi khi chuột vào/ra modal. Đã tái hiện bằng di chuyển con trỏ thật qua CDP: chiều rộng input đổi từ 504 xuống 495px, trong khi dialog giữ nguyên 560px.
+- Nguyên nhân chính: rule `*:hover` đặt scrollbar-color cụ thể, có specificity cao hơn reset `*` trong nhánh Chromium; khi hover kích hoạt scrollbar native thay cho webkit scrollbar 6px, gutter chiếm thêm 9px. Sửa reset thành `*, *:hover` trong `@supports selector(::-webkit-scrollbar)` để giữ một cơ chế scrollbar và độ rộng cố định.
+- `apartment-form.css`: viền input không đổi theo hover; vẫn hiển thị focus và lỗi qua state riêng, không transition viền theo chuột. Không thay nút/API/validation.
+- PASS mới: build 82 modules, diff check; **61 assertions form** gồm 15 ca di chuột qua các ô/heading và ra ngoài, so sánh màu/kích thước/outline/shadow trong form thêm, form lỗi và form sửa; **100 assertions hồi quy modal/menu/wizard/scroll** gồm kiểm tra width vùng cuộn không đổi theo hover. Chrome riêng với fixture không ghi DB, đã đóng sau test. READY_FOR_REVIEW cho bản sửa.
+
+### UI-4A — Dropdown bộ lọc căn hộ — 02/12/2026
+
+- Người dùng yêu cầu ô chọn đẹp/đồng bộ hơn dropdown hệ điều hành. **READY_FOR_REVIEW**; áp dụng trước cho Tình trạng ở, Sắp xếp và Mỗi trang trên danh sách căn hộ.
+- Thêm `components/ui/DropdownSelect.tsx`, `components/ui/dropdown-select.css`; dùng combobox/listbox có nhãn, mục chọn xanh nhạt kèm tick, hover rõ, menu bo góc/shadow và mũi tên đổi hướng. Menu portal định vị theo trigger, tự mở trên/dưới và giới hạn chiều cao theo viewport; giữ vị trí khi scroll/resize.
+- Giữ nguyên giá trị, query/filter/page size/API và quyền. Chưa thay select ở các trang khác hoặc modal/wizard, không thêm package. Hỗ trợ Arrow/Home/End, Enter/Space, Escape/Tab, gõ tìm mục tiếng Việt không dấu, bấm ngoài đóng và focus trigger sau chọn.
+- PASS build TypeScript + Vite (84 modules, Node portable 22.23.5), diff check; **75 assertions** qua `APARTMENTS_ONLY=1`: hồi quy danh sách/role và chọn custom bằng click, End/Enter, Escape không đổi giá trị, Tab sang field sau, gõ nhiều ký tự, dấu tick, viewport bốn kích thước, bấm ngoài và menu page size mở lên khi sát đáy. Fixture không ghi DB, không browser errors.
+- Đã xem ảnh desktop/mobile `.local/apartment-dropdown-modern-{1366,390}.png`; có thêm 1920/768. Kết quả `.local/apartments-results.json`. Chrome riêng ngoài sandbox được đóng sau test. Chưa test screen reader/touch thiết bị thật, Safari/Firefox hoặc zoom thật; không nhận viewport mobile là test thiết bị thật. Không commit/push.
+
+### UI dùng chung — Đồng bộ dropdown toàn ứng dụng — 02/12/2026
+
+- Người dùng yêu cầu áp dụng kiểu chọn mới trên tất cả trang, không giới hạn căn hộ. **READY_FOR_REVIEW** cho phần dropdown toàn app; không coi đây là đã redesign toàn bộ các trang nghiệp vụ còn lại.
+- Chuyển các ô chọn ở UsersPage/UserEditor, HouseholdsPage/ChangeRepresentativeModal/HouseholdCreateModal, ResidentsPage/ResidentFormModal/OwnMemberModal/ResidenceRequestsPage và preview sang cùng DropdownSelect qua `components/ui/SelectControl.tsx`; cập nhật wrapper `Select.tsx`. Giữ option/value/onChange, ref focus, disabled, aria error/help và giá trị form. Chỉ select nội bộ ẩn còn tồn tại để giữ constraint validation required; mọi select hiển thị dùng component mới.
+- `DropdownSelect.tsx` hỗ trợ nhãn ngoài/required/error/ref, option disabled và tên form; menu dùng Popover top layer, portal vào dialog hiện tại nếu có để không bị che/cắt hoặc inert. Không thêm package. Giữ Enter/Space/Arrow/Home/End/Escape/Tab/typeahead, pointer selection và đóng khi bấm ngoài.
+- Hướng thống nhất: mũi tên đóng hướng xuống/mở hướng lên; menu mặc định mở xuống, chỉ mở lên khi chiều cao menu thực tế không đủ phía dưới và phía trên có chỗ hơn. Tính vị trí theo viewport, scroll và resize; chiều cao có giới hạn và cuộn riêng.
+- Đổi ref đầu wizard sang HTMLButtonElement, cập nhật helper trong `tests/layout-browser.mjs` và `tests/intake-browser.tsx` theo control mới. Không sửa payload/validation nghiệp vụ/API/DB/route/quyền.
+- PASS bản cuối: build 85 modules (TypeScript + Vite, Node portable 22.23.5), intake unit 6/6, format 6/6, **95 assertions dropdown toàn app**, **892 assertions layout/route đầy đủ**, **75 assertions danh sách căn hộ**. Suite dropdown chạy cả fixture intake với validation/draft/final submit, test native required validity, chọn bằng chuột trong dialog, Escape chỉ đóng menu, STAFF khóa vai trò, RESIDENT và viewport mobile. Không uncaught browser errors; mọi API qua fixture, không ghi DB thật.
+- Bằng chứng `.local/selects-results.json`, `.local/layout-results.json`, `.local/apartments-results.json`; đã xem ảnh `.local/shared-dropdown-modal-{1366,390}.png`. Chrome riêng ngoài sandbox đã đóng sau test; tái sử dụng Vite 5173, không chạy thêm backend.
+- Chưa kiểm tra screen reader, thiết bị touch thật, Safari/Firefox, zoom trình duyệt thật hoặc giao dịch backend/MySQL thật trong đợt dropdown. Không commit/push; dừng để người dùng xem các ô chọn trên các trang/modal/wizard.

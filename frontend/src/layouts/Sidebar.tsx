@@ -8,7 +8,12 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
   return (
     <aside id="app-sidebar" className="app-sidebar" aria-label="Thanh điều hướng">
       <Link className="brand sidebar-brand" to="/dashboard" aria-label="BlueMoon — Tổng quan">
-        <span className="brand-mark">B</span><span className="sidebar-label">BlueMoon</span>
+        <span className="brand-mark" aria-hidden="true">
+          <svg width="36" height="36" viewBox="0 0 40 40" fill="none">
+            <path d="M29.5 29.8A16 16 0 0 1 19.2 2.7a17 17 0 1 0 18.1 22.5 15.9 15.9 0 0 1-7.8 4.6Z" fill="currentColor" />
+            <path d="M26 6v6m-3-3h6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </span><span className="sidebar-label">BlueMoon</span>
       </Link>
       <div className="sidebar-section sidebar-label">KHÔNG GIAN LÀM VIỆC</div>
       <nav aria-label="Điều hướng chính">
@@ -60,7 +65,9 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
         <button className="sidebar-collapse" type="button" onClick={onCollapse} aria-controls="app-sidebar"
           aria-expanded={!collapsed} aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
           title={collapsed ? 'Mở rộng' : 'Thu gọn'}>
-          <span aria-hidden="true">{collapsed ? '»' : '«'}</span><span className="sidebar-label">Thu gọn</span>
+          <svg className="sidebar-collapse-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d={collapsed ? 'm9 6 6 6-6 6' : 'm15 6-6 6 6 6'} />
+          </svg><span className="sidebar-label">Thu gọn</span>
         </button>
       </div>
     </aside>

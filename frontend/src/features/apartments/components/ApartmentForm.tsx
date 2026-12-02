@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, ApiError } from '../../../lib/api'
-import { Modal } from '../../../components/ui/Modal'
+import { Modal, ModalForm } from '../../../components/ui/Modal'
 import { Input } from '../../../components/ui/Input'
 import { Button } from '../../../components/ui/Button'
 import type { Apartment } from '../types'
+import { ApartmentIcon } from './ApartmentIcon'
+import '../apartment-form.css'
 
 type Draft = { code: string; floor: string; area: string }
 type Props = { apartment: Apartment | null; onClose: () => void; onSaved: (apartment: Apartment) => void }
@@ -60,22 +62,26 @@ export function ApartmentForm({ apartment, onClose, onSaved }: Props) {
   }
   return (
     <Modal open title={apartment ? 'Sửa căn hộ' : 'Thêm căn hộ'} onClose={onClose} busy={busy} initialFocus={firstInput}>
-      <form id="apartment-form" onSubmit={submit} noValidate aria-busy={busy}>
+      <ModalForm id="apartment-form" className="apartment-editor" onSubmit={submit} noValidate aria-busy={busy}>
+        <div className="apartment-form-intro">
+          <span className="apartment-form-symbol" aria-hidden="true"><ApartmentIcon name="building" /></span>
+          <div><p>{apartment ? `Cập nhật căn hộ ${apartment.code}` : 'Thông tin căn hộ mới'}</p><span>Các trường có dấu * là bắt buộc.</span></div>
+        </div>
         <div className="apartment-form-fields">
           <Input id="apartment-code" ref={firstInput} label="Mã căn hộ" value={draft.code} required maxLength={32}
-            disabled={busy} error={fields.code} placeholder="Ví dụ: A101, 1205" onChange={event => change('code', event.target.value)} />
+            disabled={busy} error={fields.code} hint="Tối đa 32 ký tự." placeholder="Ví dụ: A101, 1205" onChange={event => change('code', event.target.value)} />
           <div className="apartment-form-row">
             <Input id="apartment-floor" label="Tầng" type="number" min={1} max={30} step={1}
-              value={draft.floor} required disabled={busy} error={fields.floor} onChange={event => change('floor', event.target.value)} />
+              value={draft.floor} required disabled={busy} error={fields.floor} hint="Số nguyên từ 1 đến 30." placeholder="Ví dụ: 12" onChange={event => change('floor', event.target.value)} />
             <Input id="apartment-area" label="Diện tích (m²)" inputMode="decimal" value={draft.area} required disabled={busy}
-              maxLength={11} error={fields.area} placeholder="70,00" onChange={event => change('area', event.target.value)} />
+              maxLength={11} error={fields.area} hint="Lớn hơn 0, tối đa 2 số thập phân." placeholder="Ví dụ: 70,50" onChange={event => change('area', event.target.value)} />
           </div>
-          {apartment && <p className="ui-hint">Mã căn hộ và diện tích sau khi lưu sẽ cập nhật đồng bộ cho thông tin hiện tại.</p>}
+          {apartment && <p className="apartment-form-note">Chỉ cập nhật mã căn hộ, tầng và diện tích. Tình trạng cư trú được quản lý theo hộ gia đình.</p>}
         </div>
-        {error && <p className="login-error" role="alert">{error}</p>}
+        {error && <p className="apartment-form-error" role="alert">{error}</p>}
         <div className="ui-modal-actions"><Button variant="secondary" disabled={busy} onClick={onClose}>Hủy</Button>
           <Button type="submit" busy={busy} busyLabel="Đang lưu…">{apartment ? 'Lưu thay đổi' : 'Thêm căn hộ'}</Button></div>
-      </form>
+      </ModalForm>
     </Modal>
   )
 }

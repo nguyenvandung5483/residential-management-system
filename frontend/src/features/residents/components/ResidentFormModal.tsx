@@ -1,3 +1,4 @@
+﻿import { SelectControl } from '../../../components/ui/SelectControl'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, ApiError } from '../../../lib/api'
@@ -160,7 +161,7 @@ export function ResidentFormModal({ resident, fixedHousehold, onClose, onSaved }
           ) : (
             <div className="ui-field">
               <label htmlFor="resident-householdId">Hộ gia đình *</label>
-              <select id="resident-householdId" className="ui-input" disabled={busy || loadingHouseholds}
+              <SelectControl id="resident-householdId" className="ui-input" disabled={busy || loadingHouseholds}
                 value={draft.householdId} aria-invalid={fields.householdId ? true : undefined}
                 onChange={event => change('householdId', event.target.value)}>
                 <option value="">{loadingHouseholds ? 'Đang tải hộ gia đình…' : '-- Chọn hộ gia đình đang cư trú --'}</option>
@@ -169,7 +170,7 @@ export function ResidentFormModal({ resident, fixedHousehold, onClose, onSaved }
                     Căn {item.apartment.code}{item.representative ? ` — ${item.representative.fullName}` : ''}
                   </option>
                 ))}
-              </select>
+              </SelectControl>
               {fields.householdId && <p className="field-error" role="alert">{fields.householdId}</p>}
             </div>
           )}
@@ -184,14 +185,14 @@ export function ResidentFormModal({ resident, fixedHousehold, onClose, onSaved }
               onChange={event => change('birthDate', event.target.value)} />
             <div className="ui-field">
               <label htmlFor="resident-gender">Giới tính *</label>
-              <select id="resident-gender" className="ui-input" required disabled={busy} value={draft.gender}
+              <SelectControl id="resident-gender" className="ui-input" required disabled={busy} value={draft.gender}
                 aria-invalid={fields.gender ? true : undefined}
                 onChange={event => change('gender', event.target.value as Draft['gender'])}>
                 <option value="">-- Chọn giới tính --</option>
                 <option value="MALE">Nam</option>
                 <option value="FEMALE">Nữ</option>
                 <option value="OTHER">Khác</option>
-              </select>
+              </SelectControl>
               {fields.gender && <p className="field-error" role="alert">{fields.gender}</p>}
             </div>
           </div>

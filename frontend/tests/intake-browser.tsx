@@ -42,6 +42,13 @@ async function click(label: string) {
   await wait()
 }
 async function fill(id: string, value: string) {
+  if (document.getElementById(id)?.getAttribute('role') === 'combobox') {
+    const trigger = document.getElementById(id) as HTMLButtonElement
+    trigger.focus(); trigger.click(); await wait()
+    const option = [...document.querySelectorAll<HTMLElement>('.ui-dropdown-option')].find(node => node.dataset.value === value)
+    if (!option) throw new Error('Missing option: ' + value)
+    option.click(); await wait(); return
+  }
   const node = document.getElementById(id) as HTMLInputElement | HTMLSelectElement
   if (!node) throw new Error('Missing input: ' + id)
   const prototype = node instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype
@@ -52,7 +59,7 @@ async function fill(id: string, value: string) {
 const activeStep = () => document.querySelector('[aria-current="step"]')?.textContent
 async function run() {
   createRoot(document.getElementById('root')!).render(<HouseholdCreateModal onClose={() => {}} onCreated={() => { completed = true }} />)
-  await waitFor(() => (document.getElementById('household-apartmentId') as HTMLSelectElement)?.value === '1')
+  await waitFor(() => (document.getElementById('household-apartmentId') as HTMLButtonElement)?.value === '1')
   await click('Tiếp tục →')
   assert(activeStep()?.includes('Chủ hộ'), 'Residence advances only to owner step')
   await click('Tiếp tục →')
@@ -74,9 +81,7 @@ async function run() {
   assert(activeStep()?.includes('Thành viên'), 'Unsaved editor blocks next')
   await fill('intake-member-fullName', 'Nguyễn Thị Lan')
   await fill('intake-member-birthDate', '2002-03-03')
-  const gender = Array.from(document.querySelectorAll<HTMLSelectElement>('select')).find(node => node.closest('label')?.textContent?.includes('Giới tính'))!
-  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(gender, 'FEMALE')
-  gender.dispatchEvent(new Event('change', { bubbles: true })); await wait()
+  await fill('intake-member-gender', 'FEMALE')
   await fill('intake-member-identityNumber', '038206000001')
   await click('Lưu thành viên')
   await click('Tiếp tục →')

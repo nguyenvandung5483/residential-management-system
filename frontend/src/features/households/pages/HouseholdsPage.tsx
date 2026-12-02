@@ -1,3 +1,4 @@
+﻿import { SelectControl } from '../../../components/ui/SelectControl'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
@@ -109,21 +110,21 @@ export function HouseholdsPage() {
         <Button type="submit" variant="secondary">Tìm kiếm</Button>
         <div className="ui-field">
           <label htmlFor="households-active">Trạng thái cư trú</label>
-          <select id="households-active" className="ui-input" value={active}
+          <SelectControl id="households-active" className="ui-input" value={active}
             onChange={event => updateQuery({ active: event.target.value, page: '0' })}>
             <option value="">Tất cả trạng thái</option>
             <option value="true">Đang cư trú</option>
             <option value="false">Đã chuyển đi</option>
-          </select>
+          </SelectControl>
         </div>
         <div className="ui-field">
           <label htmlFor="households-sort">Sắp xếp</label>
-          <select id="households-sort" className="ui-input" value={sort}
+          <SelectControl id="households-sort" className="ui-input" value={sort}
             onChange={event => updateQuery({ sort: event.target.value, page: '0' })}>
             <option value="moveInDate,desc">Ngày chuyển đến mới nhất</option>
             <option value="moveOutDate,desc">Ngày chuyển đi mới nhất</option>
             <option value="createdAt,desc">Tạo mới nhất</option>
-          </select>
+          </SelectControl>
         </div>
         <Button variant="secondary" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</Button>
       </form>
@@ -195,12 +196,12 @@ export function HouseholdsPage() {
       <div className="apartments-pagination">
         <div className="ui-field">
           <label htmlFor="households-page-size">Mỗi trang</label>
-          <select id="households-page-size" className="ui-input" value={size}
+          <SelectControl id="households-page-size" className="ui-input" value={size}
             onChange={event => updateQuery({ size: event.target.value, page: '0' })}>
             <option value={10}>10 hộ gia đình</option>
             <option value={20}>20 hộ gia đình</option>
             <option value={50}>50 hộ gia đình</option>
-          </select>
+          </SelectControl>
         </div>
         <Pagination page={page + 1} pageSize={size} total={data?.totalElements || 0} disabled={loading || !!error}
           onPageChange={next => updateQuery({ page: String(next - 1) })} />

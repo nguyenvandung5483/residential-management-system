@@ -1,3 +1,4 @@
+﻿import { SelectControl } from '../../../components/ui/SelectControl'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, ApiError } from '../../../lib/api'
@@ -157,11 +158,11 @@ export function ChangeRepresentativeModal({ household, onClose, onSaved }: Props
             {!previousHeadMoveOut && (
               <div className="ui-field">
                 <label htmlFor="previous-head-relationship">Quan hệ mới so với chủ hộ mới *</label>
-                <select id="previous-head-relationship" className="ui-input" value={previousHeadRelationship}
+                <SelectControl id="previous-head-relationship" className="ui-input" value={previousHeadRelationship}
                   aria-invalid={fields.previousHeadRelationship ? true : undefined}
                   onChange={event => { setPreviousHeadRelationship(event.target.value); setFields(c => ({ ...c, previousHeadRelationship: undefined })); setError('') }}>
                   {PREVIOUS_HEAD_RELATIONSHIPS.map(rel => <option key={rel} value={rel}>{rel}</option>)}
-                </select>
+                </SelectControl>
                 {fields.previousHeadRelationship && <p className="field-error" role="alert">{fields.previousHeadRelationship}</p>}
               </div>
             )}

@@ -1,3 +1,4 @@
+﻿import { SelectControl } from '../../../components/ui/SelectControl'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -130,15 +131,15 @@ export function ResidentsPage() {
         <Button type="submit" variant="secondary">Tìm kiếm</Button>
         <div className="ui-field">
           <label htmlFor="residents-apartment">Căn hộ</label>
-          <select id="residents-apartment" className="ui-input" value={apartmentId}
+          <SelectControl id="residents-apartment" className="ui-input" value={apartmentId}
             onChange={event => updateQuery({ apartmentId: event.target.value, page: '0' })}>
             <option value="">Tất cả căn hộ</option>
             {apartments.map(apt => <option key={apt.id} value={apt.id}>{apt.code} (Tầng {apt.floor})</option>)}
-          </select>
+          </SelectControl>
         </div>
         <div className="ui-field">
           <label htmlFor="residents-household">Hộ gia đình</label>
-          <select id="residents-household" className="ui-input" value={householdId}
+          <SelectControl id="residents-household" className="ui-input" value={householdId}
             onChange={event => updateQuery({ householdId: event.target.value, page: '0' })}>
             <option value="">Tất cả hộ</option>
             {households.map(hh => (
@@ -146,25 +147,25 @@ export function ResidentsPage() {
                 {householdTitle(hh)} — Căn {hh.apartment.code}{hh.active ? '' : ' (Đã chuyển đi)'}
               </option>
             ))}
-          </select>
+          </SelectControl>
         </div>
         <div className="ui-field">
           <label htmlFor="residents-active">Trạng thái</label>
-          <select id="residents-active" className="ui-input" value={active}
+          <SelectControl id="residents-active" className="ui-input" value={active}
             onChange={event => updateQuery({ active: event.target.value, page: '0' })}>
             <option value="">Tất cả trạng thái</option>
             <option value="true">Đang cư trú</option>
             <option value="false">Đã rời hộ</option>
-          </select>
+          </SelectControl>
         </div>
         <div className="ui-field">
           <label htmlFor="residents-sort">Sắp xếp</label>
-          <select id="residents-sort" className="ui-input" value={sort}
+          <SelectControl id="residents-sort" className="ui-input" value={sort}
             onChange={event => updateQuery({ sort: event.target.value, page: '0' })}>
             <option value="fullName,asc">Họ tên A–Z</option>
             <option value="createdAt,desc">Mới nhất</option>
             <option value="birthDate,asc">Ngày sinh tăng dần</option>
-          </select>
+          </SelectControl>
         </div>
         <Button variant="secondary" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</Button>
       </form>
@@ -242,12 +243,12 @@ export function ResidentsPage() {
       <div className="apartments-pagination">
         <div className="ui-field">
           <label htmlFor="residents-page-size">Mỗi trang</label>
-          <select id="residents-page-size" className="ui-input" value={size}
+          <SelectControl id="residents-page-size" className="ui-input" value={size}
             onChange={event => updateQuery({ size: event.target.value, page: '0' })}>
             <option value={10}>10 nhân khẩu</option>
             <option value={20}>20 nhân khẩu</option>
             <option value={50}>50 nhân khẩu</option>
-          </select>
+          </SelectControl>
         </div>
         <Pagination page={page + 1} pageSize={size} total={data?.totalElements || 0} disabled={loading || !!error}
           onPageChange={next => updateQuery({ page: String(next - 1) })} />

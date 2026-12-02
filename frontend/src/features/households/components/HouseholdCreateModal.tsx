@@ -1,3 +1,4 @@
+﻿import { SelectControl } from '../../../components/ui/SelectControl'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, ApiError } from '../../../lib/api'
@@ -56,7 +57,7 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
-  const firstFocus = useRef<HTMLSelectElement>(null)
+  const firstFocus = useRef<HTMLButtonElement>(null)
   const pageRef = useRef<HTMLElement>(null)
   const errorFieldRef = useRef('')
   const [focusError, setFocusError] = useState(0)
@@ -255,7 +256,7 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
           <div hidden={step !== 0}><h2>Thông tin cư trú</h2>
           <div className="ui-field">
             <label htmlFor="household-apartmentId">Căn hộ</label>
-            <select id="household-apartmentId" ref={firstFocus} className="ui-input"
+            <SelectControl id="household-apartmentId" ref={firstFocus} className="ui-input"
               disabled={busy || loadingApartments || !!initialApartmentCode} value={apartmentId}
               aria-invalid={fields.apartmentId ? true : undefined}
               onChange={event => selectApartment(event.target.value)}>
@@ -265,7 +266,7 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
                   {item.code} — Tầng {item.floor} ({formatArea(item.area)})
                 </option>
               ))}
-            </select>
+            </SelectControl>
             {fields.apartmentId && <p className="field-error" role="alert">{fields.apartmentId}</p>}
             {!loadingApartments && !candidates.length && (
               <p className="ui-hint">Không có căn hộ trống. Tạo căn hộ mới hoặc kiểm tra danh sách căn hộ.</p>
@@ -311,14 +312,14 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
                 onChange={event => changeRep('birthDate', event.target.value)} />
               <div className="ui-field">
                 <label htmlFor="household-representative-gender">Giới tính *</label>
-                <select id="household-representative-gender" className="ui-input" disabled={busy} value={rep.gender}
+                <SelectControl id="household-representative-gender" className="ui-input" disabled={busy} value={rep.gender}
                   aria-invalid={fields['representative.gender'] ? true : undefined}
                   onChange={event => changeRep('gender', event.target.value as RepDraft['gender'])}>
                   <option value="">-- Chọn giới tính --</option>
                   <option value="MALE">Nam</option>
                   <option value="FEMALE">Nữ</option>
                   <option value="OTHER">Khác</option>
-                </select>
+                </SelectControl>
                 {fields['representative.gender'] && <p className="field-error" role="alert">{fields['representative.gender']}</p>}
               </div>
             </div>
@@ -342,8 +343,8 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
               <div className="intake-grid">
               <Input label="Họ và tên" required value={draft.fullName} maxLength={120} error={memberFields.fullName} id="intake-member-fullName" onChange={e => changeDraft('fullName', e.target.value)} />
               <Input label="Ngày sinh" type="date" required max={todayIsoVietnam()} value={draft.birthDate} error={memberFields.birthDate} id="intake-member-birthDate" onChange={e => changeDraft('birthDate', e.target.value)} />
-              <label>Giới tính *<select id="intake-member-gender" className="ui-input" value={draft.gender} aria-invalid={!!memberFields.gender} aria-describedby={memberFields.gender ? "intake-member-gender-error" : undefined} onChange={e => changeDraft('gender', e.target.value)}><option value="">Chọn giới tính</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option><option value="OTHER">Khác</option></select>{memberFields.gender && <p id="intake-member-gender-error" className="field-error">{memberFields.gender}</p>}</label>
-              <label>Quan hệ với chủ hộ *<select id="intake-member-relationship" className="ui-input" value={draft.relationship} aria-invalid={!!memberFields.relationship} aria-describedby={memberFields.relationship ? "intake-member-relationship-error" : undefined} onChange={e => changeDraft('relationship', e.target.value)}>{['Vợ', 'Chồng', 'Con', 'Cha', 'Mẹ', 'Anh', 'Chị', 'Em', 'Khác'].map(value => <option key={value}>{value}</option>)}</select>{memberFields.relationship && <p id="intake-member-relationship-error" className="field-error">{memberFields.relationship}</p>}</label>
+              <label>Giới tính *<SelectControl id="intake-member-gender" className="ui-input" value={draft.gender} aria-invalid={!!memberFields.gender} aria-describedby={memberFields.gender ? "intake-member-gender-error" : undefined} onChange={e => changeDraft('gender', e.target.value)}><option value="">Chọn giới tính</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option><option value="OTHER">Khác</option></SelectControl>{memberFields.gender && <p id="intake-member-gender-error" className="field-error">{memberFields.gender}</p>}</label>
+              <label>Quan hệ với chủ hộ *<SelectControl id="intake-member-relationship" className="ui-input" value={draft.relationship} aria-invalid={!!memberFields.relationship} aria-describedby={memberFields.relationship ? "intake-member-relationship-error" : undefined} onChange={e => changeDraft('relationship', e.target.value)}>{['Vợ', 'Chồng', 'Con', 'Cha', 'Mẹ', 'Anh', 'Chị', 'Em', 'Khác'].map(value => <option key={value}>{value}</option>)}</SelectControl>{memberFields.relationship && <p id="intake-member-relationship-error" className="field-error">{memberFields.relationship}</p>}</label>
               <Input label="Số CCCD / Số định danh cá nhân" required maxLength={12} value={draft.identityNumber} error={memberFields.identityNumber} id="intake-member-identityNumber" onChange={e => changeDraft('identityNumber', e.target.value)} />
               <Input label="Số điện thoại (không bắt buộc)" type="tel" value={draft.phone} error={memberFields.phone} id="intake-member-phone" onChange={e => changeDraft('phone', e.target.value)} />
               </div>

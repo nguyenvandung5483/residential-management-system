@@ -8,7 +8,7 @@ export function Input({ label, error, hint, endAdornment, fieldClassName = '', i
   const inputId = id || generatedId
   const description = [describedBy, hint && `${inputId}-hint`, error && `${inputId}-error`].filter(Boolean).join(' ') || undefined
   return <div className={`ui-field ${fieldClassName}`}>
-    <label htmlFor={inputId}>{label}</label>
+    <label htmlFor={inputId}>{label}{props.required && <span className="ui-required" aria-hidden="true"> *</span>}</label>
     <div className="ui-input-control">
       <input {...props} id={inputId} className={`ui-input ${endAdornment ? 'ui-input--adorned' : ''} ${className}`}
         aria-invalid={error ? true : props['aria-invalid']} aria-describedby={description} />

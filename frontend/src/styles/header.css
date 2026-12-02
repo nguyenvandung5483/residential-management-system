@@ -1,0 +1,30 @@
+/* UI-2B: header presentation; authentication and application grid are unchanged. */
+.app-header { padding: 10px 32px; background: var(--color-surface); border-bottom-color: var(--color-border); }
+.header-row { min-height: 44px; gap: var(--space-6); }
+.header-title { flex: 1; min-width: 0; color: var(--color-text); font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.header-account { flex-shrink: 0; margin-left: auto; gap: 10px; color: var(--color-text); text-decoration: none; border-radius: var(--radius-control); }
+.header-account:hover .header-account-text strong { color: var(--color-primary); }
+.app-header .account-avatar { background: var(--color-primary-subtle); color: var(--color-primary); border-color: var(--color-border); width: 36px; height: 36px; font-size: 14px; }
+.header-account-text { gap: 0; }
+.header-account-text strong { max-width: 200px; font-size: 13px; }
+.header-account-text > span { color: var(--color-text-secondary); font-size: 12px; }
+.app-header .logout-button { flex-shrink: 0; min-height: 40px; padding: 8px 12px; color: var(--color-neutral); background: var(--color-surface); border-color: var(--color-border); font-size: 13px; }
+.app-header .logout-button:not(:disabled):hover { color: var(--color-primary); background: var(--color-primary-subtle); }
+.header-logout-spinner { width: 18px; height: 18px; border-width: 2px; }
+.app-header .mobile-menu-toggle { color: var(--color-neutral); background: var(--color-neutral-subtle); width: 40px; height: 40px; padding: 10px; flex-shrink: 0; }
+.app-header .mobile-menu-toggle:hover { color: var(--color-primary); background: var(--color-primary-subtle); }
+.header-error { margin: 8px 0 0; padding: 10px 12px; color: var(--color-danger); background: var(--color-danger-subtle); overflow-wrap: anywhere; }
+@media (max-width: 800px) {
+  .app-header { padding: 10px 20px; }
+  .header-row { gap: 12px; }
+  .header-account-text strong { max-width: 140px; }
+}
+@media (max-width: 600px) { .header-account-text { display: none; } }
+@media (max-width: 480px) {
+  .app-header { padding: 8px 16px; }
+  .header-row { gap: 8px; }
+  .header-title { display: block; font-size: 14px; }
+  .app-header .account-avatar { display: grid; width: 32px; height: 32px; }
+  .app-header .logout-button { width: 40px; padding: 8px; }
+  .header-logout-label { display: none; }
+}

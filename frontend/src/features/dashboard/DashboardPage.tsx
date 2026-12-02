@@ -1,9 +1,11 @@
 import { useAuth } from '../auth/hooks/AuthProvider'
 import { Badge } from '../../components/ui/Badge'
+import { ManagementDashboard } from './ManagementDashboard'
 
 export function DashboardPage() {
   const { user } = useAuth()
   if (!user) return null
+  if (user.role === 'ADMIN' || user.role === 'STAFF') return <ManagementDashboard fullName={user.fullName} />
   return (
     <>
       <section className="dashboard-intro">
@@ -16,7 +18,7 @@ export function DashboardPage() {
           <div className="panel-heading"><h2 id="account-title">Thông tin tài khoản</h2><Badge>{user.role}</Badge></div>
           <dl className="account-details"><div><dt>Họ và tên</dt><dd>{user.fullName}</dd></div>
             <div><dt>Tên đăng nhập</dt><dd>{user.username}</dd></div>
-            <div><dt>Vai trò</dt><dd>{user.role === 'ADMIN' ? 'Quản trị viên' : user.role === 'RESIDENT' ? 'Cư dân' : 'Nhân viên'}</dd></div></dl>
+            <div><dt>Vai trò</dt><dd>Cư dân</dd></div></dl>
         </section>
         <section className="workspace-note" aria-labelledby="workspace-title">
           <span className="workspace-symbol" aria-hidden="true">B</span>

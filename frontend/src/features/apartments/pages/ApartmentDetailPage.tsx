@@ -6,12 +6,14 @@ import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
 import { PageState } from '../../../components/ui/PageState'
 import { Table } from '../../../components/ui/Table'
+import { PageHeader } from '../../../components/ui/PageHeader'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import { HouseholdCreateModal } from '../../households/components/HouseholdCreateModal'
 import { ResidenceEventsSection } from '../../households/components/ResidenceEventsSection'
 import { ApartmentForm } from '../components/ApartmentForm'
 import { ApartmentIcon } from '../components/ApartmentIcon'
 import type { ApartmentDetail } from '../types'
+import '../apartment-detail.css'
 
 type History = { id: string; headName: string | null; moveInDate: string | null; moveOutDate: string | null; current: boolean }
 
@@ -57,12 +59,14 @@ export function ApartmentDetailPage() {
   }, [canManage, data, historyAttempt])
 
   const household = data?.household
-  return <div className="apartment-workspace">
-    <nav className="apartment-breadcrumb" aria-label="Đường dẫn"><Link to={`/apartments${location.search}`}>← Danh sách căn hộ</Link><span>/</span><span>Chi tiết</span></nav>
+  return <div className="apartment-workspace apartment-detail-page">
+    <nav className="apartment-breadcrumb" aria-label="Đường dẫn"><Link to={`/apartments${location.search}`}><span aria-hidden="true">← </span>Danh sách căn hộ</Link><span aria-hidden="true">/</span><span aria-current="page">{data ? `Căn hộ ${data.code}` : 'Chi tiết'}</span></nav>
     {loading ? <PageState kind="loading" title="Đang tải căn hộ…" /> : error ? <PageState kind="error" title="Không tải được căn hộ" description={error} onRetry={() => setAttempt(value => value + 1)} /> : data && <>
-      <section className="dashboard-intro apartments-intro">
-        <div className="apartment-detail-heading"><h1>Căn hộ {data.code}</h1><Badge tone={data.occupied ? 'success' : 'neutral'}>{data.occupied ? 'Đang có hộ cư trú' : 'Còn trống'}</Badge></div>
-        {canManage && <Button variant="secondary" onClick={() => setEditing(true)}><ApartmentIcon name="pencil" />Chỉnh sửa</Button>}
+      <section className="apartment-detail-summary">
+        <PageHeader eyebrow="QUẢN LÝ TÒA NHÀ" title={`Căn hộ ${data.code}`}
+          description={canManage ? 'Thông tin căn hộ, hộ gia đình hiện tại và lịch sử cư trú.' : 'Thông tin căn hộ và hộ gia đình đang cư trú.'}
+          actions={canManage && <Button variant="secondary" onClick={() => setEditing(true)}><ApartmentIcon name="pencil" />Chỉnh sửa</Button>} />
+        <Badge tone={data.occupied ? 'success' : 'neutral'}>{data.occupied ? 'Đang có hộ cư trú' : 'Còn trống'}</Badge>
       </section>
       {notice && <p className="profile-success" role="status">{notice}</p>}
       <div className="apartment-detail-sections">
@@ -76,7 +80,7 @@ export function ApartmentDetailPage() {
             <div className="apartment-head"><span className="apartment-head-avatar"><ApartmentIcon name="people" /></span><div><h3>{household.representative?.fullName || 'Chưa có thông tin chủ hộ'}</h3><Badge>Chủ hộ</Badge></div></div>
             <dl className="apartment-household-facts"><div><dt>Số điện thoại</dt><dd>{household.representative?.phone || 'Chưa cập nhật'}</dd></div><div><dt>Số nhân khẩu</dt><dd>{household.memberCount} người</dd></div><div><dt>Ngày chuyển vào</dt><dd>{formatDate(household.moveInDate)}</dd></div></dl>
             {canManage && <Link className="ui-button ui-button--primary" to={`/households/${household.id}`}>Xem chi tiết hộ gia đình →</Link>}
-          </div> : <div className="apartment-vacant-state"><span className="apartment-vacant-icon"><ApartmentIcon name="door" /></span><div><h3>Căn hộ chưa có hộ gia đình</h3><p className="description">Có thể tiếp nhận hộ gia đình mới vào căn hộ này.</p>{canManage && <Button onClick={() => { setNotice(''); setIntakeOpen(true) }}><ApartmentIcon name="people" />Tiếp nhận hộ gia đình</Button>}</div></div>}
+          </div> : <div className="apartment-vacant-state"><span className="apartment-vacant-icon"><ApartmentIcon name="door" /></span><div><h3>Căn hộ chưa có hộ gia đình</h3><p className="description">{canManage ? 'Tiếp nhận hộ gia đình mới để bắt đầu một đợt cư trú tại căn hộ này.' : 'Chưa có thông tin hộ gia đình đang cư trú tại căn hộ này.'}</p>{canManage && <Button onClick={() => { setNotice(''); setIntakeOpen(true) }}><ApartmentIcon name="people" />Tiếp nhận hộ gia đình</Button>}</div></div>}
         </section>
         {canManage && <section className="panel" aria-labelledby="apartment-history-title">
           <h2 id="apartment-history-title" className="apartment-section-heading"><ApartmentIcon name="history" />Lịch sử các đợt cư trú</h2>

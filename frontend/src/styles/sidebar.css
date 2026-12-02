@@ -1,0 +1,45 @@
+/* UI-2A: sidebar only. Grid, header and workspace scroll remain in global.css. */
+.app-sidebar {
+  padding: 24px 16px 16px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-right: 1px solid var(--color-border);
+}
+.sidebar-brand { gap: 10px; padding: 0 8px; color: var(--color-primary); font-size: 23px; letter-spacing: -.04em; }
+.sidebar-brand .brand-mark { width: 40px; height: 40px; background: transparent; color: var(--color-primary); }
+.sidebar-section { margin: 32px 12px 12px; color: var(--color-text-secondary); font-size: 10px; letter-spacing: .08em; }
+.app-sidebar nav { gap: 4px; }
+.sidebar-link {
+  gap: 12px; min-height: 44px; padding: 10px 12px;
+  border: 1px solid transparent; border-radius: var(--radius-control);
+  font-size: var(--text-body); font-weight: 500;
+  transition: background-color var(--duration-ui), color var(--duration-ui);
+}
+.sidebar-link:not([aria-current='page']) { color: var(--color-neutral); background: transparent; border-color: transparent; }
+.sidebar-link:not([aria-current='page']):hover { color: var(--color-primary); background: var(--color-primary-subtle); }
+.sidebar-link[aria-current='page'], .sidebar-link[aria-current='page']:hover {
+  color: var(--color-primary); background: var(--color-primary-subtle); border-color: transparent; font-weight: 600;
+}
+.sidebar-link:focus-visible, .sidebar-brand:focus-visible, .sidebar-collapse:focus-visible { outline: 3px solid var(--color-primary); outline-offset: -3px; }
+.sidebar-bottom { border-top: 1px solid var(--color-border); padding-top: 16px; }
+.sidebar-bottom p { color: var(--color-text); font-size: 13px; line-height: 1.6; }
+.sidebar-bottom p span { color: var(--color-text-secondary); font-size: var(--text-caption); }
+.sidebar-collapse {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  min-height: 40px; width: 100%; padding: 8px 12px;
+  background: var(--color-surface); color: var(--color-neutral);
+  border: 1px solid var(--color-border); border-radius: var(--radius-control); font-size: 13px;
+}
+.sidebar-collapse:hover { color: var(--color-primary); background: var(--color-primary-subtle); }
+.sidebar-collapse-icon { flex-shrink: 0; }
+@media (min-width: 801px) {
+  .sidebar-collapsed .app-sidebar { padding: 24px 12px 16px; }
+  .sidebar-collapsed .sidebar-brand { justify-content: center; padding: 0; }
+  .sidebar-collapsed .app-sidebar nav { margin-top: 32px; }
+  .sidebar-collapsed .sidebar-link { padding: 10px; }
+}
+@media (max-width: 800px) {
+  .app-sidebar { padding: 16px; box-shadow: var(--shadow-modal); }
+  .sidebar-brand, .sidebar-section, .sidebar-bottom { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .sidebar-link { transition: none; } }

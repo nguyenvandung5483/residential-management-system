@@ -1,3 +1,4 @@
+﻿import { SelectControl } from '../../../components/ui/SelectControl'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../../../lib/api'
@@ -79,12 +80,12 @@ export function UsersPage() {
         <Input id="users-search" label="Tìm tài khoản" value={search} maxLength={120} placeholder="Tên đăng nhập hoặc họ tên"
           onChange={event => setSearch(event.target.value)} />
         <Button type="submit" variant="secondary">Tìm kiếm</Button>
-        <div className="ui-field"><label htmlFor="users-role">Vai trò</label><select id="users-role" className="ui-input" value={user?.role === 'STAFF' ? 'RESIDENT' : role} disabled={user?.role === 'STAFF'}
-          onChange={event => { setRole(event.target.value); setPage(0) }}><option value="">Tất cả vai trò</option><option value="ADMIN">ADMIN</option><option value="STAFF">STAFF</option><option value="RESIDENT">Cư dân</option></select></div>
-        <div className="ui-field"><label htmlFor="users-status">Trạng thái</label><select id="users-status" className="ui-input" value={status}
-          onChange={event => { setStatus(event.target.value); setPage(0) }}><option value="">Tất cả trạng thái</option><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Đã khóa</option></select></div>
-        <div className="ui-field"><label htmlFor="users-sort">Sắp xếp</label><select id="users-sort" className="ui-input" value={sort}
-          onChange={event => { setSort(event.target.value); setPage(0) }}><option value="createdAt,desc">Mới nhất</option><option value="username,asc">Tên đăng nhập A–Z</option><option value="fullName,asc">Họ tên A–Z</option></select></div>
+        <div className="ui-field"><label htmlFor="users-role">Vai trò</label><SelectControl id="users-role" className="ui-input" value={user?.role === 'STAFF' ? 'RESIDENT' : role} disabled={user?.role === 'STAFF'}
+          onChange={event => { setRole(event.target.value); setPage(0) }}><option value="">Tất cả vai trò</option><option value="ADMIN">ADMIN</option><option value="STAFF">STAFF</option><option value="RESIDENT">Cư dân</option></SelectControl></div>
+        <div className="ui-field"><label htmlFor="users-status">Trạng thái</label><SelectControl id="users-status" className="ui-input" value={status}
+          onChange={event => { setStatus(event.target.value); setPage(0) }}><option value="">Tất cả trạng thái</option><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Đã khóa</option></SelectControl></div>
+        <div className="ui-field"><label htmlFor="users-sort">Sắp xếp</label><SelectControl id="users-sort" className="ui-input" value={sort}
+          onChange={event => { setSort(event.target.value); setPage(0) }}><option value="createdAt,desc">Mới nhất</option><option value="username,asc">Tên đăng nhập A–Z</option><option value="fullName,asc">Họ tên A–Z</option></SelectControl></div>
       </form>
       {notice && <p className="profile-success" role="status">{notice}</p>}
       <p className="users-scroll-hint ui-hint">Vuốt ngang bảng để xem đầy đủ thông tin và thao tác.</p>
@@ -102,8 +103,8 @@ export function UsersPage() {
               onClick={() => setAction({ account, kind: 'status' })}>{account.active ? 'Khóa' : 'Mở khóa'}</Button>
           </div> },
         ]} />
-      <div className="users-pagination"><div className="ui-field"><label htmlFor="users-page-size">Mỗi trang</label><select id="users-page-size" className="ui-input" value={size}
-        onChange={event => { setSize(Number(event.target.value)); setPage(0) }}><option value={10}>10 tài khoản</option><option value={20}>20 tài khoản</option><option value={50}>50 tài khoản</option></select></div>
+      <div className="users-pagination"><div className="ui-field"><label htmlFor="users-page-size">Mỗi trang</label><SelectControl id="users-page-size" className="ui-input" value={size}
+        onChange={event => { setSize(Number(event.target.value)); setPage(0) }}><option value={10}>10 tài khoản</option><option value={20}>20 tài khoản</option><option value={50}>50 tài khoản</option></SelectControl></div>
         <Pagination page={page + 1} pageSize={size} total={data?.totalElements || 0} disabled={loading || !!error} onPageChange={next => setPage(next - 1)} /></div>
     </section>
     {editor && <UserEditor account={editor.account} onClose={() => setEditor(null)} onSaved={saved} />}
@@ -112,8 +113,8 @@ export function UsersPage() {
         ? `Đổi ${action.account.username} từ ${action.account.role} sang ${targetRole}?`
         : `${action.account.active ? 'Khóa' : 'Mở khóa'} tài khoản ${action.account.username}?`) + ' Các phiên đăng nhập cũ sẽ mất hiệu lực.' + (ownAction ? ' Bạn sẽ cần đăng nhập lại.' : '') : ''}
       confirmLabel="Xác nhận" danger={action?.kind === 'status' && action.account.active} onClose={() => setAction(null)} onConfirm={confirmAction}>
-      {action?.kind === 'role' && <div className="ui-field"><label htmlFor="user-new-role">Vai trò mới</label><select id="user-new-role" className="ui-input" value={targetRole} onChange={event => setTargetRole(event.target.value as ManagedUser['role'])}>
-        <option value="ADMIN">Quản trị viên</option><option value="STAFF">Nhân viên</option><option value="RESIDENT">Cư dân</option></select></div>}
+      {action?.kind === 'role' && <div className="ui-field"><label htmlFor="user-new-role">Vai trò mới</label><SelectControl id="user-new-role" className="ui-input" value={targetRole} onChange={event => setTargetRole(event.target.value as ManagedUser['role'])}>
+        <option value="ADMIN">Quản trị viên</option><option value="STAFF">Nhân viên</option><option value="RESIDENT">Cư dân</option></SelectControl></div>}
     </ConfirmDialog>
   </>
 }

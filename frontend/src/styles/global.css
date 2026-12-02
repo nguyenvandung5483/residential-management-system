@@ -5,7 +5,7 @@ body { margin: 0; min-width: 0; }
 * { scrollbar-width: thin; scrollbar-color: #b8c8d6 transparent; }
 *:hover { scrollbar-color: #8ca4b8 transparent; }
 @supports selector(::-webkit-scrollbar) {
-  * { scrollbar-width: auto; scrollbar-color: auto; }
+  *, *:hover { scrollbar-width: auto; scrollbar-color: auto; }
   *::-webkit-scrollbar { width: 6px; height: 6px; }
   *::-webkit-scrollbar-track { background: transparent; }
   *::-webkit-scrollbar-thumb { background: #b8c8d6; border-radius: 999px; }
@@ -133,7 +133,7 @@ input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; marg
 .app-sidebar nav { display: grid; align-content: start; gap: 8px; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; }
 .login-link { margin-left: auto; font-size: 14px; color: #173f69; text-decoration: none; }
 .logout-button { margin-left: auto; font-size: 14px; }
-.app-layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: 'sidebar header' 'sidebar content'; height: 100dvh; min-height: 0; }
+.app-layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: 'sidebar header' 'sidebar content'; height: 100vh; height: 100dvh; min-height: 0; }
 .app-sidebar { grid-area: sidebar; min-height: 0; min-width: 0; display: flex; flex-direction: column; padding: 30px 20px 20px; background: #112e49; color: #dce8f3; }
 .sidebar-brand { flex-shrink: 0; color: #fff; text-decoration: none; white-space: nowrap; padding: 0 4px; }
 .sidebar-brand .brand-mark { background: #ffffff16; flex-shrink: 0; }
@@ -162,7 +162,7 @@ input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; marg
 .header-account-text > span { font-size: 11px; color: #6b7f92; }
 .app-header .logout-button { margin-left: 0; background: #f3f6fa; border: 1px solid #dce6f0; color: #264b70; white-space: nowrap; }
 .header-error { margin-bottom: 0; }
-.app-content { min-width: 0; padding: 48px 40px; width: 100%; max-width: 1400px; margin: 0 auto; }
+.app-content { min-width: 0; padding: 24px 32px; width: 100%; margin: 0 auto; }
 .app-scroll:focus { outline: none; }
 .dashboard-intro { margin-bottom: 36px; }
 .dashboard-intro .eyebrow { margin-top: 0; }
@@ -202,7 +202,7 @@ input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; marg
   .header-row { gap: 14px; }
   .mobile-menu-toggle { display: grid; place-items: center; background: #f3f6fa; color: #264b70; padding: 10px; }
   .header-account-text strong { max-width: 150px; }
-  .app-content { padding: 32px 20px; }
+  .app-content { padding: 24px 20px; }
   .account-panel .panel-heading { flex-direction: row; align-items: center; }
 }
 @media (max-width: 480px) {
@@ -211,7 +211,7 @@ input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; marg
   .app-header { padding: 14px 16px; }
   .header-row { gap: 10px; }
   .app-header .logout-button { padding: 10px 12px; font-size: 12px; }
-  .app-content { padding: 28px 16px; }
+  .app-content { padding: 24px 16px; }
   .workspace-note { padding: 24px; }
   .account-details > div { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 }

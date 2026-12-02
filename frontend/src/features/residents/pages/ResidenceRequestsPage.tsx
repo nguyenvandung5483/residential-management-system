@@ -1,3 +1,4 @@
+﻿import { SelectControl } from '../../../components/ui/SelectControl'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../../../lib/api'
@@ -119,9 +120,9 @@ export function ResidenceRequestsPage() {
     {notice && <p role="status">{notice}</p>}{error && <p className="login-error" role="alert">{error}</p>}
     {resident && <section className="panel"><div className="panel-heading"><h2>{adding ? 'Đề nghị thêm thành viên vào hộ' : 'Cập nhật thông tin thành viên'}</h2><Link className="apartment-link" to="/profile">← Hồ sơ cá nhân</Link></div>
       {!adding && <><div className="profile-actions"><Button disabled={busy} onClick={() => { setError(''); setNotice(''); setParams({ action: 'add-member' }) }}>Thêm thành viên</Button></div>
-      <div className="ui-field"><label htmlFor="request-member">Thành viên</label><select id="request-member" className="ui-input" disabled={busy} value={selected} onChange={event => { setError(''); setParams(event.target.value ? { memberId: event.target.value } : {}) }}>
+      <div className="ui-field"><label htmlFor="request-member">Thành viên</label><SelectControl id="request-member" className="ui-input" disabled={busy} value={selected} onChange={event => { setError(''); setParams(event.target.value ? { memberId: event.target.value } : {}) }}>
         <option value="">Chọn thành viên</option>{members.map(member => <option key={member.id} value={member.id}>{member.fullName}</option>)}
-      </select></div></>}
+      </SelectControl></div></>}
       {adding && <p className="description">Thành viên chỉ được thêm chính thức sau khi Ban quản trị duyệt. Không tạo tài khoản đăng nhập cho thành viên mới.</p>}
       {details && <form className="profile-fields" onSubmit={event => {
         event.preventDefault()
@@ -138,7 +139,7 @@ export function ResidenceRequestsPage() {
         {fields.map(field => <Input key={field.key} id={`request-${field.key}`} label={field.label} type={field.type || 'text'} value={details[field.key] || ''} maxLength={field.max}
           required={field.key === 'fullName' || field.key === 'relationship' || field.key === 'birthDate'}
           readOnly={field.key === 'relationship' && details.relationship === 'HEAD'} disabled={busy} onChange={event => change(field.key, event.target.value)} />)}
-        <div className="ui-field"><label htmlFor="request-gender">Giới tính *</label><select id="request-gender" className="ui-input" required value={details.gender || ''} disabled={busy} onChange={event => change('gender', event.target.value)}><option value="">Chọn giới tính</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option><option value="OTHER">Khác</option></select></div>
+        <div className="ui-field"><label htmlFor="request-gender">Giới tính *</label><SelectControl id="request-gender" className="ui-input" required value={details.gender || ''} disabled={busy} onChange={event => change('gender', event.target.value)}><option value="">Chọn giới tính</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option><option value="OTHER">Khác</option></SelectControl></div>
         {adding && <Input id="request-startDate" label="Ngày bắt đầu sinh sống *" type="date" required max={todayIsoVietnam()} value={startDate} disabled={busy} onChange={event => setStartDate(event.target.value)} />}
         {adding && <Input id="request-phone" label="Số điện thoại thành viên" type="tel" maxLength={20} value={phone} disabled={busy} onChange={event => setPhone(event.target.value)} />}
         <Input id="request-reason" label={adding ? 'Lý do thêm thành viên' : 'Lý do thay đổi'} value={reason} required maxLength={500} disabled={busy} onChange={event => setReason(event.target.value)} />
