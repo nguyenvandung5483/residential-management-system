@@ -1,5 +1,5 @@
 import { Tooltip } from '../components/ui/Tooltip'
-import { AppIcon } from '../components/ui/AppIcon'
+import { AppIcon, type IconName } from '../components/ui/AppIcon'
 import { Link, NavLink } from 'react-router'
 import { useAuth } from '../features/auth/hooks/AuthProvider'
 
@@ -7,6 +7,17 @@ type Props = { collapsed: boolean; onCollapse: () => void }
 
 export function Sidebar({ collapsed, onCollapse }: Props) {
   const { user } = useAuth()
+  const manage = user?.role === 'ADMIN' || user?.role === 'STAFF'
+  const groups: { title: string; links: { to: string; label: string; icon: IconName; end?: boolean }[] }[] = [
+    { title: 'TỔNG QUAN', links: [{ to: '/dashboard', label: 'Tổng quan', icon: 'dashboard', end: true }] },
+    { title: 'QUẢN LÝ CƯ DÂN', links: [
+      ...(manage || user?.role === 'RESIDENT' ? [{ to: '/apartments', label: 'Căn hộ', icon: 'building' as const }] : []),
+      ...(manage ? [{ to: '/households', label: 'Hộ gia đình', icon: 'house' as const }, { to: '/residents', label: 'Nhân khẩu', icon: 'people' as const }, { to: '/residence-requests', label: 'Yêu cầu nhân khẩu', icon: 'requests' as const }] : []),
+      ...(user?.role === 'RESIDENT' ? [{ to: '/my-household', label: 'Hộ gia đình', icon: 'house' as const }, { to: '/my-requests', label: 'Yêu cầu của tôi', icon: 'requests' as const }] : []),
+    ] },
+    { title: 'QUẢN LÝ THU PHÍ', links: manage ? [{ to: '/fee-types', label: 'Danh mục khoản phí', icon: 'invoice' }, { to: '/fee-periods', label: 'Đợt thu phí', icon: 'calendar' }] : [] },
+    { title: 'TÀI KHOẢN & HỆ THỐNG', links: [...(manage ? [{ to: '/users', label: 'Quản lý tài khoản', icon: 'role' as const, end: true }] : []), { to: '/profile', label: 'Hồ sơ cá nhân', icon: 'profile', end: true }] },
+  ]
   return (
     <aside id="app-sidebar" className="app-sidebar" aria-label="Thanh điều hướng">
       <Link className="brand sidebar-brand" to="/dashboard" aria-label="BlueMoon — Tổng quan">
@@ -17,35 +28,13 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
           </svg>
         </span><span className="sidebar-label">BlueMoon</span>
       </Link>
-      <div className="sidebar-section sidebar-label">KHÔNG GIAN LÀM VIỆC</div>
       <nav aria-label="Điều hướng chính">
-        <Tooltip label="Tổng quan"><NavLink className="sidebar-link" to="/dashboard" end aria-label="Tổng quan">
-          <AppIcon name="dashboard" />
-          <span className="sidebar-label">Tổng quan</span>
-        </NavLink></Tooltip>
-        <Tooltip label="Hồ sơ cá nhân"><NavLink className="sidebar-link" to="/profile" end aria-label="Hồ sơ cá nhân">
-          <AppIcon name="profile" /><span className="sidebar-label">Hồ sơ cá nhân</span>
-        </NavLink></Tooltip>
-        {(user?.role === 'ADMIN' || user?.role === 'STAFF') && <Tooltip label="Quản lý tài khoản"><NavLink className="sidebar-link" to="/users" end aria-label="Quản lý tài khoản">
-          <AppIcon name="role" /><span className="sidebar-label">Quản lý tài khoản</span>
-        </NavLink></Tooltip>}
-        {(user?.role === 'ADMIN' || user?.role === 'STAFF' || user?.role === 'RESIDENT') &&
-          <Tooltip label="Căn hộ"><NavLink className="sidebar-link" to="/apartments" aria-label="Căn hộ">
-            <AppIcon name="building" /><span className="sidebar-label">Căn hộ</span>
-          </NavLink></Tooltip>}
-        {user?.role === 'RESIDENT' && <Tooltip label="Hộ gia đình"><NavLink className="sidebar-link" to="/my-household" aria-label="Hộ gia đình"><AppIcon name="house" /><span className="sidebar-label">Hộ gia đình</span></NavLink></Tooltip>}
-        {user?.role !== 'RESIDENT' && <>
-          <Tooltip label="Hộ gia đình"><NavLink className="sidebar-link" to="/households" aria-label="Hộ gia đình">
-            <AppIcon name="house" /><span className="sidebar-label">Hộ gia đình</span>
-          </NavLink></Tooltip>
-          <Tooltip label="Nhân khẩu"><NavLink className="sidebar-link" to="/residents" aria-label="Nhân khẩu">
-            <AppIcon name="people" /><span className="sidebar-label">Nhân khẩu</span>
-          </NavLink></Tooltip>
-        </>}
-        {(user?.role === 'ADMIN' || user?.role === 'STAFF' || user?.role === 'RESIDENT') &&
-          <Tooltip label={user?.role === 'RESIDENT' ? 'Yêu cầu của tôi' : 'Yêu cầu nhân khẩu'}><NavLink className="sidebar-link" to={user?.role === 'RESIDENT' ? '/my-requests' : '/residence-requests'} aria-label={user?.role === 'RESIDENT' ? 'Yêu cầu của tôi' : 'Yêu cầu nhân khẩu'}>
-            <AppIcon name="requests" /><span className="sidebar-label">{user?.role === 'RESIDENT' ? 'Yêu cầu của tôi' : 'Yêu cầu nhân khẩu'}</span>
-          </NavLink></Tooltip>}
+        {groups.filter(group => group.links.length).map(group => <div className="sidebar-group" key={group.title} role="group" aria-label={group.title}>
+          <h2 className="sidebar-section sidebar-label">{group.title}</h2>
+          {group.links.map(link => <Tooltip key={link.to} label={link.label}><NavLink className="sidebar-link" to={link.to} end={link.end} aria-label={link.label}>
+            <AppIcon name={link.icon} /><span className="sidebar-label">{link.label}</span>
+          </NavLink></Tooltip>)}
+        </div>)}
       </nav>
       <div className="sidebar-bottom">
         <p className="sidebar-label">BlueMoon<br /><span>Hệ thống quản lý nội bộ</span></p>

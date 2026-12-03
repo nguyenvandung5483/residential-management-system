@@ -8,11 +8,14 @@ export function pageTitle(pathname: string, dev = false): string {
     '/residents': 'Nhân khẩu', '/residence-requests': 'Yêu cầu nhân khẩu',
     '/my-household': 'Hộ gia đình', '/my-requests': 'Yêu cầu của tôi',
     '/403': 'Không có quyền',
+    '/fee-types': 'Danh mục khoản phí',
+    '/fee-periods': 'Đợt thu phí',
   }
   if (titles[path]) return titles[path]
   if (/^\/apartments\/[^/]+$/.test(path)) return 'Chi tiết căn hộ'
   if (/^\/households\/[^/]+$/.test(path)) return 'Chi tiết hộ gia đình'
   if (/^\/residents\/[^/]+$/.test(path)) return 'Chi tiết nhân khẩu'
+  if (/^\/fee-periods\/[^/]+$/.test(path)) return 'Chi tiết đợt thu'
   if (dev && path === '/dev/ui') return 'Mẫu giao diện'
   return 'Không tìm thấy trang'
 }

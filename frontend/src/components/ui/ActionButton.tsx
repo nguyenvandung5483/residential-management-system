@@ -17,6 +17,9 @@ const actions = {
   clearFilters: ['clearFilters', 'neutral'], refresh: ['refresh', 'neutral'], logout: ['logout', 'neutral'],
   settings: ['settings', 'neutral'], qr: ['qr', 'primary'], cash: ['cash', 'success'], invoice: ['invoice', 'primary'],
   addApartment: ['building', 'primary'], more: ['more', 'neutral'], back: ['back', 'neutral'], close: ['close', 'neutral'],
+  deactivate: ['pause', 'warning'], activate: ['play', 'success'],
+  closePeriod: ['lock', 'warning'], addPrice: ['plus', 'primary'],
+  editTime: ['calendarCog', 'primary'], removeFee: ['minusCircle', 'danger'],
 } satisfies Record<string, readonly [IconName, Tone]>
 export type ActionName = keyof typeof actions
 type Props = ComponentProps<typeof Button> & { action: ActionName; blockedReason?: string }
@@ -38,6 +41,9 @@ const labels: Record<ActionName, string> = {
   filter: 'Lọc', clearFilters: 'Xóa bộ lọc', refresh: 'Làm mới', logout: 'Đăng xuất', settings: 'Cài đặt',
   qr: 'Xem mã QR', cash: 'Thanh toán', invoice: 'Xem hóa đơn', addApartment: 'Thêm căn hộ', more: 'Thêm thao tác',
   back: 'Quay lại', close: 'Đóng hộp thoại',
+  deactivate: 'Ngừng sử dụng', activate: 'Kích hoạt lại',
+  closePeriod: 'Kết thúc đợt thu', addPrice: 'Bổ sung khoản phí',
+  editTime: 'Chỉnh sửa thời gian', removeFee: 'Loại bỏ khoản phí',
 }
 
 export function IconButton({ label: _label, title: _title, children, disabled, busy, className = '', to, tooltipLabel, ...props }: Props & { label: string; to?: string; tooltipLabel?: string }) {

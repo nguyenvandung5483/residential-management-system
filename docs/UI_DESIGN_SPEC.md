@@ -1,6 +1,18 @@
 # BlueMoon Modern — Đặc tả thiết kế UI/UX v1.0
 
-**Phiên bản:** 02/12/2026 · **Phạm vi:** React frontend · **Trạng thái:** thiết kế mục tiêu, chưa nghiệm thu.
+### Phase 10 — Đợt thu độc lập, giao diện gọn (V22)
+
+Sidebar 4 nhóm chữ in hoa 10px/màu xám: Tổng quan (Tổng quan); Quản lý cư dân (Căn hộ, Hộ gia đình, Nhân khẩu, Yêu cầu nhân khẩu); Quản lý thu phí (Danh mục khoản phí, Đợt thu phí); Tài khoản & hệ thống (Quản lý tài khoản, Hồ sơ cá nhân). Link cao tối thiểu 38px, khoảng cách 2px trong nhóm; giữ active/hover/tooltip, quyền từng link, route hộ/yêu cầu riêng của RESIDENT và thu gọn. Nhóm không có link được phép thì ẩn. Không có Cài đặt lịch thu phí.
+
+Chi tiết giữ tên/tháng/trạng thái/ngày tạo/mô tả ở tiêu đề, các nút sửa hoặc kết thúc ở góc phải. Chỉ hai card: **Thời gian thu phí**, **Danh sách khoản phí áp dụng**. Padding 18px, gap 14px, không lặp thông tin hoặc giải thích dài. Không có card Thông tin chung, Tính thử, Chốt lịch, ngày bắt đầu dự kiến, nhắc/đến thu hoặc chờ sau hạn.
+
+Thời gian chỉ bốn mốc: bắt đầu thực tế, hạn thanh toán, kết thúc dự kiến, kết thúc thực tế. Hiện mốc phù hợp trạng thái, thiếu mốc lịch sử dùng “—”, không suy diễn từ khóa giá. Form tạo bắt buộc nhập hạn/kết thúc; form thời gian riêng cho sửa cả hai khi chưa bắt đầu, chỉ kết thúc khi đang thu, readonly sau kết thúc. CalendarCog mở modal tại chỗ; lịch sử dùng nút History mở Modal/Table/Pagination, không có bảng thường trực. Lỗi/stale revision hiển thị trong modal.
+
+Bảng phí có tên, đơn giá kèm đ/m² và thao tác; bỏ mã phí, tổng đơn giá và cả cột thao tác khi readonly. Giá giữ định dạng Việt Nam và decimal string; không thay công thức, danh mục hoặc cách tính v1.0. Sửa metadata, thời gian, đơn giá là các modal độc lập, lưu xong cập nhật tại chỗ, giữ query/filter/page. Không điều hướng khi bấm Pencil/CalendarCog.
+
+Danh sách giữ 4 StatCard API thật, 7 cột và filter/sort/page; thay cột bắt đầu bằng **Hạn thanh toán**. Trạng thái vẫn suy OPEN+pricing_locked_at NULL (xám)/khác NULL (xanh dương)/CLOSED (xanh lá), không tạo mốc thực tế giả cho legacy. Sidebar CalendarDays; Eye/Pencil/CalendarCog đúng trạng thái; không có khóa/mở khóa giá thủ công. Bắt đầu thu thật chưa thuộc Phase 10 nên chưa hiển thị nút giả hoặc phát sinh nghĩa vụ thanh toán.
+
+**Phiên bản:** 03/12/2026 · **Phạm vi:** React frontend · **Trạng thái:** đặc tả chung; kết quả nghiệm thu từng module theo TIEN_DO.md.
 
 ## 1. Mục tiêu và thứ tự ưu tiên
 
@@ -51,10 +63,10 @@ Spacing theo bội số 4: 4/8/12/16/24/32. Card radius 12–16px; button/input 
 
 - Dùng duy nhất `lucide-react` cho icon chức năng. Package được chốt tại **1.86.0** trong package.json/lockfile, đã kiểm tra các named export thực tế; không dùng tên icon suy đoán, emoji hoặc thêm thư viện icon khác. Cách dùng theo [Lucide React](https://lucide.dev/guide/react/getting-started).
 - `components/ui/AppIcon.tsx` tập trung ánh xạ tên ngữ nghĩa → Lucide component bằng static imports. Các trang dùng AppIcon, không tự vẽ lại SVG chức năng. ApartmentIcon cũ chỉ là compatibility export sang AppIcon; logo BlueMoon và minh họa kiến trúc dashboard giữ SVG nguyên bản.
-- `ActionButton` dùng lại Button, tập trung icon và tone theo tác vụ. `IconButton` dành cho nút chỉ có icon, bắt buộc label, có title và Tooltip. Tận dụng RowActions hiện có để căn hàng/gap. Không thêm DropdownMenu khi ba thao tác hiện tại đã phù hợp; không xây chức năng mới chỉ để dùng icon.
+- `ActionButton` dùng lại Button, tập trung icon và tone theo tác vụ. `IconButton` dành cho nút chỉ có icon, bắt buộc label, có aria-label và Tooltip chung; không thêm HTML title. Tận dụng RowActions hiện có để căn hàng/gap. Không thêm DropdownMenu khi các thao tác hiện tại đã phù hợp; không xây chức năng mới chỉ để dùng icon.
 - Token trong `components/ui/icons.css`: sidebar 20px, button/row action 18px, StatCard 24px, stroke 1.8, nút icon 36×36px, radius 8px, gap 8px, hover/transition 150ms. Có focus outline, disabled giảm độ đậm và không kích hoạt; hỗ trợ reduced motion. Nút có chữ có thể rộng theo nội dung, chiều cao khoảng 36px.
 - Tone dùng palette hiện có: primary xanh dương; success xanh lá; warning cam; danger đỏ; neutral xám. Bổ sung đúng hai token permission `#7C3AED`/`#F5F3FF` cho phân quyền theo yêu cầu, không thay primary/logo hoặc bảng màu thương hiệu. Nền tác vụ nhạt, viền nhẹ; hover nhấn bằng viền trong.
-- Tooltip dùng Popover top layer, hiện khi hover hoặc focus, định vị theo viewport để không bị table/modal cắt; đặt trong dialog khi có. Escape ẩn tooltip, blur rời tác vụ sẽ đóng; aria-label luôn có trên nút và aria-describedby nối với tooltip đang mở. Tác vụ disabled có wrapper focus được để đọc lý do nhưng button vẫn disabled.
+- Tooltip dùng Popover top layer, hiện khi hover hoặc focus, định vị theo viewport để không bị table/modal cắt; đặt trong dialog khi có. Escape ẩn tooltip, blur rời tác vụ sẽ đóng; aria-label luôn có trên nút và aria-describedby nối với tooltip đang mở. Tooltip chỉ có tên chức năng. Chặn nghiệp vụ dùng blockedReason mở WarningDialog khi click; disabled chỉ dùng cho trạng thái không cần nhận click như đang xử lý.
 
 | Tác vụ | Icon Lucide | Tone |
 |---|---|---|
@@ -67,6 +79,7 @@ Spacing theo bội số 4: 4/8/12/16/24/32. Card radius 12–16px; button/input 
 | Xóa | Trash2 | Danger |
 | Phê duyệt / Từ chối | CircleCheck / CircleX | Success / Danger |
 | Hủy yêu cầu | CircleX | Neutral |
+| Ngừng sử dụng / Kích hoạt lại | CirclePause / CirclePlay | Warning / Success |
 | Lịch sử | History | Neutral |
 | Tìm kiếm / Bộ lọc / Xóa bộ lọc | Search / ListFilter / FilterX | Neutral |
 | Làm mới / Đăng xuất / Cài đặt | RefreshCw / LogOut / Settings | Neutral |
@@ -139,7 +152,7 @@ Danh sách: mã (định dạng từ ID nếu cần), loại, căn hộ, chủ h
 
 ### 5.7 Tài chính — `05-invoices.png`
 
-Loại phí, kỳ thu, đơn giá, phát hành hóa đơn, chi tiết, phiếu thu, đóng góp dùng cùng pattern bảng/form. Hóa đơn: chỉ số số hóa đơn đã/chưa trả và số tiền phải/đã/chưa thu theo phạm vi kỳ; lọc căn hộ, kỳ, trạng thái; bảng mã, căn, hộ, kỳ, tổng, trạng thái, thao tác. Giữ hóa đơn lịch sử đúng hộ cũ. Phí bắt buộc chỉ dịch vụ và quản lý theo diện tích cho v1.0.
+Loại phí, đợt thu phí, đơn giá, phát hành hóa đơn, chi tiết, phiếu thu, đóng góp dùng cùng pattern bảng/form. Hóa đơn: chỉ số số hóa đơn đã/chưa trả và số tiền phải/đã/chưa thu theo phạm vi kỳ; lọc căn hộ, kỳ, trạng thái; bảng mã, căn, hộ, kỳ, tổng, trạng thái, thao tác. Giữ hóa đơn lịch sử đúng hộ cũ. Phí bắt buộc chỉ dịch vụ và quản lý theo diện tích cho v1.0.
 
 Chi tiết hóa đơn: từng khoản, diện tích/đơn giá tại thời điểm phát hành, tổng, trạng thái, phiếu thu nếu có. Thanh toán đúng 100% một lần. QR: lấy số tiền/mã từ backend, hiển thị QR thật chỉ khi cấu hình hợp lệ, chờ xác nhận thực nhận, không cho đổi số tiền hoặc tự báo PAID. Thu tiền mặt: nhập tiền khách đưa, thiếu không cho xác nhận, thừa hiển thị tiền trả lại, phiếu thu đúng tổng hóa đơn. Không tạo thu trùng khi online/offline đồng thời. Đóng góp tự nguyện là luồng riêng, cho nhập số tiền và nhiều lần theo nghiệp vụ; không biến thành hóa đơn bắt buộc. Không tự mở rộng hoàn tiền/hủy hóa đơn/provider.
 
@@ -161,6 +174,11 @@ Không tạo bản sao hay ghi đè đặc tả nghiệp vụ. Đọc `BlueMoon_
 
 
 ### Tooltip và thao tác dạng icon
+
+
+Trang danh mục khoản phí `/fee-types` chỉ hiện với ADMIN/STAFF. Dùng PageHeader, DataTableCard, FilterBar, Table (DataTable hiện có), Badge (StatusBadge hiện có), RowActions, IconButton và Pagination; không tạo component bảng/badge tương đương. Sáu cột: mã, tên, mô tả, đơn vị đ/m²/tháng, trạng thái, thao tác. Dữ liệu/tổng dòng lấy từ API; mã SERVICE/MANAGEMENT là hai lựa chọn nghiệp vụ, không phải bản ghi mẫu. Không có đơn giá ở bảng hoặc form. Eye đọc lại chi tiết từ API; Pencil mở Modal form; CirclePause/CirclePlay mở ConfirmDialog. Lỗi validation hoặc nghiệp vụ hiển thị trong form/hộp thoại, không nằm trong tooltip.
+
+`Toast` dùng chung tại components/ui/Toast.tsx cho thông báo thành công: role status/aria-live polite, có nút đóng với aria-label/Tooltip, không tự biến mất trước khi người dùng đọc. Nền surface, viền trái success, màu chữ text, radius 12px; đặt cố định góc phải dưới, không gây tràn viewport mobile. Không tạo toast riêng cho từng trang.
 
 - Dùng `IconButton` và `Tooltip` chung; không thêm HTML `title` hay tooltip riêng. Tooltip chỉ ghi tên chức năng, không chứa tên, ID hoặc lý do chặn. Giữ `aria-label`.
 - Tooltip nền `#0F172A`, chữ trắng 12px, bo góc 8px, padding 6px 10px; delay 250ms, chuyển opacity 120ms (tôn trọng reduced motion). Ưu tiên phía trên, dùng portal và popover để tránh overflow; hỗ trợ hover, focus và Escape.

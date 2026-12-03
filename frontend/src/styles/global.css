@@ -30,6 +30,7 @@ button:disabled { cursor: wait; opacity: .65; }
 .ui-field { min-width: 0; }
 .ui-field label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 10px; }
 .ui-input-control { position: relative; }
+.ui-input-adornment { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--color-text-secondary); pointer-events: none; font-size: 13px; }
 .ui-input { width: 100%; min-width: 0; min-height: 48px; border: 1px solid #c6d3df; border-radius: 8px; background: #fff; color: #183048; font: inherit; padding: 12px 14px; }
 input[type='number'] { appearance: textfield; -moz-appearance: textfield; }
 input[type='number']::-webkit-inner-spin-button,
@@ -40,6 +41,7 @@ input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; marg
 .ui-hint { font-size: 12px; line-height: 1.7; color: #6b7f92; margin: 8px 0 0; }
 .ui-badge { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 6px; font-size: 12px; line-height: 1.4; white-space: nowrap; background: #edf3fa; color: #264d77; }
 .ui-badge--success { background: #eaf6ef; color: #26734a; }
+.ui-badge.ui-badge--info { background: #eff6ff; color: #2563eb; }
 .ui-badge--warning { background: #fff5dc; color: #805900; }
 .ui-badge--danger { background: #fff0eb; color: #a4452b; }
 .ui-page-state { padding: 32px 20px; text-align: center; }

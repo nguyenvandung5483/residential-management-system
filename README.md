@@ -101,6 +101,7 @@ Khởi động MySQL trước, rồi chạy từ gốc dự án:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/frontend.ps1 -Task build
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/frontend.ps1 -Task lint
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/frontend.ps1 -Task test:format
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backend.ps1 -Task build
 ```

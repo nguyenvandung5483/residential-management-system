@@ -1,0 +1,62 @@
+package com.bluemoon.modules.fee.entity;
+
+import com.bluemoon.modules.user.entity.UserAccount;
+import jakarta.persistence.*;
+import org.hibernate.annotations.CreationTimestamp;
+import java.time.Instant;
+import java.time.LocalDate;
+
+@Entity
+@Table(name = "fee_periods")
+public class FeePeriod {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    @Column(nullable = false, updatable = false, columnDefinition = "smallint")
+    private int year;
+    @Column(nullable = false, updatable = false, columnDefinition = "tinyint")
+    private int month;
+    @Column(nullable=false,length=150) private String name;
+    @Column(length=500) private String description;
+    @Enumerated(EnumType.STRING) @Column(nullable = false)
+    private FeePeriodStatus status = FeePeriodStatus.OPEN;
+    @Column(name = "pricing_locked_at")
+    private Instant pricingLockedAt;
+    @Column(name = "closed_at")
+    private Instant closedAt;
+    @Column(name = "collection_started_at")
+    private Instant collectionStartedAt;
+    @Column(name = "expected_end_date")
+    private LocalDate expectedEndDate;
+    @Column(name="due_date") private LocalDate dueDate;
+    @Column(name = "timing_revision", nullable = false)
+    private long timingRevision;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "created_by", nullable = false, updatable = false)
+    private UserAccount createdBy;
+    @CreationTimestamp @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    protected FeePeriod() {}
+    public FeePeriod(int year, int month, UserAccount createdBy) { this.year = year; this.month = month; this.createdBy = createdBy;this.name=defaultName(year,month); }
+    public static String defaultName(int year,int month) { return String.format(java.util.Locale.ROOT,"Thu phí chung cư tháng %02d/%04d",month,year); }
+    public void updateMetadata(String name,String description) { this.name=name;this.description=description; }
+    public String getName() { return name; }
+    public String getDescription() { return description; }
+    public void close(Instant now) { if (status == FeePeriodStatus.OPEN) { status = FeePeriodStatus.CLOSED; closedAt = now.truncatedTo(java.time.temporal.ChronoUnit.MICROS); } }
+    public void lockPricing(Instant now) { if (pricingLockedAt == null) pricingLockedAt = now.truncatedTo(java.time.temporal.ChronoUnit.MICROS); }
+    public void startCollection(Instant now) { if(collectionStartedAt==null) collectionStartedAt=now.truncatedTo(java.time.temporal.ChronoUnit.MICROS); }
+    public void initializeDates(LocalDate due,LocalDate end) { dueDate=due;expectedEndDate=end; }
+    public void changeDates(LocalDate due,LocalDate end) { dueDate=due;expectedEndDate=end;timingRevision++; }
+    public LocalDate getDueDate() { return dueDate; }
+    public Instant getCollectionStartedAt() { return collectionStartedAt; }
+    public LocalDate getExpectedEndDate() { return expectedEndDate; }
+    public long getTimingRevision() { return timingRevision; }
+    public Long getId() { return id; }
+    public int getYear() { return year; }
+    public int getMonth() { return month; }
+    public FeePeriodStatus getStatus() { return status; }
+    public Instant getPricingLockedAt() { return pricingLockedAt; }
+    public Instant getClosedAt() { return closedAt; }
+    public UserAccount getCreatedBy() { return createdBy; }
+    public Instant getCreatedAt() { return createdAt; }
+}

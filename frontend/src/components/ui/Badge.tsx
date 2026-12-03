@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
 
-export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'success' | 'warning' | 'danger' }) {
+export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'success' | 'warning' | 'danger' | 'info' }) {
   return <span className={`ui-badge ui-badge--${tone}`}>{children}</span>
 }

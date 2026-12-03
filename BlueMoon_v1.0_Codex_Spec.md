@@ -57,7 +57,7 @@ Chỉ sử dụng `ADMIN`, `STAFF`, `RESIDENT`. Không có role `OWNER`, `HOUSEH
 | Cập nhật dữ liệu nhân khẩu chính thức | Có | Có | Chỉ thông tin liên hệ được phép; thay đổi khác gửi yêu cầu |
 | Xét duyệt yêu cầu cư trú | Có | Có | Gửi/xem/hủy yêu cầu đang chờ của mình |
 | Thay đổi chủ hộ, xác nhận chuyển đi | Có | Có | Gửi yêu cầu |
-| Quản lý phí, kỳ thu, hóa đơn | Có | Có | Chỉ xem hóa đơn thuộc hộ mình và gắn với mình là chủ hộ chịu trách nhiệm; không xem hóa đơn của chủ hộ cũ |
+| Quản lý phí, đợt thu phí, hóa đơn | Có | Có | Chỉ xem hóa đơn thuộc hộ mình và gắn với mình là chủ hộ chịu trách nhiệm; không xem hóa đơn của chủ hộ cũ |
 | Tạo QR thanh toán | Có thể hỗ trợ | Có thể hỗ trợ | Hóa đơn chưa trả của hộ mình |
 | Xác nhận thu tiền mặt, đối soát | Có | Có | Không |
 | Tạo đợt đóng góp, xác nhận thu | Có | Có | Xem và đóng góp |
@@ -152,7 +152,7 @@ Trạng thái: `PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`. Chỉ cho chuyể
 
 Ghi `residence_events` cho chuyển đến/chuyển đi, thêm hoặc loại thành viên, cập nhật dữ liệu, chuyển hộ/căn hộ, đổi chủ hộ và ghi nhận/kết thúc đăng ký cư trú. Lưu ngày hiệu lực, lý do, người ghi nhận, snapshot trước/sau và đối tượng liên quan. Có thể tham chiếu yêu cầu nguồn. Lịch sử không sửa/xóa tùy ý. Không đưa mật khẩu, token hoặc thông tin bí mật vào JSON snapshot. Giới hạn quyền truy cập dữ liệu CCCD/ngày sinh và lịch sử.
 
-## 5. Khoản phí, kỳ thu, hóa đơn
+## 5. Khoản phí, đợt thu phí, hóa đơn
 
 ### NV09 — Loại phí bắt buộc
 
@@ -160,25 +160,39 @@ Ghi `residence_events` cho chuyển đến/chuyển đi, thêm hoặc loại th�
 - Cả hai tính theo diện tích m², theo tháng. Ban quản trị quản lý danh mục tên/mô tả/trạng thái sử dụng; ngừng dùng không xóa loại phí đã phát sinh hóa đơn.
 - Đơn giá quản lý ở đề từ 7.000 đ/m², dịch vụ dao động 2.500–16.500 đ/m²/tháng. Đây là thông tin mô tả đề, không hardcode đơn giá thực tế hay giới hạn pháp lý vào chương trình. Ban quản trị nhập đơn giá từng kỳ.
 
-### NV10 — Tạo kỳ thu
+### NV10 — Quản lý đợt thu phí (hoàn thiện 03/12/2026)
 
-- Một kỳ thu duy nhất cho mỗi cặp năm/tháng. Thiết lập từng loại phí và đơn giá dương. Mỗi loại phí chỉ có một đơn giá trong một kỳ.
-- Khi phát hành hóa đơn đầu tiên, khóa đơn giá của kỳ (`pricing_locked_at`). Đồng bộ phát hành và khóa giá trong transaction. Kỳ CLOSED không phát hành thêm, vẫn được thu hóa đơn cũ chưa trả.
-- Tên kỳ có thể hiển thị từ năm/tháng, không bắt buộc lưu thêm nếu không có nhu cầu đặt tên riêng.
+- Một đợt thu định kỳ duy nhất cho mỗi cặp năm/tháng. Tên bắt buộc tối đa 150 ký tự, mô tả tùy chọn tối đa 500 ký tự. Đề xuất “Thu phí chung cư tháng MM/YYYY”, giữ tên riêng người dùng đã nhập khi đổi tháng/năm trong form tạo. Không đổi tháng/năm sau tạo.
+- **Đã xác nhận bổ sung:** phải có cả MANAGEMENT và SERVICE trước khi bắt đầu thu. Trong bản cấu hình chưa bắt đầu, cho bổ sung/loại bỏ rồi bổ sung lại khoản phí; mỗi loại tối đa một lần, đơn giá dương DECIMAL/BigDecimal. Loại bỏ trong bản cấu hình không xóa danh mục và không miễn quy tắc đủ hai khoản. Boundary tích hợp từ chối thiếu khoản bắt buộc; Phase 10 không có thao tác bắt đầu thật.
+- Khi phát hành hóa đơn đầu tiên thành công, ghi thời điểm bắt đầu thu thực tế và khóa thông tin định danh, tháng/năm, danh sách khoản phí và đơn giá của kỳ (`pricing_locked_at`). Phát hành, khóa giá và ghi thời điểm bắt đầu phải cùng transaction; thất bại thì rollback. Không khóa toàn bộ thông tin: ngày kết thúc dự kiến vẫn được chỉnh khi OPEN theo NV10B. Kỳ CLOSED không phát hành thêm, vẫn được thu hóa đơn cũ chưa trả.
+- Trạng thái **hiển thị**: OPEN + pricing_locked_at NULL → Chưa bắt đầu (xám); OPEN + pricing_locked_at khác NULL → Đang thu phí (xanh dương); CLOSED → Đã kết thúc (xanh lá). Không thêm enum database. collection_started_at là mốc thực tế riêng; không tạo mốc giả cho dữ liệu khóa giá cũ hoặc đợt CLOSED chưa từng bắt đầu.
+- Chưa bắt đầu được sửa tên/mô tả, bổ sung/loại bỏ khoản phí và sửa đơn giá; đang thu khóa các cấu hình này, vẫn được sửa ngày kết thúc dự kiến; đã kết thúc chỉ đọc. Backend kiểm tra quyền ADMIN/STAFF và trạng thái với khóa giao dịch. RESIDENT không truy cập API quản trị.
+- Không cho kết thúc đợt chưa bắt đầu. Thao tác Kết thúc đợt thu chỉ khi đang thu và cần xác nhận; không tự CLOSED theo ngày kết thúc dự kiến. Dữ liệu CLOSED cũ chưa bắt đầu vẫn giữ nguyên, không mở lại hoặc thêm mốc phát hành giả.
+- Hiển thị thống nhất “Đợt thu phí”, “Tạo đợt thu”, “Chi tiết đợt thu”; giữ tên kỹ thuật fee_periods và route. Danh sách 7 cột: tên, phí quản lý, phí dịch vụ, hạn thanh toán, ngày kết thúc dự kiến, trạng thái, thao tác. API cung cấp dữ liệu theo lô và thống kê toàn bộ, không đếm trang hiện tại hoặc gọi từng dòng.
+- Phase 11 sẽ bổ sung thao tác Bắt đầu thu phí, khóa cấu hình/phát hành nguyên tử và gửi thông báo đến tài khoản chủ hộ chịu trách nhiệm. Phase 10 không có nút bắt đầu, khóa/mở khóa giá thủ công, scheduler, hóa đơn, thu tiền hoặc thông báo thật.
 
-### NV10A — Cài đặt lịch thu phí chung
+### NV10A — Thời gian độc lập của từng đợt thu (V22, thay thế quy tắc lịch chung)
 
-**Đã chốt bổ sung:** có phần Settings riêng để thay đổi linh hoạt ngày phát hành hóa đơn hằng tháng, hạn thanh toán và số ngày chờ trước khi đến căn hộ thu trực tiếp. Cấu hình dùng chung cho toàn chung cư, áp dụng cho tất cả căn hộ/hộ thuộc phạm vi thu phí; không cấu hình riêng từng hộ.
+- **Bỏ nghiệp vụ Settings lịch thu chung, chốt lịch và trạng thái chốt lịch.** Không có ngày bắt đầu dự kiến, ngày nhắc phí, ngày đến thu hoặc số ngày chờ trong cấu hình Phase 10. Không tự tính lại ngày từ tháng/năm hay cấu hình chung.
+- Khi tạo đợt, người quản trị nhập **hạn thanh toán** và **ngày kết thúc dự kiến**, đều bắt buộc. Ngày thuộc năm 1–9999, kết thúc dự kiến không trước hạn thanh toán. Tháng/năm đợt là kỳ kế toán; các ngày được chọn độc lập, có thể ở tháng khác, không có quy tắc kẹp ngày 29–31 hoặc hiệu lực tháng sau.
+- Chỉ giữ bốn mốc: `collection_started_at` (bắt đầu thực tế), `due_date` (hạn thanh toán), `expected_end_date` (kết thúc dự kiến), `closed_at` (kết thúc thực tế), đều nằm ở fee_periods. Tận dụng ba trường đã có, chỉ thêm due_date còn thiếu.
+- Trước bắt đầu: được sửa hạn thanh toán và ngày kết thúc dự kiến qua form thời gian riêng. Khi đang thu: hạn thanh toán giữ nguyên, chỉ sửa ngày kết thúc dự kiến; ngày mới không trước hạn thanh toán hoặc ngày bắt đầu thực tế theo Asia/Ho_Chi_Minh. Đã kết thúc: chỉ xem.
+- Không tự kết thúc theo hạn/ngày dự kiến. Xác nhận **Kết thúc đợt thu** mới ghi closed_at và CLOSED; không cho kết thúc đợt chưa bắt đầu. Hóa đơn/công nợ/lịch sử cũ không bị xóa hay thay người chịu trách nhiệm.
+- Mỗi lần sửa ngày có revision chống ghi đè và lịch sử ngày cũ/mới (cả hạn và kết thúc), người, thời điểm, lý do tùy chọn. Giao dịch sửa/bắt đầu/kết thúc khóa cùng dòng đợt. Không thay đổi khoản phí, đơn giá hoặc đợt khác. Cùng dữ liệu là no-op.
+- Migration chuyển hạn đã biết từ snapshot lịch cũ sang due_date, giữ nguyên toàn bộ bảng/giá/lịch sử cũ ở dạng lưu trữ. Không còn entity/API đọc ghi Settings hoặc snapshot trong nghiệp vụ mới. Bản ghi cũ thiếu hạn giữ NULL; đợt chưa bắt đầu có thể được người quản trị bổ sung rõ ràng. Đợt đang thu thiếu hạn lịch sử cần đối chiếu, không tự đặt hạn hoặc ngầm gia hạn. Không sửa các ngày lịch sử đang không nhất quán để ép qua constraint.
 
-- Sau hạn thanh toán, gửi thông báo nhắc những hóa đơn vẫn chưa thanh toán. Hết thời gian chờ đã cấu hình mà hóa đơn vẫn chưa trả thì đưa vào danh sách cần đến căn hộ thu trực tiếp. Khi thu phải kiểm tra lại trạng thái và tuân thủ luồng thu đủ tiền NV12B.
-- Việc thay đổi lịch không thay đổi số tiền, hộ chịu phí hoặc phiếu thu đã ghi nhận.
-- **Đã chốt:** thay đổi Settings chỉ áp dụng từ kỳ thu tiếp theo, đồng loạt cho tất cả căn hộ/hộ thuộc phạm vi thu phí. Kỳ hiện tại giữ nguyên lịch đã chốt; không cập nhật hồi tố hạn thanh toán hoặc lịch nhắc/thu trực tiếp của hóa đơn đã phát hành, kể cả hóa đơn còn UNPAID. Lưu lịch áp dụng theo từng kỳ để việc sửa Settings không làm thay đổi lịch của kỳ cũ.
-- **Cần xác nhận:** ngày chốt hộ chịu phí có trùng ngày phát hành không; quyền sửa Settings; kênh thông báo; cách xử lý ngày cấu hình không tồn tại trong tháng (ví dụ ngày 31).
+### NV10B — Giao diện và phạm vi tích hợp
+
+- Sidebar gồm 4 nhóm theo quyền: **TỔNG QUAN**, **QUẢN LÝ CƯ DÂN**, **QUẢN LÝ THU PHÍ**, **TÀI KHOẢN & HỆ THỐNG**. Không hiển thị nhóm rỗng hoặc chức năng ngoài quyền. Giữ route riêng của cư dân cho hộ và yêu cầu của mình, giữ thu gọn/sidebar mobile.
+- Tên, tháng/năm, trạng thái, ngày tạo, mô tả tích hợp ở tiêu đề. Chi tiết chỉ có hai card **Thời gian thu phí** và **Danh sách khoản phí áp dụng**; không có card thông tin chung hoặc công cụ tính thử. Lịch sử thời gian mở bằng nút/modal, không trình bày bảng dài thường trực.
+- Chỉnh sửa thông tin chung, thời gian và đơn giá là ba form riêng, mở ngay tại trang hiện tại. Sau lưu cập nhật dữ liệu và giữ nguyên tìm kiếm/lọc/phân trang. Nút sửa/kết thúc ở góc phải tiêu đề theo trạng thái. Bảng phí chỉ tên, giá kèm đơn vị và thao tác; khi không được sửa thì bỏ cả cột thao tác. Giữ hai loại phí v1.0 tính theo diện tích, không thêm cách tính hoặc loại phí mới.
+- Danh sách vẫn giữ thống kê, tìm/lọc/sort/page; cột thời gian là hạn thanh toán và kết thúc dự kiến mới nhất. Không hiện tổng đơn giá hoặc mốc dự kiến/nhắc/đến thu đã bỏ.
+- Phase 11 mới bổ sung **Bắt đầu thu** thật: ghi mốc thực tế một lần, khóa cấu hình, tạo nghĩa vụ/hóa đơn và thông báo cho tài khoản chịu trách nhiệm theo phạm vi dự án. Phase 10 chỉ chuẩn bị boundary giao dịch và hợp đồng hai ngày của đợt; không có endpoint bắt đầu giả, không tự gán pricing_locked_at, phát hành hoặc gửi thông báo. Nghiệp vụ mốc người chịu phí do luồng bắt đầu/phát hành quản lý, không còn ngày kế hoạch từ Settings.
 
 ### NV11 — Phát hành hóa đơn
 
-- Một căn hộ tối đa một hóa đơn trong một kỳ thu; hóa đơn gồm ít nhất một dòng chi tiết. Lưu cả căn hộ và hộ chịu trách nhiệm lúc phát hành; không chỉ dựa vào hộ hiện tại để đọc lịch sử.
-- Đơn giá lấy từ kỳ thu; diện tích từ căn hộ; thông tin người chịu trách nhiệm từ chủ hộ (HEAD), không lấy từ cột payer trên apartments.
+- Một căn hộ tối đa một hóa đơn trong một đợt thu phí; hóa đơn gồm ít nhất một dòng chi tiết. Lưu cả căn hộ và hộ chịu trách nhiệm lúc phát hành; không chỉ dựa vào hộ hiện tại để đọc lịch sử.
+- Đơn giá lấy từ đợt thu phí; diện tích từ căn hộ; thông tin người chịu trách nhiệm từ chủ hộ (HEAD), không lấy từ cột payer trên apartments.
 - `invoice_items.amount = ROUND(area_snapshot * unit_price_snapshot, 0)`; `invoices.total_amount = SUM(invoice_items.amount)`. Dùng BigDecimal/DECIMAL, quy tắc làm tròn thống nhất, không dùng float/double cho tiền. VND nguyên đồng.
 - Ví dụ: 80 m² × 5.000 = 400.000; 80 m² × 7.000 = 560.000; tổng 960.000 đồng.
 - Lưu snapshot mã căn hộ, diện tích/đơn giá và tên khoản phí, tên chủ hộ tại thời điểm phát hành (để lịch sử không đổi khi chủ hộ hoặc dữ liệu hiện tại thay đổi). Không cần snapshot địa chỉ người nộp. Không sửa số tiền hóa đơn đã phát hành một cách tùy ý.
@@ -252,7 +266,7 @@ Căn hộ theo mã/tầng/tình trạng cư trú; hộ theo tên chủ hộ/căn
 | `residence_events` | Lịch sử biến động | Giữ, mở rộng loại sự kiện |
 | `residence_registrations` | Thường trú/tạm trú/tạm vắng | Đổi tên từ temporary_registrations, mở rộng enum |
 | `fee_types` | Loại phí bắt buộc | Giữ |
-| `fee_periods` | Kỳ thu tháng | Giữ |
+| `fee_periods` | Đợt thu phí tháng | Giữ |
 | `period_fee_items` | Đơn giá theo kỳ | Giữ |
 | `invoices` | Hóa đơn | Gắn hộ lịch sử, bỏ snapshot địa chỉ |
 | `invoice_items` | Chi tiết hóa đơn | Giữ công thức và snapshot |
@@ -320,7 +334,7 @@ Kiểu các ID/FK là BIGINT; request_data NN, người gửi NN. `event_type` g
 | `invoices` | id; invoice_no VARCHAR(40); apartment_id; household_id; fee_period_id; apartment_code_snapshot VARCHAR(32); apartment_area_snapshot DECIMAL(10,2); payer_name_snapshot VARCHAR(120); payer_phone_snapshot VARCHAR(20) nếu cần; total_amount DECIMAL(18,0); status ENUM('UNPAID','PAID'); issued_by; issued_at | invoice_no UQ; UQ(apartment_id,fee_period_id); UQ(id,total_amount) cho FK ghép; total > 0; hộ phải thuộc căn hộ; FK users/hộ/căn hộ/kỳ |
 | `invoice_items` | id; invoice_id; fee_type_id; fee_name_snapshot VARCHAR(120); unit_snapshot VARCHAR(32); area_snapshot DECIMAL(10,2); unit_price_snapshot DECIMAL(15,2); amount DECIMAL(18,0) | FK; UQ(invoice_id,fee_type_id); diện tích/đơn giá/thành tiền > 0; CHECK amount = ROUND(area_snapshot*unit_price_snapshot,0) |
 
-Đề xuất bỏ `household_name_snapshot` khi hộ không có name riêng, giữ `payer_name_snapshot` để lưu tên chủ hộ lúc phát hành; bỏ `payer_address_snapshot`. Cân nhắc bỏ `payer_phone_snapshot`, `fee_periods.name`, hoặc các snapshot lặp lại nếu không dùng trong chứng từ, nhưng không đánh mất dữ liệu lịch sử cần thiết. Giữ trạng thái hóa đơn UNPAID/PAID vì đã thống nhất luồng cập nhật. Không tự thay thành trạng thái suy ra nếu gây đổi API đang dùng. Tổng hóa đơn là ràng buộc liên bảng phải đảm bảo trong Service. Có thể dùng FK ghép (household_id, apartment_id) nếu có unique key tương ứng và phù hợp lịch sử. Index kỳ thu/status, hộ/kỳ, căn hộ/kỳ.
+Đề xuất bỏ `household_name_snapshot` khi hộ không có name riêng, giữ `payer_name_snapshot` để lưu tên chủ hộ lúc phát hành; bỏ `payer_address_snapshot`. Cân nhắc bỏ `payer_phone_snapshot`, `fee_periods.name`, hoặc các snapshot lặp lại nếu không dùng trong chứng từ, nhưng không đánh mất dữ liệu lịch sử cần thiết. Giữ trạng thái hóa đơn UNPAID/PAID vì đã thống nhất luồng cập nhật. Không tự thay thành trạng thái suy ra nếu gây đổi API đang dùng. Tổng hóa đơn là ràng buộc liên bảng phải đảm bảo trong Service. Có thể dùng FK ghép (household_id, apartment_id) nếu có unique key tương ứng và phù hợp lịch sử. Index đợt thu phí/status, hộ/kỳ, căn hộ/kỳ.
 
 ### 8.5 Đóng góp, phiếu thu, thanh toán QR
 
@@ -439,7 +453,7 @@ Không coi các mặc định trên là yêu cầu nguyên văn từ đề bài.
 
 1. Rà soát repository và tạo kế hoạch migration; thống nhất role, liên kết hộ–tài khoản, bỏ thuộc tính đã chốt, xử lý dữ liệu cũ trước khi áp constraint mới. Không tự suy ra move_in_date hoặc HEAD nếu thiếu bằng chứng; xuất danh sách cần xác nhận.
 2. Hoàn thiện authentication/authorization và APIs quản lý căn hộ, tiếp nhận chủ hộ, nhân khẩu, yêu cầu, lịch sử, thường trú/tạm trú/tạm vắng. Kiểm thử quyền và vòng đời cư trú.
-3. Hoàn thiện loại phí, kỳ thu, khóa giá, phát hành hóa đơn và snapshot; kiểm thử số tiền và idempotency.
+3. Hoàn thiện loại phí, đợt thu phí, khóa giá, phát hành hóa đơn và snapshot; kiểm thử số tiền và idempotency.
 4. Hoàn thiện thu tiền mặt, service thanh toán nguyên tử dùng chung; xây adapter QR, callback xác minh, đối soát sai số/trùng; cấu hình mock/sandbox khi chưa có provider thật.
 5. Hoàn thiện đóng góp tự nguyện, tra cứu, thống kê; rà soát UI theo từng role và trạng thái lỗi.
 6. Cập nhật ERD (DBML/Mermaid), README, cấu hình mẫu không có secrets, hướng dẫn chạy/migration, các bài test và báo cáo kết quả.

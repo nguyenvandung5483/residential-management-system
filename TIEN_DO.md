@@ -1,8 +1,72 @@
 # Tiến độ và phân chia công việc BlueMoon v1.0
 
-Cập nhật: **02/12/2026**. Đây là **file duy nhất theo dõi tiến độ, phase và phân công**. Nghiệp vụ theo [spec](BlueMoon_v1.0_Codex_Spec.md); API theo [docs/API.md](docs/API.md); bằng chứng kiểm thử theo [docs/TESTING.md](docs/TESTING.md). Không tạo lại checklist phase trong các file đó.
+Cập nhật: **03/12/2026**. Đây là **file duy nhất theo dõi tiến độ, phase và phân công**. Nghiệp vụ theo [spec](BlueMoon_v1.0_Codex_Spec.md); API theo [docs/API.md](docs/API.md); bằng chứng kiểm thử theo [docs/TESTING.md](docs/TESTING.md). Không tạo lại checklist phase trong các file đó.
 
 ## 1. Hiện đang ở đâu?
+
+**Phase 10 — đơn giản hóa theo đợt độc lập, V22 (03/12/2026): đã triển khai và kiểm chứng phạm vi.** Sidebar chia 4 nhóm theo quyền, giảm khoảng cách, giữ thu gọn/mobile. Bỏ Settings, chốt lịch, tính thử và các mốc kế hoạch/nhắc/đến thu/chờ khỏi frontend, API và nghiệp vụ backend. Bảng lịch/Settings cũ chỉ lưu trữ; không xóa lịch sử hoặc sửa migration đã áp dụng.
+
+- Đợt mới nhập hạn thanh toán/ngày kết thúc dự kiến bắt buộc. Trước bắt đầu được sửa cả hai; đang thu chỉ sửa kết thúc; đã kết thúc readonly. Chỉ 4 mốc thời gian, không tự đóng theo hạn. V22/B22 thêm due_date và audit hạn, copy hạn có thật từ snapshot cũ; thiếu dữ liệu không tự điền. Active legacy thiếu hạn cần đối chiếu trước khi chỉnh, không ngầm gia hạn.
+- Chi tiết chỉ 2 card, metadata ở tiêu đề; nút sửa/kết thúc trên góc phải, lịch sử mở modal. Bảng phí bỏ mã, bỏ cả cột thao tác khi readonly, giá kèm đơn vị. Modal metadata/thời gian/giá tách riêng, sửa ngay tại danh sách/chi tiết và giữ query/filter/page. Danh sách giữ 4 thống kê/7 cột, thay thời gian bắt đầu dự kiến bằng hạn thanh toán.
+- Kiểm chứng: **57/57 backend**, **1 migration V21 → V22/B22 mới** thực chạy (trong nhóm 13 test qua), **59/59 Chrome/API thật** ở 1440/1024/768/390px. Có bảo toàn archive/audit/legacy thiếu hoặc ngày không nhất quán, ngày độc lập qua tháng, quyền/CSRF, retired endpoints 404, concurrent edit/end và rollback. Build/lint/log tại docs/TESTING.md.
+- Bắt đầu thu thật, phát sinh nghĩa vụ/hóa đơn và thông báo vẫn thuộc Phase 11. Không thêm nút bắt đầu giả hoặc endpoint đổi trạng thái để mô phỏng tài chính. Database ứng dụng lỗi V17 và fixture cư trú cũ vẫn tách riêng; chưa nâng DB ứng dụng hoặc sửa Phase 8.
+
+Các báo cáo V21 trở về trước bên dưới là lịch sử, không phải quy tắc Settings/lịch đang áp dụng:
+
+**Hoàn thiện Phase 10 — Đợt thu phí, V21 (03/12/2026): đã triển khai phạm vi cấu hình, dừng trước Phase 11.** Thống nhất thuật ngữ hiển thị, CalendarDays trên sidebar, 4 StatCard lấy toàn bộ dữ liệu, bảng đúng 7 cột và API list lấy giá/lịch theo lô. Bổ sung tên bắt buộc/mô tả, form tạo/sửa giữ tên riêng, loại bỏ rồi thêm lại khoản phí trước bắt đầu, tính thử tiền chính xác theo diện tích và định dạng Việt Nam. Giữ nguyên route/entity/API cũ; chỉ bổ sung API cần thiết.
+
+- **Đã xác nhận:** phải đủ cả MANAGEMENT và SERVICE trước khi bắt đầu. Có thể cấu hình dở/loại bỏ trong bản nháp nhưng boundary tích hợp chặn thiếu khoản. Chưa có nút bắt đầu thật hoặc khóa giá thủ công. Không cho kết thúc đợt Chưa bắt đầu; chỉ đợt đang thu được kết thúc bằng xác nhận. OPEN + pricing_locked_at quyết định trạng thái hiển thị, không suy từ mốc thực tế còn thiếu; CLOSED cũ không có bắt đầu được giữ nguyên.
+- **Quy tắc thời gian mới thay thế mốc V20:** ngày kết thúc dự kiến không trước ngày bắt đầu dự kiến/thực tế **hoặc hạn thanh toán**. CalendarCog sửa ngày hiện tại/mới/lý do, giữ audit và các lịch/giá khác, không gia hạn thanh toán hoặc tự CLOSED. Settings ADMIN sửa/STAFF xem chỉ áp dụng tương lai; không ghi đè snapshot.
+- V21/B21: fee_periods.name VARCHAR(150) bắt buộc, description VARCHAR(500) tùy chọn; backfill tên “Thu phí chung cư tháng MM/YYYY”. period_fee_items.applicable phân biệt chưa cấu hình/đã loại; không xóa danh mục hoặc seed giá/mốc thực tế. Giữ nguyên **20 migration cũ**, kiểm tra 16 refs local/tracking không có V21 đã tồn tại; không khẳng định các remote chưa fetch. Database ứng dụng lỗi Flyway V17 vẫn chưa nâng; chỉ kiểm chứng trên DB thử riêng.
+- Kiểm chứng hiện tại: **72/72 backend**, **1/1 migration V20 → V21 và B21 mới**, **94/94 UI/API thật + 12/12 trạng thái/tooltip chỉ đọc**. Có kiểm tra truy vấn <=5 cho list 12 đợt có đủ giá/lịch, thống kê vượt trang, legacy CLOSED/thiếu actualStartedAt, tính thử 80m² = 960.000đ, quyền, state/lock/race/rollback. Bằng chứng/build/lint và giới hạn full verify tại docs/TESTING.md; các mốc kiểm thử V18–V20 bên dưới là lịch sử.
+
+Các báo cáo trước khi hoàn thiện V21:
+
+**Bổ sung Phase 10 — thời gian đợt thu (03/12/2026): đã triển khai và kiểm tra.** V20/B20 thêm expected_end_date, collection_started_at và timing_revision trên kỳ; bảng fee_period_timing_changes lưu người/thời điểm/ngày cũ-mới/lý do. Giữ nguyên V1–V19 và snapshot cũ, không suy diễn thời điểm bắt đầu từ khóa giá hoặc backfill ngày kết thúc. Dùng issue_date làm bắt đầu dự kiến, closed_at làm kết thúc thực tế; hạn thanh toán/chờ/đến thu dùng lịch hiện có, không tạo trường trùng.
+
+- Chi tiết đợt thu có **Chỉnh sửa thời gian** (Pencil), chỉ sửa ngày kết thúc dự kiến trước/khi đang thu, xem lịch sử và **Kết thúc đợt thu** có xác nhận. OPEN đã bắt đầu vẫn sửa thời gian; CLOSED chặn cả FE/BE. Ngày kết thúc chỉ là mốc quản lý, không tự CLOSED; không đụng giá/lịch thanh toán/Settings hoặc kỳ khác.
+- **45/45 test backend và migration V19 → V20/B20 qua**, **37/37 Chrome/API thật** tại 1440/768/390px qua, frontend build/lint và backend executable JAR package qua. Dữ liệu trạng thái bắt đầu trong bài UI được seed riêng; backend kiểm tra boundary phát hành/rollback/idempotent nhưng chưa có hóa đơn Phase 11 thật. Bằng chứng tại docs/TESTING.md, `.local/period-timing-regression.log` và `.local/timing-ui-results.json`.
+- Boundary Phase 11 chuẩn bị ghi collection_started_at một lần trong transaction phát hành đầu tiên, rollback cùng pricing_locked_at nếu thất bại. Chưa triển khai phát hành, thanh toán, gửi thông báo hoặc gia hạn; thay hạn thanh toán cần xác nhận nghiệp vụ và đồng bộ UNPAID/nhắc/đến thu/thông báo ở Phase 11. Lỗi DB ứng dụng Flyway V17 và fixture cư trú cũ vẫn tách riêng, chưa nâng DB ứng dụng.
+
+Mốc hoàn thành Settings trước khi bổ sung V20:
+
+**Phase 10 — hoàn thành phạm vi P10.01–P10.06 (03/12/2026), dừng trước Phase 11.** Đã chốt ba quy tắc còn mở với người dùng: ADMIN sửa Settings/STAFF xem, hạn cùng tháng và ngày thiếu lấy cuối tháng/chờ sau hạn, thông báo IN_APP và chốt hộ vào ngày phát hành. V19/B19 bổ sung phiên bản lịch append-only, singleton revision/lock và snapshot lịch từng kỳ. Trang `/billing-settings` cùng phần lịch tại chi tiết kỳ dùng API thật; lịch cũ không đổi khi sửa Settings, không chốt thêm khi kỳ đóng/giá khóa, bản xem trước cũ bị từ chối.
+
+- Kiểm chứng: **57/57** test hồi quy tài chính, **1/1 migration V18 → V19/B19** thực chạy, **43/43 Chrome/API thật** về Settings/lịch/quyền/loading/error và 4 kích thước màn hình; backend executable JAR package, frontend build/lint và test đơn giá **3/3 qua**. Chi tiết tại docs/TESTING.md.
+- P10.05 hoàn thành **hợp đồng**, DTO/kênh/mốc ngày và boundary MANDATORY kết hợp lịch chốt/khóa giá; chưa tạo hóa đơn, gửi nhắc hoặc danh sách thu thực tế. P11.09 triển khai chống nhắc trùng, loại UNPAID đã trả và kiểm tra lại lúc thu trên hóa đơn thật; các test Phase 10 không thay thế nghiệm thu Phase 11.
+- Database ứng dụng đang có lỗi Flyway V17 và bảng tạo ngoài migration đã báo trước: **chưa nâng database ứng dụng**, không xóa dữ liệu/repair history. Kết quả migration và giao diện dùng database thử nghiệm riêng. Lỗi verify toàn dự án ở fixture cư trú cũ được báo riêng, không coi toàn bộ dự án đã xanh.
+- Full verify chạy lại: 184 test, 156 qua, 20 failure/4 error ở ba lớp fixture cư trú cũ, 4 migration opt-in skip. Migration lịch chạy riêng qua 1/1; nhóm tài chính không phát sinh lỗi. Không sửa các fixture/nghiệp vụ Phase 8 ở lần này.
+
+Các mốc 10A/10B dưới đây là lịch sử trước khi hoàn thành Settings:
+
+**Phase 10B — hoàn thiện frontend P10.02 (03/12/2026): đã triển khai và kiểm tra, dừng trước Settings/Phase 11.** Trang `/fee-periods` và `/fee-periods/:id` dành ADMIN/STAFF: tạo kỳ, tìm/lọc năm/tháng/trạng thái, sắp xếp/phân trang API thật, xem chi tiết, thêm/sửa đơn giá và xác nhận đóng kỳ. Tái sử dụng component BlueMoon Modern; trạng thái OPEN/CLOSED hiển thị độc lập với đã/chưa khóa giá. Kỳ đóng/giá khóa/phí ngừng dùng vẫn nhận click để mở WarningDialog, không gửi thay đổi dữ liệu; không có nút khóa/mở khóa giá thủ công.
+
+- Chrome + API Spring Boot/MySQL thật: **92/92 kiểm tra qua** ở 5 viewport 1920/1440/1366/768/390px. Có dữ liệu nhiều kỳ tạo qua API thật để kiểm tra phân trang; kiểm tra giá tối đa giữ đủ chữ số, lỗi bắt buộc/trùng kỳ, thêm/sửa giá, hủy/đóng kỳ, giá khóa OPEN, form cũ sau khi request khác đóng kỳ bị backend từ chối, phí ngừng dùng, loading/error/retry và chặn RESIDENT cả trang/API.
+- Frontend build/lint qua; **3/3 test xử lý đơn giá qua**. Đơn giá luôn là chuỗi thập phân, nhập dấu phẩy hoặc chấm với tối đa 2 số lẻ; không Number/float hoặc tự làm tròn tiền. Hai route kỳ thu tải theo nhu cầu để giữ bundle chính dưới 500kB; không tăng ngưỡng cảnh báo để che vấn đề.
+- Chỉ dùng backend V18 đã kiểm chứng ở 10A; không sửa API/schema/backend, không đụng Phase 8. E2E dùng database mới riêng `bluemoon_periodui_*_test`; không áp V18 hoặc restart backend trên database ứng dụng. Fixture giá khóa được chuẩn bị riêng bằng SQL trong schema test vì không có API khóa thủ công, các thao tác quản trị và dữ liệu danh sách dùng API thật.
+- **P10.02 hoàn thành phần quản trị DB/BE/FE hiện có**, không coi là đã triển khai thanh toán: hợp đồng CLOSED vẫn thu hóa đơn cũ sẽ được tích hợp/kiểm thử ở Phase 11 khi có hóa đơn. P10.03–P10.06 và toàn bộ Phase 10 chưa hoàn tất. Lỗi verify cư trú cũ của 10A còn nguyên, không tuyên bố verify toàn dự án đạt. Bằng chứng tại docs/TESTING.md và `.local/period-ui-results.json`/ảnh giao diện (không commit artifact).
+
+**Phase 10A — P10.01 và Backend P10.02 (03/12/2026): đã triển khai và kiểm chứng phạm vi, dừng trước frontend/Settings/Phase 11.** V18 thêm fee_periods và period_fee_items theo spec; baseline mới B18, giữ nguyên snapshot B17. Kỳ duy nhất năm/tháng, giá dương DECIMAL(15,2)/BigDecimal, unique kỳ/loại phí, FK RESTRICT và CHECK; không lưu tên kỳ/loại phí suy ra, không seed đơn giá. API ADMIN/STAFF tạo/tìm/lọc/sắp xếp/phân trang/chi tiết kỳ, thêm/sửa đơn giá, đóng kỳ; RESIDENT bị chặn tại backend.
+
+- Đã kiểm tra **66/66 test** liên quan trên MySQL 8.4, không skip: 14 API kỳ thu, 12 transaction/concurrency kỳ thu, 1 migration V17→V18/B18, cùng hồi quy danh mục phí/migration V17 và security/schema guards. V18 đã áp vào database test; **chưa chạy trên database ứng dụng**. Migration cộng thêm giữ nguyên dữ liệu/cấu trúc cũ, không reset database.
+- Khóa dòng kỳ chung cho sửa giá/đóng kỳ/khóa giá; kiểm tra lại phí active và refresh current locking reads chống entity cache/snapshot REPEATABLE READ cũ. Service nội bộ FeePeriodPricingService.lockForIssuance dùng MANDATORY: bắt buộc transaction của caller, khóa giá một lần, lỗi phát hành giả lập rollback cả pricing_locked_at. Không có endpoint khóa/mở khóa giá thủ công và chưa tạo hóa đơn/thanh toán.
+- `scripts/backend.ps1 -Task build` / Maven verify: **167 test: 140 qua, 20 failure, 4 error, 3 skip**. 24 lỗi vẫn nằm ở fixture cư trú V16 đã ghi ở 9A; không sửa module/test cư trú. Ba skip là các test migration opt-in khi không đặt URL schema mới; migration phí và kỳ thu đã chạy riêng trong lượt 66 test và qua. Không tuyên bố toàn bộ verify đạt.
+- Maven `-DskipTests package`: **BUILD SUCCESS**, JAR đã có controller/service kỳ thu và B17/B18/V18. Đã dừng riêng backend fixture Phase 9B do Codex mở để giải phóng JAR đang bị Windows giữ; backend ứng dụng không được khởi động lại/nâng database trong đợt này. Bằng chứng và hợp đồng tại docs/TESTING.md, docs/API.md và database/README.md.
+- **Tại mốc 10A:** P10.01 hoàn thành DB/BE; P10.02 còn frontend (đã tiếp tục ở 10B phía trên). Hợp đồng CLOSED không cản thu hóa đơn cũ dành cho Phase 11, chưa kiểm thử thanh toán chưa tồn tại. Không thực hiện Settings P10.03–P10.05, task Phase 11 hoặc thay đổi Phase 8.
+
+**Phase 9B — P09.03/P09.04 (03/12/2026): hoàn tất triển khai và kiểm tra danh mục phí, chờ nghiệm thu tổng thể.** Trang `/fee-types` và menu chỉ dành ADMIN/STAFF, dùng component BlueMoon Modern chung; sáu cột theo yêu cầu, tìm kiếm/lọc trạng thái/phân trang từ API, form thêm/sửa, chi tiết, xác nhận ngừng dùng/kích hoạt lại và Toast. Không có trường đơn giá, DELETE, loại phí ngoài SERVICE/MANAGEMENT; không làm Phase 10 hay sửa module cư trú.
+
+- Frontend production build và ESLint toàn bộ src đạt (0 warning); 6 test format và 6 test intake đạt. Thêm ESLint/TypeScript ESLint vì repo trước đó chưa có lint; scripts/frontend.ps1 hỗ trợ lint. Dùng Node portable 22.23.5 của dự án.
+- Chrome + API Spring Boot/MySQL thật: **70 kiểm tra đạt** trên database riêng `bluemoon_fee9b_*_test` và browser context riêng, không dùng response giả. Bao gồm trùng mã/tên, thiếu bắt buộc, thêm/sửa, hai trạng thái, xác nhận/hủy/lỗi không đổi dữ liệu, tìm/lọc/phân trang, loading/error/retry, hover/focus tooltip, ADMIN/STAFF, RESIDENT bị chặn cả trang/API; kiểm tra trực quan ở 1920/1440/1366/768/390px. Chỉ mô phỏng độ trễ/mất mạng để kiểm tra trạng thái, không giả bản ghi phí.
+- Backend regression liên quan: **38/38 test qua** (FeeTypeIntegrationTest, FeeTypeConcurrencyTest, SchemaResourceTest, AccountSessionFilterTest, TestDatabaseGuardTest). Không thay schema/API/backend trong 9B. Kết quả verify toàn dự án ở 9A vẫn còn 24 lỗi fixture cư trú như ghi bên dưới; không sửa ngoài phạm vi. **Chưa đánh dấu nghiệm thu toàn bộ Phase 9 hoàn tất khi verify chung còn đỏ**; P09.01–P09.04 đã thực hiện và kiểm chứng phạm vi danh mục phí. Không tự chuyển Phase 10.
+- Chưa áp migration vào database ứng dụng hoặc thay backend đang chạy của người dùng. Cần chạy backend từ mã nguồn mới để Flyway V17 và API danh mục phí sẵn sàng trên môi trường ứng dụng. Bằng chứng và cách chạy E2E tại docs/TESTING.md; file kết quả/screenshot trong `.local/` không commit.
+
+**Phase 9A — P09.01/P09.02 (03/12/2026): đã triển khai, chờ chủ dự án kiểm tra.** V17 thêm `fee_types` chỉ SERVICE/MANAGEMENT, BY_AREA theo m²/tháng, unique mã/tên, mô tả tùy chọn và active; không seed hay lưu đơn giá. Backend có POST/PUT/GET danh sách–chi tiết/PATCH status, kiểm tra ADMIN/STAFF tại security và service, CSRF, khóa khi ghi và unique chống tạo trùng đồng thời. Không cung cấp DELETE; mã/cách tính cố định sau tạo. Chưa làm UI, kỳ thu, đơn giá hoặc hóa đơn, không sửa module cư trú Phase 8.
+
+- Kiểm chứng MySQL 8.4: API 12 test, đồng thời 2 test, schema đóng gói 1 test đều qua; migration riêng 1 test qua trên hai schema test mới (V16 → V17 giữ dữ liệu/cột cũ và baseline B17 có cùng cấu trúc/khóa). V17 đã áp dụng vào database test; **chưa áp dụng database ứng dụng**.
+- `scripts/backend.ps1 -Task build` (Maven verify) chạy 140 test: **114 qua, 20 failure, 4 error, 2 skip**. Các lỗi thuộc `HouseholdContactIntegrationTest` (11), `HouseholdResidentIntegrationTest` (9), `ApartmentIntegrationTest` (4): fixture thiếu/sai CCCD theo V16. Giữ nguyên các test/module cư trú theo phạm vi; chưa thể báo toàn bộ backend verify đạt. Hai skip là ContactMigrationTest/FeeTypeMigrationTest do chưa cấu hình schema mới cho lượt chạy toàn bộ; FeeTypeMigrationTest đã được chạy riêng đầy đủ và qua.
+- Biên dịch và đóng gói JAR bằng Maven `-DskipTests package` thành công; đây không thay thế kết quả verify. Quyền, payload, migration và hợp đồng FK cho Phase 10 cập nhật tại docs/API.md, database/README.md; bằng chứng tại docs/TESTING.md và `.local/fee9a-*.log` (không commit log).
+- Điểm dừng tại thời điểm 9A: chủ dự án kiểm tra DB/BE; UI/QA tiếp tục ở 9B ghi phía trên. Không tự chuyển Phase 10 hoặc xử lý lỗi cư trú ngoài phạm vi.
 
 **Đợt hiện tại — BlueMoon Modern, UI-0 (02/12/2026): READY_FOR_REVIEW.** Đã khảo sát frontend và lập kế hoạch theo mã nguồn; chỉ cập nhật tài liệu, chưa triển khai redesign. Xem [kế hoạch UI](docs/UI_IMPLEMENTATION_PLAN.md) và mục **BlueMoon Modern — UI-0** cuối file này. Chờ chủ dự án duyệt; chưa chuyển UI-1. Các ghi nhận Phase nghiệp vụ dưới đây giữ làm lịch sử, không phải kết quả kiểm thử mới của UI-0. Cập nhật tiếp nhận ngày 02/12 và V16 ở cuối spec có ưu tiên hơn mô tả V15 cũ về CCCD/tái tiếp nhận; docs/TESTING.md đã ghi V16 áp dụng local thành công, UI-0 không tự kiểm tra hoặc nâng database.
 
@@ -87,8 +151,8 @@ Giữ khung **16 phase** để tiếp nối cách gọi trước đây. Trạng 
 | 6 | Căn hộ độc lập | Đã hoàn tất P06.01–P06.06; chờ chủ dự án nghiệm thu | Hợp đồng quyền của 5 |
 | 7 | Tiếp nhận, hộ, nhân khẩu và vòng đời cư trú | Đã làm P07.02a; chờ chủ dự án kiểm tra trước phần tiếp theo | Chốt thiết kế P07.01; tích hợp 5–6 |
 | 8 | Yêu cầu, đăng ký và lịch sử cư trú | Có UPDATE_RESIDENT; còn phần lớn nghiệp vụ | 7 |
-| 9 | Danh mục khoản phí | Chưa triển khai | Hợp đồng quyền của 5; có thể song song 7–8 |
-| 10 | Kỳ thu, giá và Settings lịch thu | Chưa triển khai | 9 |
+| 9 | Danh mục khoản phí | P09.01–P09.04 đã triển khai/kiểm tra; chờ nghiệm thu tổng thể | 70 E2E API thật, 38 backend regression, build/lint qua; verify chung còn lỗi cư trú V16 |
+| 10 | Đợt thu, giá và thời gian độc lập | Hoàn thành P10.01–P10.06 trong phạm vi V22; migration/UI kiểm tra trên DB thử riêng | Chưa nâng DB ứng dụng đang lỗi V17; không triển khai Phase 11 |
 | 11 | Phát hành và tra cứu hóa đơn | Chưa triển khai | 6–7, 9–10 |
 | 12 | Thu tiền mặt, QR và đối soát | Chưa triển khai | 11; thiết kế phiếu thu dùng chung |
 | 13 | Đóng góp tự nguyện | Chưa triển khai | 7; hợp đồng phiếu thu của 12 |
@@ -296,36 +360,38 @@ Xong khi: các luồng cư trú trong NV06–NV08 hoạt động, không gộp t
 
 ### Phase 9 — Danh mục khoản phí
 
-- [ ] **P09.01 — DB/BE:** fee_types với SERVICE/MANAGEMENT, tên/mô tả và trạng thái sử dụng.
-- [ ] **P09.02 — BE:** API thêm/sửa/tra cứu/ngừng dùng theo quyền; không xóa loại phí có chứng từ.
-- [ ] **P09.03 — FE:** Trang danh mục, tìm/lọc, form và trạng thái tải/lỗi/rỗng.
-- [ ] **P09.04 — QA:** Mã/tên trùng, quyền ADMIN/STAFF/RESIDENT; không hardcode đơn giá thực tế hoặc thêm phí ngoài v1.0.
+- [x] **P09.01 — DB/BE:** fee_types với SERVICE/MANAGEMENT, tên/mô tả và trạng thái sử dụng. V17/B17, không lưu đơn giá; kiểm thử upgrade/baseline MySQL 8.4 qua, chờ kiểm tra thực tế.
+- [x] **P09.02 — BE:** API thêm/sửa/tra cứu/ngừng dùng/kích hoạt lại theo quyền; không cung cấp DELETE. Test API và đồng thời qua; toàn bộ verify còn lỗi fixture cư trú V16 như ghi nhận ở mục 1, không sửa Phase 8.
+- [x] **P09.03 — FE:** Trang `/fee-types`, tìm/lọc/phân trang API thật, form thêm/sửa/chi tiết, xác nhận trạng thái, Toast và trạng thái tải/lỗi/rỗng; chỉ ADMIN/STAFF.
+- [x] **P09.04 — QA:** Mã/tên trùng, thiếu bắt buộc, thao tác hợp lệ, quyền ADMIN/STAFF/RESIDENT, không đơn giá/loại phí ngoài v1.0; 70 E2E Chrome/API thật, 38 test backend liên quan và build/lint qua. Lỗi verify cư trú cũ được giữ và báo riêng; chưa nghiệm thu tổng thể toàn Phase 9.
 
 Xong khi: quản lý được hai khoản phí tính theo m²/tháng và dùng được cho kỳ thu.
 
-### Phase 10 — Kỳ thu, đơn giá và Settings lịch thu
+### Phase 10 — Đợt thu phí, đơn giá và thời gian độc lập
 
-- [ ] **P10.01 — DB/BE:** Kỳ duy nhất theo năm/tháng; một đơn giá dương cho mỗi loại phí trong kỳ, OPEN/CLOSED và pricing_locked_at.
-- [ ] **P10.02 — BE/FE:** Tạo/tra cứu/chi tiết kỳ, cấu hình giá, đóng kỳ; kỳ CLOSED vẫn cho thu hóa đơn đã phát hành.
-- [ ] **P10.03 — DB/BE/FE:** Settings chung: ngày phát hành, hạn thanh toán, số ngày chờ trước khi đến thu; validation quan hệ ngày và xử lý tháng ngắn sau khi chốt quy tắc.
-- [ ] **P10.04 — DB/BE:** Chốt/lưu lịch theo từng kỳ; sửa Settings chỉ có hiệu lực từ kỳ tiếp theo, không đổi hạn/lịch kỳ đang chạy.
-- [ ] **P10.05 — BE/FE:** Chốt hợp đồng dữ liệu nhắc phí/danh sách đến thu và kênh thông báo với nhóm hóa đơn; tác vụ chạy thực tế được làm ở P11.09 sau khi có hóa đơn.
-- [ ] **P10.06 — QA:** Giá sai/trùng, đổi Settings giữa kỳ và ranh giới ngày/tháng; kiểm tra khóa giá khi tích hợp phát hành ở Phase 11.
+- [x] **P10.01 — DB/BE:** Đến V22/B22: định danh/giá/áp dụng và bốn mốc thời gian riêng. due_date lấy dữ liệu đã biết từ archive, audit cả hạn/kết thúc; legacy không biết giữ NULL, không sửa lịch sử. Migration/constraints đã kiểm chứng, chưa áp DB ứng dụng lỗi V17.
+- [x] **P10.02 — BE/FE:** CRUD cấu hình/7 cột/4 thống kê/lọc/page giữ nguyên; V22 chi tiết 2 card, header metadata, lịch sử modal, sửa tại chỗ không đổi URL; tạo có hai ngày bắt buộc. Bỏ tính thử/chốt lịch/Settings. Phí readonly không có cột thao tác. Không kết thúc trước bắt đầu, không start giả; quyền ADMIN/STAFF và chặn RESIDENT giữ nguyên.
+  - [x] **Backend:** Giữ API/route đợt thu, metadata PUT, DELETE khoản phí trong bản cấu hình và statistics; list bulk giá, ngày trực tiếp từ đợt, lọc 3 state, kiểm tra quyền/trạng thái/current reads. Boundary nội bộ MANDATORY đòi đủ 2 phí cho Phase 11, chưa có start/phát hành/thanh toán thật.
+  - [x] **Frontend:** V22 giữ 4 thống kê/7 cột, đổi cột hạn thanh toán; chi tiết 2 card, ba modal sửa riêng và lịch sử modal. Bỏ Settings/tính thử; 59 kiểm tra Chrome/API, build/lint và 4 test utility giá qua.
+- [x] **P10.03 — DB/BE/FE (thay Settings cũ):** Thời gian độc lập từng đợt, nhập tại tạo; pending sửa hạn/end, active chỉ end, CLOSED readonly; validation ngày thật, không end trước due/actual start. Không có cấu hình lịch chung hoặc ngày dự kiến/nhắc/chờ/đến thu.
+- [x] **P10.04 — DB/BE:** Revision và audit hạn/kết thúc, khóa cùng dòng đợt cho edit/start/end; archive lịch cũ chỉ bảo toàn dữ liệu. Không chốt lịch mới hoặc tính lại theo Settings; không tự CLOSED.
+- [x] **P10.05 — hợp đồng Phase 11:** Boundary MANDATORY dùng timing riêng + đủ hai giá, không còn yêu cầu chốt lịch hay DTO reminder/collection/wait. Chuẩn bị rollback bắt đầu/khóa giá cùng transaction; chưa có HTTP start, hóa đơn/nghĩa vụ hoặc thông báo thật.
+- [x] **P10.06 — QA:** V22: 57 backend, migration riêng 1/1 trong nhóm 13 test, 59 UI/API thật; test cũ Settings/calendar đã loại, thay bằng độc lập ngày/retired endpoints/history/perms/concurrency. Build/lint qua; verify toàn dự án còn lỗi fixture cư trú cũ, không tuyên bố toàn dự án xanh.
 
-Xong khi: lịch và đơn giá dùng chung được quản lý linh hoạt nhưng không làm thay đổi lịch/giá đã chốt của kỳ cũ. Chốt lịch ở đây, tích hợp phát hành hóa đơn ở Phase 11.
+Xong khi: mỗi đợt tự quản lý hạn/kết thúc, trạng thái và cấu hình theo quyền; sửa tại chỗ có audit, không phụ thuộc Settings/chốt lịch, không làm mất dữ liệu cũ. Bắt đầu/phát hành/nghĩa vụ/thông báo thật ở Phase 11.
 
 ### Phase 11 — Hóa đơn
 
 - [ ] **P11.01 — DB/BE:** invoices/invoice_items, unique căn hộ/kỳ, liên kết hộ lịch sử và tài khoản chủ hộ chịu trách nhiệm.
 - [ ] **P11.02 — BE:** Snapshot mã/diện tích căn hộ, tên chủ hộ, tên phí/đơn giá; BigDecimal và làm tròn VND nguyên đồng thống nhất.
-- [ ] **P11.03 — BE:** Phát hành từng căn/hàng loạt; khóa giá và phát hành nguyên tử; chống tạo trùng khi retry/đồng thời, không phát hành vào kỳ CLOSED.
+- [ ] **P11.03 — BE:** Bổ sung thao tác **Bắt đầu thu phí** thật: kiểm tra đủ SERVICE/MANAGEMENT, dùng boundary MANDATORY khóa cấu hình/giá, ghi collection_started_at một lần, phát hành từng căn/hàng loạt nguyên tử và gửi thông báo đến tài khoản chủ hộ chịu trách nhiệm. Rollback nếu thất bại, chống trùng khi retry/đồng thời, không phát hành vào CLOSED; vẫn cho sửa ngày kết thúc dự kiến khi OPEN. Phase 10 không có thao tác bắt đầu thật.
 - [ ] **P11.04 — BE:** Chọn hộ chịu trách nhiệm theo thời điểm chốt được xác nhận; xử lý hai hộ cùng tháng theo một hóa đơn/căn/kỳ, không tự chia theo ngày.
 - [ ] **P11.05 — BE/FE:** Danh sách/chi tiết, lọc kỳ/căn/hộ/trạng thái, hiển thị quá hạn suy ra từ UNPAID và hạn thanh toán; không thêm trạng thái hóa đơn ngoài UNPAID/PAID.
 - [ ] **P11.06 — BE/FE:** RESIDENT chỉ xem hóa đơn gắn với mình; chủ hộ mới không xem hóa đơn chủ hộ cũ dù cùng ID hộ; bảo vệ cả chi tiết/chứng từ/API phụ.
-- [ ] **P11.07 — BE:** Nối ngày phát hành từ lịch kỳ với phát hành tự động có kiểm soát; chạy lại không nhân đôi hóa đơn.
+- [ ] **P11.07 — BE:** Tích hợp thao tác bắt đầu/phát hành có kiểm soát theo đợt và chống trùng khi chạy lại. Không còn ngày kế hoạch hoặc scheduler phụ thuộc Settings; chưa triển khai trong Phase 10.
 - [ ] **P11.08 — QA:** Ví dụ 80 m² với 5.000 + 7.000 cho tổng 960.000; snapshot không đổi; đồng thời; hộ/chủ hộ mới không thừa kế hóa đơn cũ.
 
-- [ ] **P11.09 — BE/FE/QA:** Theo hợp đồng P10.05, chạy nhắc hóa đơn UNPAID sau hạn và tạo danh sách cần đến thu khi hết thời gian chờ; chống nhắc trùng, loại hóa đơn đã trả, lưu kết quả gửi và kiểm tra chạy lại.
+- **P11.09 — thiết kế lịch nhắc/đến thu cũ đã bỏ ở V22:** không triển khai theo hợp đồng Settings/chờ sau hạn. Thông báo khi bắt đầu vẫn thuộc P11.03. Yêu cầu nhắc/gia hạn mới nếu phát sinh cần chốt riêng, không suy từ ngày kết thúc dự kiến.
 
 Xong khi: hóa đơn đúng tiền, đúng người chịu trách nhiệm, bảo toàn lịch sử và phát hành/nhắc lại an toàn.
 
@@ -393,7 +459,7 @@ Xong khi: các chức năng trong phạm vi v1.0 đạt tiêu chí spec và có 
 | B — Quyền tài khoản | P05.03–P05.07 | BE + FE + QA | 3 role, STAFF chỉ quản lý cư dân, bảo vệ khóa hộ đang cư trú | Codex theo yêu cầu | Đã sửa/kiểm chứng; chờ chủ dự án test |
 | C — Căn hộ | P06.02–P06.06 | BE + FE + QA | Căn hộ độc lập 6 cột, tầng 1–30, quyền ADMIN/STAFF/RESIDENT | Codex theo yêu cầu | Đã triển khai P06.02–P06.06; chờ chủ dự án nghiệm thu |
 | D — Hộ và vòng đời | P07.02, P07.07–P07.13 | DB + BE + FE | Theo A và tích hợp B/C; service/events dùng lại cho yêu cầu | Đã hoàn tất triển khai | Đã triển khai V15 + BE + FE & kiểm thử tự động; chờ chủ dự án test tay |
-| E — Khoản phí | P09.01–P09.04 | DB + BE + FE | Có thể song song B–D khi quyền/DTO đã chốt | Chưa giao | Chưa bắt đầu |
+| E — Khoản phí | P09.01–P09.04 | DB + BE + FE | Có thể song song B–D khi quyền/DTO đã chốt | Phase 9A/9B | Đã triển khai/kiểm chứng DB/BE/FE/QA danh mục phí; chờ nghiệm thu tổng thể, không chuyển Phase 10 |
 | F — Kiểm thử hồi quy | P05.07, P06.06, P07.13, P16.02 phần liên quan | QA + FE | Chuẩn bị dữ liệu/ca kiểm thử ngay, nghiệm thu khi tích hợp | Chưa giao | Chưa bắt đầu |
 
 Không cần đợi cả phase mới bắt đầu FE: sau khi chốt DTO/lỗi có thể dựng giao diện bằng dữ liệu mẫu. Chỉ đánh dấu hoàn thành khi đã nối API/MySQL và kiểm tra quyền. Người chưa được giao gói A/B không tự sửa chung enum role, schema hoặc DTO đang được chốt để tránh xung đột.
@@ -406,9 +472,9 @@ Các câu hỏi này kế thừa spec, chưa được coi là quyết định đ
 
 | Điểm chưa chốt | Task bị ảnh hưởng | Việc vẫn có thể làm |
 |---|---|---|
-| Ngày chốt hộ chịu phí có trùng ngày phát hành? Lấy tên chủ hộ tại mốc nào? | P11.04 | Danh mục phí, kỳ/giá và thiết kế snapshot có mốc rõ ràng |
+| Lấy tên chủ hộ tại mốc nào? Ngày chốt hộ chịu phí đã xác nhận trùng ngày phát hành (03/12/2026). | P11.04 | Dùng issueDate của lịch kỳ làm mốc; snapshot dữ liệu hộ/chủ hộ thực hiện ở Phase 11 |
 | Ai thu hóa đơn chủ hộ cũ còn UNPAID khi tài khoản cũ đã khóa? | P12.02/P12.06 | Quyền không cho chủ hộ mới xem hóa đơn cũ đã được chốt; service thu đủ tiền vẫn làm được |
-| Quyền sửa Settings, kênh nhắc, ngày 29–31 trong tháng ngắn | P10.03/P10.05 | Thiết kế Settings và snapshot lịch; hiệu lực từ kỳ tiếp theo đã chốt |
+| Thay thế 03/12/2026: thời gian độc lập; bỏ Settings/chờ/nhắc/đến thu, không tự suy ngày | P10.03/P10.05 | Quy tắc V22 tại NV10A/NV10B và hợp đồng API; thông báo khi bắt đầu thuộc Phase 11 |
 | Provider QR, tài khoản nhận, thời hạn, secret và môi trường kiểm thử | P12.07 | Adapter + mock/sandbox có nhãn và test callback |
 | Thu căn trống, chuyển đi còn nợ, điều chỉnh/hủy/hoàn tiền, QR đóng góp | Các ngoại lệ tại 7, 11–13 | Theo mặc định đề xuất trong mục 11 của spec nếu có thể đảo ngược; không tự mở rộng nghiệp vụ lớn |
 

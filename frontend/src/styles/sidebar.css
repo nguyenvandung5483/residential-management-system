@@ -7,10 +7,13 @@
 }
 .sidebar-brand { gap: 10px; padding: 0 8px; color: var(--color-primary); font-size: 23px; letter-spacing: -.04em; }
 .sidebar-brand .brand-mark { width: 40px; height: 40px; background: transparent; color: var(--color-primary); }
-.sidebar-section { margin: 32px 12px 12px; color: var(--color-text-secondary); font-size: 10px; letter-spacing: .08em; }
+.sidebar-section { margin: 12px 10px 5px; color: var(--color-text-secondary); font-size: 10px; font-weight: 600; letter-spacing: .06em; }
 .app-sidebar nav { gap: 4px; }
+.sidebar-group { display: grid; gap: 2px; }
+.sidebar-group .ui-tooltip-anchor, .sidebar-group .sidebar-link { width: 100%; }
+.sidebar-group:first-child .sidebar-section { margin-top: 18px; }
 .sidebar-link {
-  gap: 12px; min-height: 44px; padding: 10px 12px;
+  gap: 12px; min-height: 38px; padding: 7px 12px;
   border: 1px solid transparent; border-radius: var(--radius-control);
   font-size: var(--text-body); font-weight: 500;
   transition: background-color var(--duration-ui), color var(--duration-ui);
@@ -41,5 +44,6 @@
 @media (max-width: 800px) {
   .app-sidebar { padding: 16px; box-shadow: var(--shadow-modal); }
   .sidebar-brand, .sidebar-section, .sidebar-bottom { display: none; }
+  .app-sidebar .sidebar-group .sidebar-section { display: block; }
 }
 @media (prefers-reduced-motion: reduce) { .sidebar-link { transition: none; } }
