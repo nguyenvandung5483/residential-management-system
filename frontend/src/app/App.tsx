@@ -1,6 +1,6 @@
 import { AppIcon } from '../components/ui/AppIcon'
 import { pageTitle } from './pageTitle'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { LoginPage } from '../features/auth/pages/LoginPage'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
@@ -19,9 +19,15 @@ import { ApartmentDetailPage } from '../features/apartments/pages/ApartmentDetai
 import { HouseholdsPage } from '../features/households/pages/HouseholdsPage'
 import { HouseholdDetailPage } from '../features/households/pages/HouseholdDetailPage'
 import { ResidentsPage } from '../features/residents/pages/ResidentsPage'
+import { FeeTypesPage } from '../features/fees/pages/FeeTypesPage'
+import { PageState } from '../components/ui/PageState'
+import { ResidentDetailPage } from '../features/residents/pages/ResidentDetailPage'
 import { ResidenceRequestsPage } from '../features/residents/pages/ResidenceRequestsPage'
 import { ResidenceRegistrationsPage } from '../features/residents/pages/ResidenceRegistrationsPage'
 import { ResidenceEventsPage } from '../features/residents/pages/ResidenceEventsPage'
+
+const FeePeriodsPage = lazy(() => import('../features/fees/pages/FeePeriodsPage').then(module => ({ default: module.FeePeriodsPage })))
+const FeePeriodDetailPage = lazy(() => import('../features/fees/pages/FeePeriodDetailPage').then(module => ({ default: module.FeePeriodDetailPage })))
 
 type Health = {
   status: string
@@ -61,6 +67,10 @@ export function App() {
           <Route path="/residents" element={<ResidentsPage />} />
           <Route path="/residence-registrations" element={<ResidenceRegistrationsPage />} />
           <Route path="/residence-events" element={<ResidenceEventsPage />} />
+          <Route path="/fee-types" element={<FeeTypesPage />} />
+          <Route path="/fee-periods" element={<Suspense fallback={<PageState kind="loading" title="Đang tải đợt thu phí…" />}><FeePeriodsPage /></Suspense>} />
+          <Route path="/fee-periods/:id" element={<Suspense fallback={<PageState kind="loading" title="Đang tải đợt thu phí…" />}><FeePeriodDetailPage /></Suspense>} />
+          <Route path="/residents/:id" element={<ResidentDetailPage />} />
         </Route>
         <Route element={<ProtectedRoute roles={['ADMIN', 'STAFF']} />}>
           <Route path="/users" element={<UsersPage />} />

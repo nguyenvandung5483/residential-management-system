@@ -1,4 +1,5 @@
-import { AppIcon } from '../components/ui/AppIcon'
+import { Tooltip } from '../components/ui/Tooltip'
+import { AppIcon, type IconName } from '../components/ui/AppIcon'
 import { Link, NavLink } from 'react-router'
 import { useAuth } from '../features/auth/hooks/AuthProvider'
 
@@ -6,6 +7,18 @@ type Props = { collapsed: boolean; onCollapse: () => void }
 
 export function Sidebar({ collapsed, onCollapse }: Props) {
   const { user } = useAuth()
+  const manage = user?.role === 'ADMIN' || user?.role === 'STAFF'
+  const groups: { title: string; links: { to: string; label: string; icon: IconName; end?: boolean }[] }[] = [
+    { title: 'TỔNG QUAN', links: [{ to: '/dashboard', label: 'Tổng quan', icon: 'dashboard', end: true }] },
+    { title: 'QUẢN LÝ CƯ DÂN', links: [
+      ...(manage || user?.role === 'RESIDENT' ? [{ to: '/apartments', label: 'Căn hộ', icon: 'building' as const }] : []),
+      ...(manage ? [{ to: '/households', label: 'Hộ gia đình', icon: 'house' as const }, { to: '/residents', label: 'Nhân khẩu', icon: 'people' as const }, { to: '/residence-requests', label: 'Yêu cầu nhân khẩu', icon: 'requests' as const }] : []),
+      ...(manage ? [{ to: '/residence-registrations', label: 'Đăng ký cư trú', icon: 'registrations' as const }, { to: '/residence-events', label: 'Biến động cư trú', icon: 'history' as const }] : []),
+      ...(user?.role === 'RESIDENT' ? [{ to: '/my-household', label: 'Hộ gia đình', icon: 'house' as const }, { to: '/my-requests', label: 'Yêu cầu của tôi', icon: 'requests' as const }] : []),
+    ] },
+    { title: 'QUẢN LÝ THU PHÍ', links: manage ? [{ to: '/fee-types', label: 'Danh mục khoản phí', icon: 'invoice' }, { to: '/fee-periods', label: 'Đợt thu phí', icon: 'calendar' }] : [] },
+    { title: 'TÀI KHOẢN & HỆ THỐNG', links: [...(manage ? [{ to: '/users', label: 'Quản lý tài khoản', icon: 'role' as const, end: true }] : []), { to: '/profile', label: 'Hồ sơ cá nhân', icon: 'profile', end: true }] },
+  ]
   return (
     <aside id="app-sidebar" className="app-sidebar" aria-label="Thanh điều hướng">
       <Link className="brand sidebar-brand" to="/dashboard" aria-label="BlueMoon — Tổng quan">
@@ -16,51 +29,21 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
           </svg>
         </span><span className="sidebar-label">BlueMoon</span>
       </Link>
-      <div className="sidebar-section sidebar-label">KHÔNG GIAN LÀM VIỆC</div>
       <nav aria-label="Điều hướng chính">
-        <NavLink className="sidebar-link" to="/dashboard" end aria-label="Tổng quan" title="Tổng quan">
-          <AppIcon name="dashboard" />
-          <span className="sidebar-label">Tổng quan</span>
-        </NavLink>
-        <NavLink className="sidebar-link" to="/profile" end aria-label="Hồ sơ cá nhân" title="Hồ sơ cá nhân">
-          <AppIcon name="profile" /><span className="sidebar-label">Hồ sơ cá nhân</span>
-        </NavLink>
-        {(user?.role === 'ADMIN' || user?.role === 'STAFF') && <NavLink className="sidebar-link" to="/users" end aria-label="Quản lý tài khoản" title="Quản lý tài khoản">
-          <AppIcon name="role" /><span className="sidebar-label">Quản lý tài khoản</span>
-        </NavLink>}
-        {(user?.role === 'ADMIN' || user?.role === 'STAFF' || user?.role === 'RESIDENT') &&
-          <NavLink className="sidebar-link" to="/apartments" aria-label="Căn hộ" title="Căn hộ">
-            <AppIcon name="building" /><span className="sidebar-label">Căn hộ</span>
-          </NavLink>}
-        {user?.role === 'RESIDENT' && <NavLink className="sidebar-link" to="/my-household" aria-label="Hộ gia đình" title="Hộ gia đình"><AppIcon name="house" /><span className="sidebar-label">Hộ gia đình</span></NavLink>}
-        {user?.role !== 'RESIDENT' && <>
-          <NavLink className="sidebar-link" to="/households" aria-label="Hộ gia đình" title="Hộ gia đình">
-            <AppIcon name="house" /><span className="sidebar-label">Hộ gia đình</span>
-          </NavLink>
-          <NavLink className="sidebar-link" to="/residents" aria-label="Cư dân" title="Cư dân">
-            <AppIcon name="people" /><span className="sidebar-label">Cư dân</span>
-          </NavLink>
-        </>}
-        {(user?.role === 'ADMIN' || user?.role === 'STAFF' || user?.role === 'RESIDENT') &&
-          <NavLink className="sidebar-link" to={user?.role === 'RESIDENT' ? '/my-requests' : '/residence-requests'} aria-label={user?.role === 'RESIDENT' ? 'Yêu cầu của tôi' : 'Yêu cầu nhân khẩu'} title={user?.role === 'RESIDENT' ? 'Yêu cầu của tôi' : 'Yêu cầu nhân khẩu'}>
-            <AppIcon name="requests" /><span className="sidebar-label">{user?.role === 'RESIDENT' ? 'Yêu cầu của tôi' : 'Yêu cầu nhân khẩu'}</span>
-          </NavLink>}
-        {user?.role !== 'RESIDENT' && <>
-          <NavLink className="sidebar-link" to="/residence-registrations" aria-label="Đăng ký cư trú" title="Đăng ký cư trú">
-            <AppIcon name="registrations" /><span className="sidebar-label">Đăng ký cư trú</span>
-          </NavLink>
-          <NavLink className="sidebar-link" to="/residence-events" aria-label="Biến động cư trú" title="Biến động cư trú">
-            <AppIcon name="history" /><span className="sidebar-label">Biến động cư trú</span>
-          </NavLink>
-        </>}
+        {groups.filter(group => group.links.length).map(group => <div className="sidebar-group" key={group.title} role="group" aria-label={group.title}>
+          <h2 className="sidebar-section sidebar-label">{group.title}</h2>
+          {group.links.map(link => <Tooltip key={link.to} label={link.label}><NavLink className="sidebar-link" to={link.to} end={link.end} aria-label={link.label}>
+            <AppIcon name={link.icon} /><span className="sidebar-label">{link.label}</span>
+          </NavLink></Tooltip>)}
+        </div>)}
       </nav>
       <div className="sidebar-bottom">
         <p className="sidebar-label">BlueMoon<br /><span>Hệ thống quản lý nội bộ</span></p>
-        <button className="sidebar-collapse" type="button" onClick={onCollapse} aria-controls="app-sidebar"
+        <Tooltip label={collapsed ? 'Mở rộng' : 'Thu gọn'}><button className="sidebar-collapse" type="button" onClick={onCollapse} aria-controls="app-sidebar"
           aria-expanded={!collapsed} aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
-          title={collapsed ? 'Mở rộng' : 'Thu gọn'}>
+         >
           <AppIcon className="sidebar-collapse-icon" name={collapsed ? 'chevronRight' : 'chevronLeft'} /><span className="sidebar-label">Thu gọn</span>
-        </button>
+        </button></Tooltip>
       </div>
     </aside>
   )

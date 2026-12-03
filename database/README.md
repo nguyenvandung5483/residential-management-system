@@ -2,9 +2,57 @@
 
 ## Một schema hiện tại
 
-[**database.sql**](database.sql) là file duy nhất mô tả đầy đủ cấu trúc **hiện tại sau V17**, với role `ADMIN`/`STAFF`/`RESIDENT`, căn hộ độc lập, vòng đời cư trú theo đợt (`move_in_date`, `move_out_date`), nhân khẩu chuẩn hóa (`birth_date`, `birth_date`, `identity_number`, `active`), yêu cầu cư trú 8 loại (`ADD_RESIDENT`, `UPDATE_RESIDENT`, `REMOVE_RESIDENT`, `CHANGE_REPRESENTATIVE`, `PERMANENT_RESIDENCE`, `TEMPORARY_RESIDENCE`, `TEMPORARY_ABSENCE`, `MOVE_OUT_HOUSEHOLD`), đăng ký cư trú `residence_registrations` và lịch sử sự kiện `residence_events`. Không chứa bảng dự kiến, tài khoản mẫu hay dữ liệu cá nhân. Thiết kế mục tiêu v1.0 nằm trong [spec](../BlueMoon_v1.0_Codex_Spec.md).
+### Hợp nhất Phase 8 và billing — V23/B23
 
-File nguồn luôn tên `database.sql`. Maven sinh `B17__database.sql` trong `target/JAR` bằng nguyên bytes file này. Database mới dùng `B17`; database đã có lịch sử dùng `V1–V17` để nâng cấp. Không import `database.sql` lên database đang có dữ liệu.
+Schema hiện hành sau hợp nhất là **V23**, Maven đóng gói thành **B23**. Giữ nguyên billing V17–V22 và snapshot B22; migration đăng ký cư trú trùng số V17 được chuyển nguyên nội dung sang `V23__residence_registrations_and_requests.sql`. Baseline mới gồm cả cư trú và thu phí. Các mô tả V22 trở xuống bên dưới là lịch sử từng bước.
+
+**Không chạy nâng cấp tự động trên database đã áp V17 cư trú hoặc baseline B17 cư trú của nhánh Phase 8 cũ.** Hai nhánh có lịch sử V17 khác nhau; phải sao lưu, đối chiếu schema/Flyway history và lập phương án chuyển đổi riêng trước khi chạy bản hợp nhất. Không repair checksum, xóa history hoặc reset dữ liệu để bỏ qua xung đột. Database billing V22 có thể nâng bằng V23; database mới dùng B23. Việc merge mã không chuyển đổi database đang dùng.
+
+[**database.sql**](database.sql) là schema hiện tại sau **V23**, gồm đăng ký cư trú, danh mục/đợt thu, thời gian riêng và lịch sử điều chỉnh cùng các module trước đó. Không chứa dữ liệu cá nhân/mẫu. Các bảng lịch/Settings cũ chỉ giữ lưu trữ để bảo toàn lịch sử, không còn entity/API nghiệp vụ đọc ghi. Thiết kế v1.0 theo [spec](../BlueMoon_v1.0_Codex_Spec.md).
+
+Maven sinh `B23__database.sql` nguyên bytes từ database.sql. Database mới dùng B23; database billing có history nâng bằng V23, giữ snapshot B22 và các migration billing đã áp dụng. Database Phase 8 cũ cần đối chiếu như cảnh báo trên. Không import schema tạo mới lên dữ liệu đang dùng.
+
+### Thời gian độc lập (V22)
+
+- Thêm `fee_periods.due_date DATE NULL`, copy từ `fee_period_schedules.due_date` nếu có snapshot thật. Không suy diễn hạn từ tháng/năm, Settings hoặc ngày kết thúc. Chưa biết hạn giữ NULL; không thay đổi mốc bắt đầu/kết thúc, giá hoặc dữ liệu cư trú.
+- Tận dụng collection_started_at, expected_end_date, closed_at đã có; không thêm mốc dự kiến/nhắc/đến thu/chờ. Audit bổ sung previous_due_date/new_due_date; các cột mới của lịch sử cũ giữ NULL vì không biết thông tin tại thời điểm đó.
+- Hai ngày bắt buộc khi tạo qua API; end >= due và >= ngày bắt đầu thực tế khi sửa. Chỉ pending được đổi due, active chỉ đổi end, CLOSED không sửa. Validation ở backend; cột DB nullable và không thêm CHECK chéo ngày để giữ các legacy thiếu hạn/ngày cũ không nhất quán. Không tự sửa dữ liệu lịch sử để ép constraint.
+- Không DROP các bảng archive hoặc sửa migration V1–V21. Đã gỡ controller/service/entity/repository/DTO Settings/chốt lịch đang vận hành; chỉ migration SQL cũ và dữ liệu lưu trữ còn tồn tại. Runtime list/detail đọc thời gian trực tiếp từ fee_periods, không phụ thuộc archive.
+
+### Tên/mô tả đợt thu và khoản phí áp dụng (V21)
+
+- `fee_periods.name VARCHAR(150) NOT NULL`, CHECK không trắng; `description VARCHAR(500) NULL`. Backfill duy nhất tên từ tháng/năm theo “Thu phí chung cư tháng MM/YYYY”; giữ nguyên mọi ID, giá, lịch, created_at, pricing_locked_at, collection_started_at, closed_at và expected_end_date. Không tạo mốc hoặc phát hành giả.
+- `period_fee_items.applicable BOOLEAN NOT NULL DEFAULT TRUE`, CHECK 0/1 và index(fee_period_id,applicable). Row thiếu là chưa thiết lập; row false là đã loại khỏi bản cấu hình, không phải giá 0. Thêm lại dùng cùng row với giá mới. Unique cũ (period,type) và FK/giá dương giữ nguyên; không xóa loại phí trong danh mục.
+- Phải có cả SERVICE/MANAGEMENT đang áp dụng trước boundary bắt đầu. Các câu truy vấn giá phục vụ phát hành phải lọc applicable=true. Cấu hình bản nháp có thể chưa đủ; không tự sửa dữ liệu đã khóa hoặc ép thêm phí cho legacy.
+- V21 được kiểm tra trên V20 có dữ liệu giá/lịch và baseline B21 mới, gồm legacy CLOSED chưa bắt đầu. Đối chiếu hash V1–V20 không thay đổi; 16 refs local/tracking chưa có V21. Database ứng dụng hiện lỗi V17/bảng ngoài Flyway chưa được nâng, không repair/reset để vượt lỗi.
+
+### Thời gian đợt thu và lịch sử điều chỉnh (V20)
+
+- Bổ sung `fee_periods.expected_end_date DATE NULL` (mốc quản lý riêng), `collection_started_at DATETIME(6) NULL` (bắt đầu thực tế) và `timing_revision BIGINT NOT NULL DEFAULT 0` (chống ghi đè). Index expected_end_date; CHECK revision không âm, started yêu cầu pricing_locked_at, closed_at không trước started_at. Không suy ra dữ liệu cũ từ pricing_locked_at/created_at, không seed ngày kết thúc bằng hạn thanh toán.
+- Bắt đầu dự kiến dùng issue_date của snapshot; kết thúc thực tế dùng closed_at đã có. Chờ/ngày đến thu/hạn thanh toán dùng bảng lịch/version đã có, không thêm cột trùng. Không đổi status enum: OPEN chưa/đang thu phân biệt qua collection_started_at, CLOSED đã kết thúc.
+- `fee_period_timing_changes`: id, fee_period_id FK, revision, previous_end_date nullable, new_end_date bắt buộc, reason VARCHAR(500) tùy chọn, changed_by FK users, changed_at. Unique(period,revision), revision > 0, các FK RESTRICT. Ứng dụng chỉ thêm lịch sử, không có endpoint sửa/xóa.
+- V20 là migration cộng thêm, giữ nguyên V1–V19; test nâng V19 có dữ liệu lịch/giá và baseline B20 mới. Chỉ expected_end_date/revision/audit thay đổi khi chỉnh thời gian; đơn giá, snapshot lịch và Settings không đổi. Không tự CLOSED theo ngày kết thúc dự kiến. Database ứng dụng lỗi Flyway V17 chưa được nâng; dùng schema thử nghiệm riêng để kiểm chứng.
+
+### Lịch thu dùng chung và snapshot từng kỳ (V19)
+
+- `billing_schedule_versions`: phiên bản append-only gồm effective_year/month, issue_day/due_day (1–31, due >= issue), collection_wait_days (INT không âm), notification_channel (`IN_APP`), created_by FK users, created_at. Index hiệu lực (năm/tháng/id) chọn phiên bản mới nhất tại kỳ. Không có lịch seed mặc định.
+- `billing_schedule_state`: singleton id = 1 với latest_version_id FK nullable. Bản ghi kỹ thuật duy nhất dùng khóa giao dịch và revision để chống lưu đè; Settings không được sửa tại chỗ trong bảng phiên bản.
+- `fee_period_schedules`: PK/FK fee_period_id bảo đảm một snapshot mỗi kỳ; schedule_version_id, issue_date, due_date, reminder_from_date, collection_from_date, finalized_by, finalized_at. CHECK thứ tự ngày, index phục vụ mốc phát hành/nhắc/đến thu, các FK RESTRICT. Kênh và quy tắc cấu hình truy vấn từ phiên bản bất biến; không lưu trùng tên kỳ/loại phí.
+- V19 chỉ thêm ba bảng và singleton kỹ thuật. Không sửa giá, dữ liệu cư trú hoặc tự chốt lịch các kỳ cũ. B18 được giữ nguyên; kiểm tra nâng V18 → V19 và B19 rỗng trên schema riêng. Database ứng dụng đang lỗi V17/bảng tạo ngoài Flyway cần đối chiếu riêng, không skip/repair history để vượt qua.
+
+### Phase 10A — fee_periods và period_fee_items (V18)
+
+- `fee_periods`: id BIGINT, year SMALLINT (1–9999), month TINYINT (1–12), status ENUM OPEN/CLOSED mặc định OPEN, pricing_locked_at/closed_at DATETIME(6) nullable, created_by FK users, created_at. Unique(year,month); CHECK tháng/năm và tương ứng CLOSED ↔ closed_at khác NULL. Index status/year/month, created_by, pricing_locked_at. Không lưu name suy ra từ tháng/năm.
+- `period_fee_items`: id BIGINT, fee_period_id FK fee_periods, fee_type_id FK fee_types, unit VARCHAR(32) cố định/mặc định VND/M2/MONTH, unit_price DECIMAL(15,2) > 0, created_at. Unique(fee_period_id,fee_type_id), index fee_type_id; không snapshot tên/mã phí và không có float/double.
+- Ba FK mới đều RESTRICT khi xóa/cập nhật khóa; không cascade xóa dữ liệu tài chính. V18 chỉ tạo thêm hai bảng rỗng, không seed kỳ/giá hoặc thay bảng cư trú. MySQL DDL không được giả định rollback; chạy backup/validate trước nâng cấp ứng dụng, không sửa checksum hoặc reset dữ liệu cũ.
+- OPEN/CLOSED và pricing_locked_at là hai chiều độc lập: kỳ OPEN có thể đã khóa giá, kỳ đóng chưa phát hành có thể không có pricing_locked_at. Điều kiện không cấu hình khi đóng/khóa là kiểm tra service trong transaction với khóa dòng kỳ; không dùng CHECK liên bảng hay giả định direct SQL cũng chịu khóa nghiệp vụ. Mọi code phát hành sau này phải tham gia service khóa giá chung trước khi tạo chứng từ.
+- Schema hiện tại có 11 bảng (9 nghiệp vụ, 2 kỹ thuật). Chưa có Settings lịch thu, hóa đơn hoặc thanh toán.
+
+### Phase 9A — fee_types (V17)
+
+V17 chỉ thêm `fee_types`, không chỉnh dữ liệu/tables cư trú. Bảng gồm id BIGINT, code VARCHAR(32), name VARCHAR(120), description VARCHAR(500) nullable, calculation_method ENUM('BY_AREA'), active BOOLEAN mặc định TRUE, created_at/updated_at DATETIME(6). Code chỉ SERVICE/MANAGEMENT với collation phân biệt hoa/thường và CHECK; name dùng utf8mb4_unicode_ci, unique mã/tên kể cả phí ngừng dùng; CHECK tên không rỗng, method BY_AREA, active 0/1. Không seed danh mục hoặc đơn giá. Phase 10 dùng id làm FK RESTRICT/NO ACTION, giá thuộc period_fee_items theo spec, không thuộc bảng này.
+
+Tại mốc V17 có 9 bảng (7 nghiệp vụ và 2 kỹ thuật), gồm danh mục phí độc lập; V18 bổ sung kỳ thu/đơn giá như mô tả trên. Khi nâng database đang dùng: sao lưu, chạy Flyway validate/migrate và Hibernate validate; không chạy lại schema tạo mới, không reset hoặc sửa checksum. V17/V18 là DDL cộng thêm trên MySQL; nếu đã tồn tại bảng cùng tên ngoài Flyway, dừng để đối chiếu thay vì tự bỏ bảng hoặc dùng CREATE TABLE IF NOT EXISTS.
 
 `V1–V17`, `B10`, `B12`, `B13` và `B14` trong `backend/src/main/resources/db/migration/` là lịch sử kỹ thuật, không phải schema hiện tại để team chọn/sửa. Các baseline cũ giữ nguyên bytes/checksum để database đã cài tiếp tục validate được. Chỉ sửa `database/database.sql` khi thiết kế schema hiện tại, đồng thời thêm migration nâng cấp; không sửa lịch sử đã áp dụng.
 
@@ -52,13 +100,22 @@ erDiagram
   HOUSEHOLDS o|--o{ RESIDENCE_EVENTS : household
   APARTMENTS o|--o{ RESIDENCE_EVENTS : context
   USERS ||--o{ RESIDENCE_EVENTS : actor
-  RESIDENTS ||--o{ RESIDENCE_REGISTRATIONS : resident
-  HOUSEHOLDS ||--o{ RESIDENCE_REGISTRATIONS : household
-  USERS ||--o{ RESIDENCE_REGISTRATIONS : registered_by
-  USERS o|--o{ RESIDENCE_REGISTRATIONS : ended_by
+  USERS ||--o{ FEE_PERIODS : creator
+  FEE_PERIODS ||--o{ PERIOD_FEE_ITEMS : prices
+  FEE_TYPES ||--o{ PERIOD_FEE_ITEMS : fee
+  FEE_TYPES {
+    bigint id PK
+    varchar code UK
+    varchar name UK
+    varchar description
+    enum calculation_method
+    boolean active
+    datetime created_at
+    datetime updated_at
+  }
 ```
 
-Tổng cộng có **9 bảng**: 7 bảng nghiệp vụ (`users`, `apartments`, `households`, `residents`, `residence_requests`, `residence_events`, `residence_registrations`) và 2 bảng kỹ thuật (`account_management_lock`, `legacy_contact_archive`; đã bỏ `household_code_sequence` ở V15 và `apartment_code_sequence` ở V12). Flyway tự quản lý bảng lịch sử của nó. Các bảng kỹ thuật không phải dữ liệu nghiệp vụ hiển thị cho cư dân. ERD mục tiêu v1.0 nằm trong spec, không được dùng để khẳng định các module tài chính đã triển khai.
+Tổng cộng có **11 bảng**: 9 bảng nghiệp vụ (`users`, `apartments`, `households`, `residents`, `residence_requests`, `residence_events`, `fee_types`, `fee_periods`, `period_fee_items`) và 2 bảng kỹ thuật (`account_management_lock`, `legacy_contact_archive`; đã bỏ household_code_sequence ở V15 và apartment_code_sequence ở V12). Flyway tự quản lý bảng lịch sử của nó. Chưa có bảng Settings lịch thu, hóa đơn hoặc thanh toán; ERD mục tiêu v1.0 nằm trong spec.
 
 ## Database test có lịch sử của nhánh cũ
 

@@ -107,13 +107,13 @@ export function UsersPage() {
           { key: 'role', title: 'Vai trò', render: account => <Badge>{ROLE_LABELS[account.role]}</Badge> },
           { key: 'status', title: 'Trạng thái', render: account => <Badge tone={account.active ? 'success' : 'neutral'}>{account.active ? 'Đang hoạt động' : 'Đã khóa'}</Badge> },
           { key: 'createdAt', title: 'Ngày tạo', render: account => formatDateTime(account.createdAt) },
-          { key: 'actions', title: 'Thao tác', render: account => <RowActions>
+          { key: 'actions', title: 'Thao tác', render: account => <RowActions>{(isAdmin || (user?.role === 'STAFF' && account.role === 'RESIDENT')) && <>
             <IconButton action="edit" label={`Sửa thông tin ${account.username}`} onClick={() => { setNotice(''); setEditor({ account }) }}>Sửa</IconButton>
             {isAdmin && account.role !== 'RESIDENT' && <IconButton action="role" label={`Đổi vai trò ${account.username}`} onClick={() => { setTargetRole(account.role === 'ADMIN' ? 'STAFF' : 'ADMIN'); setAction({ account, kind: 'role' }) }}>Đổi vai trò</IconButton>}
             <IconButton action={account.active ? 'lock' : 'unlock'} label={`${account.active ? 'Khóa' : 'Mở khóa'} ${account.username}`}
-              disabled={account.active && account.residing} title={account.active && account.residing ? 'Chỉ được khóa tài khoản cư dân sau khi hộ gia đình đã chuyển đi.' : undefined}
+              blockedReason={account.active && account.residing ? 'Chỉ được khóa tài khoản cư dân sau khi hộ gia đình đã chuyển đi.' : undefined}
               onClick={() => setAction({ account, kind: 'status' })}>{account.active ? 'Khóa' : 'Mở khóa'}</IconButton>
-          </RowActions> },
+          </>}</RowActions> },
         ]} />
       {!loading && !error && !!data?.totalElements && <>
         <Pagination page={page + 1} pageSize={size} total={data?.totalElements || 0} disabled={loading || !!error} onPageChange={next => setPage(next - 1)} sizeControl={<div className="ui-field"><label htmlFor="users-page-size">Mỗi trang</label><SelectControl id="users-page-size" className="ui-input" value={size}

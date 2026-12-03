@@ -1,5 +1,5 @@
-import { ActionButton } from '../../../components/ui/ActionButton'
-import { ListPageLayout, DataTableCard, FilterBar, SearchInput, RowActions } from '../../../components/ui/ListPageLayout'
+import { ActionButton, IconButton } from '../../../components/ui/ActionButton'
+import { ListPageLayout, StatCardGroup, DataTableCard, FilterBar, SearchInput, RowActions } from '../../../components/ui/ListPageLayout'
 import { PageHeader } from '../../../components/ui/PageHeader'
 import { AppIcon } from '../../../components/ui/AppIcon'
 import { SelectControl } from '../../../components/ui/SelectControl'
@@ -14,11 +14,11 @@ import { Table } from '../../../components/ui/Table'
 import { Pagination } from '../../../components/ui/Pagination'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import type { Apartment } from '../../apartments/types'
-import { ResidentEventsModal } from '../../households/components/ResidenceEventsSection'
+import { StatCard } from '../../../components/ui/StatCard'
+import '../residents.css'
 import { householdTitle } from '../../households/types'
 import type { Household } from '../../households/types'
 import { ResidentFormModal } from '../components/ResidentFormModal'
-import { ResidentMoveOutModal } from '../components/ResidentMoveOutModal'
 import { GENDER_LABELS } from '../types'
 import type { Resident, ResidentPage } from '../types'
 
@@ -42,11 +42,21 @@ export function ResidentsPage() {
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [notice, setNotice] = useState('')
+  const [statistics, setStatistics] = useState<number[] | null>(null)
+  const [statisticsError, setStatisticsError] = useState('')
   const [editor, setEditor] = useState<{ resident: Resident | null } | null>(null)
-  const [movingOutResident, setMovingOutResident] = useState<Resident | null>(null)
-  const [eventsResident, setEventsResident] = useState<Resident | null>(null)
 
   useEffect(() => { setSearch(q) }, [q])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setStatistics(null)
+    setStatisticsError('')
+    Promise.all(['', 'true', 'false'].map(value => api<ResidentPage>(`/residents?size=1&active=${value}`, { signal: controller.signal })))
+      .then(results => { if (!controller.signal.aborted) setStatistics(results.map(result => result.totalElements)) })
+      .catch(() => { if (!controller.signal.aborted) setStatisticsError('Không tải được thống kê nhân khẩu.') })
+    return () => controller.abort()
+  }, [attempt])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -108,13 +118,19 @@ export function ResidentsPage() {
     updateQuery({ q: search.trim(), page: '0' })
   }
 
-  return <ListPageLayout>
+  return <ListPageLayout className="residents-list-page">
     <PageHeader title="Nhân khẩu" description="Tra cứu nhân khẩu, hộ gia đình và tình trạng cư trú."
       actions={canManage && <Button onClick={() => { setNotice(''); setEditor({ resident: null }) }}><AppIcon name="addMember" />Thêm nhân khẩu</Button>} />
-    <DataTableCard title="Danh sách nhân khẩu" count={!loading && !error && data ? data.totalElements : undefined}
+    <StatCardGroup label="Thống kê nhân khẩu">
+      {statisticsError ? <p className="login-error" role="alert">{statisticsError} <ActionButton action="refresh" onClick={() => setAttempt(v => v + 1)}>Thử lại</ActionButton></p>
+        : ([{ label: 'Tổng nhân khẩu', active: '', icon: 'people', tone: 'primary' }, { label: 'Đang cư trú', active: 'true', icon: 'addMember', tone: 'success' }, { label: 'Đã chuyển đi', active: 'false', icon: 'moveOut', tone: 'neutral' }] as const).map((item, index) =>
+          <StatCard key={item.label} label={item.label} value={statistics ? statistics[index].toLocaleString('vi-VN') : '—'} icon={<AppIcon name={item.icon} />} tone={item.tone}
+            onClick={() => updateQuery({ active: item.active, page: '0' })} selected={active === item.active} />)}
+    </StatCardGroup>
+    <DataTableCard title="Danh sách nhân khẩu" countLabel="nhân khẩu" count={!loading && !error && data ? data.totalElements : undefined}
       toolbar={
       <FilterBar onSubmit={filter} noValidate>
-        <div className="ui-filter-fields ui-filter-fields--many">
+        <div className="ui-filter-fields residents-filter-fields">
         <SearchInput id="residents-search" label="Tìm nhân khẩu" value={search} maxLength={120}
           placeholder="Họ tên, SĐT, CCCD hoặc mã căn"
           onChange={event => setSearch(event.target.value)} />
@@ -127,24 +143,12 @@ export function ResidentsPage() {
           </SelectControl>
         </div>
         <div className="ui-field">
-          <label htmlFor="residents-household">Hộ gia đình</label>
-          <SelectControl id="residents-household" className="ui-input" value={householdId}
-            onChange={event => updateQuery({ householdId: event.target.value, page: '0' })}>
-            <option value="">Tất cả hộ</option>
-            {households.map(hh => (
-              <option key={hh.id} value={hh.id}>
-                {householdTitle(hh)} — Căn {hh.apartment.code}{hh.active ? '' : ' (Đã chuyển đi)'}
-              </option>
-            ))}
-          </SelectControl>
-        </div>
-        <div className="ui-field">
           <label htmlFor="residents-active">Trạng thái</label>
           <SelectControl id="residents-active" className="ui-input" value={active}
             onChange={event => updateQuery({ active: event.target.value, page: '0' })}>
             <option value="">Tất cả trạng thái</option>
             <option value="true">Đang cư trú</option>
-            <option value="false">Đã rời hộ</option>
+            <option value="false">Đã chuyển đi</option>
           </SelectControl>
         </div>
         <div className="ui-field">
@@ -160,10 +164,24 @@ export function ResidentsPage() {
         <div className="ui-filter-actions"><Button type="submit">Tìm kiếm</Button>
         <ActionButton action="clearFilters" variant="secondary" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</ActionButton>
         </div>
+        <details className="residents-advanced" open={householdId ? true : undefined}><summary>Bộ lọc nâng cao</summary>
+        <div className="ui-field">
+          <label htmlFor="residents-household">Hộ gia đình</label>
+          <SelectControl id="residents-household" className="ui-input" value={householdId}
+            onChange={event => updateQuery({ householdId: event.target.value, page: '0' })}>
+            <option value="">Tất cả hộ</option>
+            {households.map(hh => (
+              <option key={hh.id} value={hh.id}>
+                {householdTitle(hh)} — Căn {hh.apartment.code}{hh.active ? '' : ' (Đã chuyển đi)'}
+              </option>
+            ))}
+          </SelectControl>
+        </div>
+        </details>
       </FilterBar>}>
 
       {notice && <p className="profile-success" role="status">{notice}</p>}
-      <p className="ui-list-scroll-hint ui-list-scroll-hint--wide ui-hint">Cuộn ngang bảng để xem đầy đủ thông tin và thao tác.</p>
+
 
       <Table caption="Danh sách nhân khẩu trong tòa nhà" rows={data?.items || []} rowKey={row => row.id}
         loading={loading} error={error} onRetry={() => setAttempt(v => v + 1)}
@@ -171,7 +189,7 @@ export function ResidentsPage() {
           {
             key: 'fullName',
             title: 'Họ và tên',
-            render: row => <><strong className="ui-row-name">{row.fullName}</strong>{row.representative && <span className="user-own-label">Chủ hộ</span>}</>,
+            render: row => <div className="resident-name"><span className="resident-avatar" aria-hidden="true">{row.fullName.trim().split(/\s+/).at(-1)?.charAt(0).toLocaleUpperCase('vi')}</span><strong>{row.fullName}</strong></div>,
           },
           { key: 'birthDate', title: 'Ngày sinh', render: row => formatDate(row.birthDate) },
           { key: 'gender', title: 'Giới tính', render: row => row.gender ? GENDER_LABELS[row.gender] : '—' },
@@ -182,53 +200,25 @@ export function ResidentsPage() {
               ? <Link className="apartment-link" to={`/apartments/${row.apartmentId}`}>{row.apartmentCode}</Link>
               : '—',
           },
-          {
-            key: 'household',
-            title: 'Hộ gia đình',
-            render: row => row.householdId ? (
-              <Link className="apartment-link" to={`/households/${row.householdId}`}>
-                {row.apartmentCode ? `Căn ${row.apartmentCode}` : `Hộ #${row.householdId}`}
-                {row.householdMoveInDate ? ` (${formatDate(row.householdMoveInDate)})` : ''}
-              </Link>
-            ) : 'Chưa gắn hộ',
-          },
           { key: 'relationship', title: 'Quan hệ', render: row => row.relationship === 'HEAD' ? 'Chủ hộ' : row.relationship },
           {
             key: 'contact',
-            title: 'Liên hệ / CCCD',
-            render: row => <><div>{row.phone || '—'}</div><div className="muted">{row.identityNumber ? '•'.repeat(Math.max(0, row.identityNumber.length - 4)) + row.identityNumber.slice(-4) : '—'}</div></>,
+            title: 'Liên hệ',
+            render: row => row.phone || '—',
           },
           {
             key: 'active',
-            title: 'Trạng thái',
-            render: row => <Badge tone={row.active ? 'success' : 'neutral'}>{row.active ? 'Đang cư trú' : 'Đã rời hộ'}</Badge>,
+            title: 'Trạng thái cư trú',
+            render: row => <Badge tone={row.active ? 'success' : 'neutral'}>{row.active ? 'Đang cư trú' : 'Đã chuyển đi'}</Badge>,
           },
           {
             key: 'actions',
             title: 'Thao tác',
-            render: row => {
-              const isHead = row.representative || row.relationship === 'HEAD'
-              return (
-                <RowActions>
-                  <ActionButton action="history" variant="secondary" aria-label={`Lịch sử của ${row.fullName}`}
-                    onClick={() => setEventsResident(row)}>Lịch sử</ActionButton>
-                  {row.householdId && <Link className="apartment-link" to={`/households/${row.householdId}`}><AppIcon name="house" />Xem hộ</Link>}
-                  {canManage && row.active && (
-                    <>
-                      <ActionButton action="edit" variant="secondary" aria-label={`Sửa nhân khẩu ${row.fullName}`}
-                        onClick={() => { setNotice(''); setEditor({ resident: row }) }}>Sửa</ActionButton>
-                      <ActionButton action="moveOut" variant="danger"
-                        disabled={isHead}
-                        title={isHead ? 'Dùng Đổi chủ hộ hoặc Xác nhận cả hộ chuyển đi đối với Chủ hộ' : `Ghi nhận ${row.fullName} rời hộ / qua đời`}
-                        aria-label={`Rời hộ ${row.fullName}`}
-                        onClick={() => { setNotice(''); setMovingOutResident(row) }}>
-                        Rời hộ
-                      </ActionButton>
-                    </>
-                  )}
-                </RowActions>
-              )
-            },
+            render: row => <RowActions>
+              <IconButton action="view" label="Xem chi tiết" to={`/residents/${row.id}${params.size ? `?${params}` : ''}`} />
+              {canManage && <IconButton action="edit" label="Chỉnh sửa" blockedReason={!row.active ? 'Không thể chỉnh sửa nhân khẩu đã ngừng cư trú.' : undefined}
+                onClick={() => { setNotice(''); setEditor({ resident: row }) }} />}
+            </RowActions>,
           },
         ]} />
 
@@ -253,21 +243,6 @@ export function ResidentsPage() {
           setNotice(editor.resident ? `Đã cập nhật thông tin nhân khẩu ${saved.fullName}.` : `Đã thêm nhân khẩu ${saved.fullName}.`)
           setAttempt(v => v + 1)
         }} />
-    )}
-    {movingOutResident && (
-      <ResidentMoveOutModal resident={movingOutResident} onClose={() => setMovingOutResident(null)}
-        onSaved={saved => {
-          setMovingOutResident(null)
-          setNotice(`Đã ghi nhận nhân khẩu ${saved.fullName} rời hộ / ngừng cư trú.`)
-          setAttempt(v => v + 1)
-        }} />
-    )}
-    {eventsResident && (
-      <ResidentEventsModal
-        residentId={eventsResident.id}
-        residentName={eventsResident.fullName}
-        onClose={() => setEventsResident(null)}
-      />
     )}
   </ListPageLayout>
 }

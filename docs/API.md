@@ -1,8 +1,66 @@
 # API hiện tại của BlueMoon
 
-Prefix `/api`; JSON UTF-8. Tài liệu này mô tả code đang chạy sau Phase 7 (**V15**), còn [spec](../BlueMoon_v1.0_Codex_Spec.md) mô tả đích v1.0. Không có API phí/hóa đơn/QR/đóng góp đang hoạt động ở thời điểm này.
+Prefix `/api`; JSON UTF-8. Đã triển khai danh mục phí, đợt thu phí/đơn giá và thời gian độc lập (**V22**). Settings/chốt lịch đã gỡ khỏi nghiệp vụ; dữ liệu cũ chỉ lưu trữ. [Spec](../BlueMoon_v1.0_Codex_Spec.md) mô tả đích v1.0. Chưa triển khai bắt đầu thu thật, hóa đơn, thông báo, QR hoặc đóng góp.
 
-## Quy ước chung
+## Đợt thu phí và đơn giá — Phase 10 (V22)
+
+Frontend giữ `/fee-periods` và `/fee-periods/:id`, chỉ ADMIN/STAFF. UI dùng thuật ngữ Đợt thu phí, nhập giá kiểu Việt Nam (5.000 hoặc 5.000,50), gửi unitPrice dưới dạng chuỗi canonical 5000.00/5000.50, không tính tiền bằng Number. Không có nút bắt đầu hoặc khóa/mở khóa giá thủ công. Chi tiết/quay lại giữ bộ lọc/trang.
+
+Chỉ ADMIN/STAFF cho mọi `/fee-periods` và `/fee-periods/**`, kể cả GET. RESIDENT nhận 403; thiếu/hết phiên nhận 401. Thao tác ghi cần CSRF và kiểm tra lại người gọi trong transaction bằng AdminWriteGuard, không nhận createdBy/userId/role do client gửi.
+
+| Method | URL | Payload / kết quả |
+|---|---|---|
+| POST | `/fee-periods` | `{year,month,name,description?,dueDate,expectedEndDate}`; 201, Location, OPEN/chưa bắt đầu |
+| PUT | `/fee-periods/{id}` | `{name,description?}`; chỉ trước bắt đầu, không đổi tháng/năm |
+| GET | `/fee-periods` | `q`, `year`, `month`, `status` cũ và/hoặc `state`, `page`, `size`, `sort`; PageResponse |
+| GET | `/fee-periods/statistics` | `{total,notStarted,collecting,ended}` toàn bộ, không chỉ trang hiện tại |
+| GET | `/fee-periods/{id}` | `{period,items}`; bao gồm giá đã khóa/kỳ CLOSED/loại phí đã ngừng dùng |
+| POST | `/fee-periods/{id}/items` | `{feeTypeId,unitPrice}`; 201 và Location tới dòng giá theo loại phí |
+| GET | `/fee-periods/{id}/items/{feeTypeId}` | Chi tiết đơn giá của loại phí trong kỳ |
+| PUT | `/fee-periods/{id}/items/{feeTypeId}` | `{unitPrice}`; không thay loại phí, đơn vị hoặc kỳ |
+| DELETE | `/fee-periods/{id}/items/{feeTypeId}` | 204; chỉ trước bắt đầu, đánh dấu không áp dụng trong bản cấu hình, không xóa danh mục |
+| POST | `/fee-periods/{id}/close` | Không body hoặc `{}`; chỉ đợt đang thu mới kết thúc, đợt chưa bắt đầu trả 409 FEE_PERIOD_NOT_STARTED; CLOSED gọi lại không đổi closedAt |
+
+Validation và hợp đồng:
+
+- Năm nguyên 1–9999, tháng nguyên 1–12; unique năm/tháng. Name bắt buộc/không trắng/tối đa 150 ký tự, description tùy chọn/tối đa 500. `displayName` vẫn là MM/YYYY suy ra để giữ tương thích; `name` là tên người dùng đặt. Không chỉnh năm/tháng sau tạo.
+- Đơn giá BigDecimal/DECIMAL(15,2), phải dương, tối đa 13 chữ số nguyên và 2 số lẻ; không tự làm tròn input vượt scale. API nhận số thập phân hoặc chuỗi thập phân; response `unitPrice` luôn là **chuỗi** với hai số lẻ để client không mất độ chính xác. Đơn vị cố định VND/M2/MONTH, không nhận từ client. Không hardcode đơn giá thực tế.
+- Một feeTypeId chỉ có một dòng trong kỳ. Khi thêm hoặc sửa, kỳ phải OPEN, pricingLockedAt NULL và loại phí phải đang active. Phí ngừng dùng vẫn giữ mọi dòng giá cũ và được tra cứu; kích hoạt lại rồi mới tiếp tục cấu hình nếu kỳ chưa khóa/đóng. PUT chỉ sửa dòng đã tồn tại; không phải upsert.
+- FeePeriodResponse giữ các trường cũ và bổ sung `name,description,displayState,collectionStartedAt,dueDate,expectedEndDate,managementUnitPrice,serviceUnitPrice,managementFeeState,serviceFeeState`. Giá là chuỗi hoặc null; trạng thái khoản phí APPLIES/NOT_CONFIGURED/NOT_APPLICABLE. Loại đã bỏ khỏi bản cấu hình không xuất hiện trong `items`; thêm lại khôi phục cùng dòng với giá mới, không thêm trùng. Dòng giá giữ `{id,feeTypeId,feeCode,feeName,feeActive,unit,unitPrice,createdAt}`. List lấy giá theo tập ID; thời gian đọc trực tiếp từ fee_periods, không đọc archive lịch hoặc gọi từng dòng/N+1.
+- `q` tối đa 150 ký tự, tìm tên hoặc MM/YYYY/YYYY-MM/năm, escape wildcard. `state` rỗng hoặc NOT_STARTED/COLLECTING/ENDED, suy từ OPEN+pricing_locked_at/CLOSED; status cũ OPEN/CLOSED vẫn được hỗ trợ. Không suy từ collectionStartedAt vì legacy có thể thiếu mốc. Page từ 0, size 1–100. Sort year/month/name/status/expectedEndDate/createdAt/closedAt/pricingLockedAt, thêm id ổn định.
+- JSON ngoài DTO bị 400: status/pricingLockedAt/createdBy khi tạo, year/month khi PUT metadata, feeName/unit khi tạo giá, feeTypeId khi PUT giá, trường dư trong body kết thúc. Không có DELETE đợt thu, API mở lại hoặc khóa/mở khóa giá thủ công.
+- 409: FEE_PERIOD_EXISTS, PERIOD_FEE_ITEM_EXISTS, FEE_PERIOD_CLOSED, FEE_PERIOD_PRICING_LOCKED, FEE_TYPE_INACTIVE. 404: FEE_PERIOD_NOT_FOUND, PERIOD_FEE_ITEM_NOT_FOUND hoặc FEE_TYPE_NOT_FOUND. Unique database bảo vệ cả các request tạo đồng thời, lỗi trùng kèm fieldErrors. Sai input 400; quyền/phiên/CSRF theo quy ước chung.
+
+Transaction và ranh giới Phase 11:
+
+- Mọi thay đổi đơn giá và đóng kỳ đều khóa PESSIMISTIC_WRITE trên **cùng dòng fee_periods**. Cấu hình khóa thêm dòng fee_types để đồng bộ với ngừng dùng; trạng thái kỳ/phí và giá được refresh bằng locking read, kể cả khi caller đã có entity hoặc snapshot MySQL REPEATABLE READ cũ. Sửa giá chỉ thay dòng được chọn trong kỳ chưa khóa, không xóa giá kỳ khác hay giá lịch sử.
+- `FeePeriodPricingService.lockForIssuance(actor,periodId)` là boundary nội bộ MANDATORY, caller phải có transaction. Kiểm tra OPEN và đủ cả SERVICE/MANAGEMENT đang áp dụng (rỗng: 422 FEE_PERIOD_PRICING_EMPTY, thiếu khoản: 422 FEE_PERIOD_PRICING_INCOMPLETE), bỏ qua các dòng applicable=false. Lấy giá bằng locking/current reads, khóa phí theo ID, đặt pricing_locked_at một lần, trả DTO bất biến. Phase 11 phải dùng BillingContext boundary dùng thời gian riêng của đợt và lưu hóa đơn nguyên tử; không có HTTP endpoint bắt đầu/khóa thủ công ở Phase 10.
+- Phase 11 phải gọi service này **trước khi thay đổi dữ liệu phát hành**, rồi tạo hóa đơn/snapshot trong cùng transaction; mọi lỗi sau đó phải rollback cả khóa giá. Phải giữ khóa kỳ tới commit và cùng thứ tự khóa người gọi → kỳ → dữ liệu đơn giá/loại phí. Không tách thành transaction REQUIRES_NEW, không dùng read thông thường có snapshot cũ để lấy giá phát hành. Chưa tạo hóa đơn, tính tiền hoặc triển khai task Phase 11 tại đây.
+- Đóng kỳ không yêu cầu đã thu hết tiền, không sửa đơn giá và không chuyển trạng thái hóa đơn. Kỳ đóng không cho cấu hình/phát hành mới; nghiệp vụ thanh toán Phase 11 vẫn phải cho thu hóa đơn cũ mà không áp điều kiện kỳ OPEN. Không có API thanh toán trong 10A.
+
+## Danh mục khoản phí — Phase 9A
+
+Frontend Phase 9B: trang `/fee-types`, route và menu chỉ ADMIN/STAFF. Form tạo chỉ gửi `{code,name,description}`, form sửa chỉ `{name,description}`; trạng thái dùng PATCH riêng sau ConfirmDialog. Bảng/chi tiết lấy dữ liệu thật từ các endpoint dưới đây; đơn vị hiển thị VNĐ/m²/tháng theo BY_AREA, không có trường đơn giá. Không bổ sung endpoint hoặc thay hợp đồng 9A.
+
+Tất cả endpoint `/fee-types` và `/fee-types/**` chỉ dành cho ADMIN/STAFF; RESIDENT nhận 403, thiếu phiên nhận 401. Mọi thao tác ghi cần CSRF và kiểm tra lại tài khoản/`auth_version` trong transaction.
+
+| Method | URL | Payload / query |
+|---|---|---|
+| POST | `/fee-types` | `{code,name,description?}`; trả 201 và Location |
+| PUT | `/fee-types/{id}` | `{name,description?}`; thay tên/mô tả, bỏ mô tả hoặc chuỗi trống lưu NULL |
+| GET | `/fee-types/{id}` | Chi tiết, kể cả loại đã ngừng dùng |
+| GET | `/fee-types` | `q`, `code`, `active`, `page`, `size`, `sort` |
+| PATCH | `/fee-types/{id}/status` | `{active:true|false}`; ngừng sử dụng/kích hoạt lại, giữ ID/mã và dữ liệu lịch sử |
+
+- Mã chỉ SERVICE/MANAGEMENT; khi tạo chuẩn hóa trim và uppercase. Tên trim, bắt buộc 1–120 ký tự; mô tả tùy chọn tối đa 500 ký tự, trim và trống thành NULL. Tên duy nhất theo collation MySQL `utf8mb4_unicode_ci` (không phân biệt hoa/thường/dấu), kể cả loại đang ngừng dùng. Mã cũng không được tái sử dụng sau ngừng dùng.
+- Response: `{id,code,name,description,calculationMethod,active,createdAt,updatedAt}`. ID là chuỗi BIGINT; `calculationMethod` luôn BY_AREA (m²/tháng), active mặc định true. Không có đơn giá, kỳ thu hay số tiền.
+- Mã và cách tính cố định sau tạo. JSON có trường dư (`unitPrice`, `price`, `calculationMethod`, `code` trong PUT, v.v.) bị từ chối 400; không âm thầm bỏ qua. Không cung cấp DELETE, trả 405 với quản trị có CSRF hợp lệ.
+- `q` tối đa 120 ký tự, tìm mã/tên/mô tả; `%`, `_`, `!` được escape thành ký tự thường. `code` rỗng hoặc SERVICE/MANAGEMENT; `active` rỗng hoặc `true`/`false`. Trang từ 0, size 1–100, mặc định 20. Sort mặc định `code,asc`, cho phép code/name/active/createdAt/updatedAt với asc/desc, thêm id để ổn định thứ tự. Response phân trang theo quy ước chung.
+- Trùng mã/tên trả 409 `FEE_TYPE_CODE_TAKEN`/`FEE_TYPE_NAME_TAKEN`, kèm `fieldErrors`. Unique database bảo vệ cả thao tác đồng thời; không chỉ kiểm tra trước khi lưu. Không tìm thấy trả 404 `FEE_TYPE_NOT_FOUND`. Đổi trạng thái cùng giá trị là thao tác an toàn, không tạo bản ghi mới.
+
+Liên kết Phase 10A đã triển khai: `period_fee_items.fee_type_id` tham chiếu `fee_types.id` BIGINT bằng FK RESTRICT, unique `(fee_period_id,fee_type_id)`; đơn vị VND/M2/MONTH và đơn giá dương nằm ở từng kỳ, không thêm vào fee_types. Cấu hình giá khóa/kiểm tra lại loại phí active trong cùng transaction, đồng bộ với PATCH status. Ngừng dùng không xóa dữ liệu kỳ hoặc chứng từ cũ; hóa đơn sau này lưu snapshot tên theo đặc tả. API và giao diện đợt thu ở mục Phase 10 phía trên; Settings lịch chung đã gỡ. Danh mục ban đầu rỗng; tạo SERVICE và MANAGEMENT qua POST, không seed đơn giá hay tự tạo loại phí khác.
+
+## Xác thực, phân trang và lỗi chung
 
 Xác thực bằng session cookie `JSESSIONID`. Gọi `GET /api/auth/csrf` và gửi header có tên/value do response cung cấp trước mọi POST/PUT/PATCH; token trước login mất hiệu lực và mỗi thao tác ghi lấy CSRF mới trước khi gửi. Frontend không cần một request lấy CSRF phụ để quyết định login đã thành công hay chưa. Client dùng credentials và không tự gửi role/userId để quyết định quyền. Backend kiểm tra `active`/`auth_version` ở mỗi request và kiểm tra lại trước khi ghi.
 
@@ -185,6 +243,16 @@ Các endpoint `GET /api/residence-events` (`ADMIN`/`STAFF` tra cứu phân trang
 ```
 
 Loại biến động hỗ trợ trong schema `residence_events`: `MOVE_IN`, `MOVE_OUT`, `TRANSFER_HOUSEHOLD`, `TRANSFER_APARTMENT`, `UPDATE`, `CHANGE_REPRESENTATIVE`, `REGISTER_RESIDENCE`, `END_REGISTRATION`.
+
+## Thời gian độc lập của đợt thu — V22
+
+- POST `/api/fee-periods` bắt buộc dueDate và expectedEndDate (ISO yyyy-MM-dd), ngoài year/month/name và description tùy chọn. Không dùng Settings hoặc tự sinh ngày. End >= due; năm 1–9999. Giá và trạng thái bắt đầu không thay đổi khi tạo.
+- GET `/api/fee-periods/{id}/timing`: `{periodId,revision,actualStartedAt,dueDate,expectedEndDate,actualEndedAt,canEdit,canEditDueDate,blockedReason}`. Không có plannedStartDate/reminder/collection/wait/schedule version. Ngày thực tế thiếu trả null, không suy từ pricingLockedAt.
+- PUT cùng URL: `{expectedRevision,expectedEndDate,dueDate?,reason?}`. Trước bắt đầu được sửa cả hai; sau bắt đầu chỉ sửa end, body thay due bị 409 FEE_PERIOD_DEADLINE_LOCKED. Bỏ due trong body thì giữ hạn hiện có. End không trước due hoặc ngày thực tế bắt đầu theo giờ Việt Nam; reason tùy chọn tối đa 500. Revision cũ 409, CLOSED 409, cùng dữ liệu no-op. ADMIN/STAFF, CSRF bắt buộc; RESIDENT 403.
+- GET `/{id}/timing/history?page=0&size=10`: PageResponse, tối đa 100/trang, id giảm dần; có ngày kết thúc cũ/mới, previousDueDate/newDueDate, actor/name/time/reason. Mốc hạn của audit cũ không biết thì null. Endpoint chỉ đọc, không sửa/xóa lịch sử.
+- **Đã gỡ** `/api/billing-settings` và `/api/fee-periods/{id}/schedule` (GET/POST); không còn nghiệp vụ chốt/preview/Settings chung. Bảng lịch cũ chỉ lưu trữ; không có entity/service/controller vận hành chúng. Không có API bắt đầu/phát hành/thanh toán ở Phase 10.
+- `FeePeriodBillingContextService.forIssuance` là boundary MANDATORY chuẩn bị cho Phase 11, trả timing độc lập và pricing; đòi OPEN, hai ngày hợp lệ, đủ hai loại phí. Caller Phase 11 phải lưu hóa đơn/nghĩa vụ cùng transaction; thất bại rollback cả giá khóa và bắt đầu thực tế. Chưa kết nối HTTP hoặc scheduler, không có lịch nhắc/ngày đến thu/chờ trong hợp đồng này.
+- V22 copy hạn có thật từ snapshot cũ, không sửa expected_end_date/start/close/giá hoặc audit cũ. Legacy thiếu hạn: pending được nhập rõ ràng, active cần đối chiếu; không tự gia hạn khi chưa có nghiệp vụ đồng bộ hóa đơn. Ngày kết thúc chỉ là mốc quản lý, không tự CLOSED. Công nợ/hóa đơn cũ vẫn được thanh toán sau kết thúc theo Phase 11/12.
 
 # Quy tắc mật khẩu
 

@@ -5,14 +5,18 @@ export function pageTitle(pathname: string, dev = false): string {
     '/': 'Nền tảng', '/login': 'Đăng nhập', '/dashboard': 'Tổng quan',
     '/profile': 'Hồ sơ cá nhân', '/users': 'Quản lý tài khoản',
     '/apartments': 'Căn hộ', '/households': 'Hộ gia đình',
-    '/residents': 'Cư dân', '/residence-requests': 'Yêu cầu nhân khẩu',
+    '/residents': 'Nhân khẩu', '/residence-requests': 'Yêu cầu nhân khẩu',
     '/residence-registrations': 'Đăng ký cư trú', '/residence-events': 'Biến động cư trú',
     '/my-household': 'Hộ gia đình', '/my-requests': 'Yêu cầu của tôi',
     '/403': 'Không có quyền',
+    '/fee-types': 'Danh mục khoản phí',
+    '/fee-periods': 'Đợt thu phí',
   }
   if (titles[path]) return titles[path]
   if (/^\/apartments\/[^/]+$/.test(path)) return 'Chi tiết căn hộ'
   if (/^\/households\/[^/]+$/.test(path)) return 'Chi tiết hộ gia đình'
+  if (/^\/residents\/[^/]+$/.test(path)) return 'Chi tiết nhân khẩu'
+  if (/^\/fee-periods\/[^/]+$/.test(path)) return 'Chi tiết đợt thu'
   if (dev && path === '/dev/ui') return 'Mẫu giao diện'
   return 'Không tìm thấy trang'
 }

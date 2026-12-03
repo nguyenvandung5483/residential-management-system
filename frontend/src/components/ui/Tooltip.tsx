@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -8,15 +8,26 @@ export function Tooltip({ label, children, disabled = false }: { label: string; 
   const popup = useRef<HTMLSpanElement>(null)
   const [open, setOpen] = useState(false)
   const [parent, setParent] = useState<HTMLElement | null>(null)
-  function show() { setParent(anchor.current?.closest('dialog') || document.body); setOpen(true) }
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const [visible, setVisible] = useState(false)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  function show() {
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => { setParent(anchor.current?.closest('dialog') || document.body); setOpen(true); setVisible(true) }, 250)
+  }
+  function hide() {
+    clearTimeout(timer.current)
+    setVisible(false)
+    timer.current = setTimeout(() => setOpen(false), 120)
+  }
   useLayoutEffect(() => {
     if (!open || !popup.current || !anchor.current) return
     const node = popup.current
     const trigger = anchor.current
-    const button = trigger.querySelector('button')
+    const button = trigger.querySelector('button, a')
     const previousDescription = button?.getAttribute('aria-describedby')
     button?.setAttribute('aria-describedby', [previousDescription, id].filter(Boolean).join(' '))
-    node.showPopover()
+    if (node.showPopover) node.showPopover()
     const position = () => {
       const rect = trigger.getBoundingClientRect()
       const box = node.getBoundingClientRect()
@@ -34,10 +45,10 @@ export function Tooltip({ label, children, disabled = false }: { label: string; 
   }, [open, id])
   return <span ref={anchor} className="ui-tooltip-anchor" role={disabled ? 'group' : undefined} tabIndex={disabled ? 0 : undefined}
     aria-label={disabled ? label : undefined} aria-disabled={disabled || undefined}
-    onPointerEnter={show} onPointerLeave={() => { if (!anchor.current?.contains(document.activeElement)) setOpen(false) }}
-    onFocus={show} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}
-    onKeyDown={event => { if (event.key === 'Escape') setOpen(false) }}>
+    onPointerEnter={show} onPointerLeave={() => { if (!anchor.current?.contains(document.activeElement)) hide() }}
+    onFocus={show} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) hide() }}
+    onKeyDown={event => { if (event.key === 'Escape') hide() }}>
     {children}
-    {open && parent && createPortal(<span ref={popup} id={id} role="tooltip" popover="manual" className="ui-tooltip">{label}</span>, parent)}
+    {open && parent && createPortal(<span ref={popup} id={id} role="tooltip" popover="manual" className={`ui-tooltip ${visible ? 'is-visible' : ''}`}>{label}</span>, parent)}
   </span>
 }

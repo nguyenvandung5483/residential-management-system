@@ -1,5 +1,5 @@
--- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V17.
--- Backend dong goi file nay thanh Flyway baseline B17 khi build.
+-- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V23.
+-- Backend dong goi file nay thanh Flyway baseline B23 khi build.
 -- Dung cho database MOI. Database da co Flyway history tiep tuc dung migration nang cap.
 -- Khong import file nay len database dang co du lieu; khong chua seed tai khoan/du lieu ca nhan.
 -- Thiet ke muc tieu va cac module chua trien khai: BlueMoon_v1.0_Codex_Spec.md.
@@ -122,7 +122,7 @@ CREATE TABLE `residence_requests` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `household_id` bigint NOT NULL,
   `resident_id` bigint DEFAULT NULL,
-  `request_type` enum('UPDATE_RESIDENT','ADD_RESIDENT','REMOVE_RESIDENT','CHANGE_REPRESENTATIVE','PERMANENT_RESIDENCE','TEMPORARY_RESIDENCE','TEMPORARY_ABSENCE','MOVE_OUT_HOUSEHOLD') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UPDATE_RESIDENT',
+  `request_type` enum('UPDATE_RESIDENT','ADD_RESIDENT') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UPDATE_RESIDENT',
   `request_data` json NOT NULL,
   `before_snapshot` json NOT NULL,
   `reason` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -177,6 +177,168 @@ CREATE TABLE residence_events (
     INDEX ix_residence_events_household_date (household_id,effective_date),
     INDEX ix_residence_events_apartment_date (apartment_id,effective_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Additive only: existing residence/account data is untouched. No fixed prices or seeds.
+CREATE TABLE fee_types (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    code VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    name VARCHAR(120) NOT NULL,
+    description VARCHAR(500) NULL,
+    calculation_method ENUM('BY_AREA') NOT NULL DEFAULT 'BY_AREA',
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    CONSTRAINT uk_fee_types_code UNIQUE (code),
+    CONSTRAINT uk_fee_types_name UNIQUE (name),
+    CONSTRAINT ck_fee_types_code CHECK (code IN ('SERVICE', 'MANAGEMENT')),
+    CONSTRAINT ck_fee_types_name CHECK (CHAR_LENGTH(TRIM(name)) > 0),
+    CONSTRAINT ck_fee_types_method CHECK (calculation_method = 'BY_AREA'),
+    CONSTRAINT ck_fee_types_active CHECK (active IN (0, 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Additive schema only; no tariffs, periods, invoices, settings or residence changes are seeded.
+CREATE TABLE fee_periods (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    year SMALLINT NOT NULL,
+    month TINYINT NOT NULL,
+    status ENUM('OPEN','CLOSED') NOT NULL DEFAULT 'OPEN',
+    pricing_locked_at DATETIME(6) NULL,
+    closed_at DATETIME(6) NULL,
+    created_by BIGINT NOT NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT uk_fee_periods_year_month UNIQUE (year, month),
+    CONSTRAINT fk_fee_periods_creator FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_fee_periods_year CHECK (year BETWEEN 1 AND 9999),
+    CONSTRAINT ck_fee_periods_month CHECK (month BETWEEN 1 AND 12),
+    CONSTRAINT ck_fee_periods_closed CHECK ((status = 'OPEN' AND closed_at IS NULL) OR (status = 'CLOSED' AND closed_at IS NOT NULL)),
+    INDEX ix_fee_periods_status_month (status, year, month),
+    INDEX ix_fee_periods_creator (created_by),
+    INDEX ix_fee_periods_pricing_locked (pricing_locked_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE period_fee_items (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    fee_period_id BIGINT NOT NULL,
+    fee_type_id BIGINT NOT NULL,
+    unit VARCHAR(32) NOT NULL DEFAULT 'VND/M2/MONTH',
+    unit_price DECIMAL(15,2) NOT NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT uk_period_fee_items_period_type UNIQUE (fee_period_id, fee_type_id),
+    CONSTRAINT fk_period_fee_items_period FOREIGN KEY (fee_period_id) REFERENCES fee_periods(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_period_fee_items_type FOREIGN KEY (fee_type_id) REFERENCES fee_types(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_period_fee_items_price CHECK (unit_price > 0),
+    CONSTRAINT ck_period_fee_items_unit CHECK (unit = 'VND/M2/MONTH'),
+    INDEX ix_period_fee_items_type (fee_type_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Append-only configuration and immutable per-period dates. No business defaults or legacy backfill.
+CREATE TABLE billing_schedule_versions (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    effective_year SMALLINT NOT NULL,
+    effective_month TINYINT NOT NULL,
+    issue_day TINYINT NOT NULL,
+    due_day TINYINT NOT NULL,
+    collection_wait_days INT NOT NULL,
+    notification_channel VARCHAR(32) NOT NULL,
+    created_by BIGINT NOT NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT fk_billing_schedule_version_creator FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_billing_schedule_effective_year CHECK (effective_year BETWEEN 1 AND 9999),
+    CONSTRAINT ck_billing_schedule_effective_month CHECK (effective_month BETWEEN 1 AND 12),
+    CONSTRAINT ck_billing_schedule_issue_day CHECK (issue_day BETWEEN 1 AND 31),
+    CONSTRAINT ck_billing_schedule_due_day CHECK (due_day BETWEEN issue_day AND 31),
+    CONSTRAINT ck_billing_schedule_wait_days CHECK (collection_wait_days >= 0),
+    CONSTRAINT ck_billing_schedule_channel CHECK (BINARY notification_channel = BINARY 'IN_APP'),
+    INDEX ix_billing_schedule_effective (effective_year, effective_month, id),
+    INDEX ix_billing_schedule_creator (created_by)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE billing_schedule_state (
+    id TINYINT NOT NULL PRIMARY KEY,
+    latest_version_id BIGINT NULL,
+    CONSTRAINT ck_billing_schedule_singleton CHECK (id = 1),
+    CONSTRAINT fk_billing_schedule_latest FOREIGN KEY (latest_version_id) REFERENCES billing_schedule_versions(id) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO billing_schedule_state(id) VALUES (1);
+
+CREATE TABLE fee_period_schedules (
+    fee_period_id BIGINT NOT NULL PRIMARY KEY,
+    schedule_version_id BIGINT NOT NULL,
+    issue_date DATE NOT NULL,
+    due_date DATE NOT NULL,
+    reminder_from_date DATE NOT NULL,
+    collection_from_date DATE NOT NULL,
+    finalized_by BIGINT NOT NULL,
+    finalized_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT fk_fee_period_schedule_period FOREIGN KEY (fee_period_id) REFERENCES fee_periods(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_fee_period_schedule_version FOREIGN KEY (schedule_version_id) REFERENCES billing_schedule_versions(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_fee_period_schedule_actor FOREIGN KEY (finalized_by) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_fee_period_schedule_dates CHECK (due_date >= issue_date AND reminder_from_date > due_date AND collection_from_date >= reminder_from_date),
+    INDEX ix_fee_period_schedule_issue (issue_date),
+    INDEX ix_fee_period_schedule_reminder (reminder_from_date),
+    INDEX ix_fee_period_schedule_collection (collection_from_date),
+    INDEX ix_fee_period_schedule_version (schedule_version_id),
+    INDEX ix_fee_period_schedule_actor (finalized_by)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Add management dates without rewriting any previously finalized schedule or price.
+ALTER TABLE fee_periods
+    ADD COLUMN collection_started_at DATETIME(6) NULL,
+    ADD COLUMN expected_end_date DATE NULL,
+    ADD COLUMN timing_revision BIGINT NOT NULL DEFAULT 0,
+    ADD CONSTRAINT ck_fee_period_timing_revision CHECK (timing_revision >= 0),
+    ADD CONSTRAINT ck_fee_period_actual_times CHECK (collection_started_at IS NULL OR closed_at IS NULL OR closed_at >= collection_started_at),
+    ADD CONSTRAINT ck_fee_period_started_pricing CHECK (collection_started_at IS NULL OR pricing_locked_at IS NOT NULL),
+    ADD INDEX ix_fee_period_expected_end (expected_end_date);
+
+CREATE TABLE fee_period_timing_changes (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    fee_period_id BIGINT NOT NULL,
+    revision BIGINT NOT NULL,
+    previous_end_date DATE NULL,
+    new_end_date DATE NOT NULL,
+    reason VARCHAR(500) NULL,
+    changed_by BIGINT NOT NULL,
+    changed_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT fk_period_timing_change_period FOREIGN KEY (fee_period_id) REFERENCES fee_periods(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_period_timing_change_actor FOREIGN KEY (changed_by) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT uk_period_timing_change_revision UNIQUE (fee_period_id, revision),
+    CONSTRAINT ck_period_timing_change_revision CHECK (revision > 0),
+    INDEX ix_period_timing_change_actor (changed_by)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- No fabricated start/end or issuance data.
+ALTER TABLE fee_periods ADD COLUMN name VARCHAR(150) NULL, ADD COLUMN description VARCHAR(500) NULL;
+UPDATE fee_periods SET name=CONCAT('Thu phí chung cư tháng ',LPAD(month,2,'0'),'/',LPAD(year,4,'0')) WHERE name IS NULL;
+ALTER TABLE fee_periods MODIFY COLUMN name VARCHAR(150) NOT NULL,
+    ADD CONSTRAINT ck_fee_period_name CHECK (CHAR_LENGTH(TRIM(name)) > 0);
+-- Explicit removal is distinct from a fee that has not been configured yet.
+ALTER TABLE period_fee_items ADD COLUMN applicable BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD CONSTRAINT ck_period_fee_applicable CHECK (applicable IN (0,1)),
+    ADD INDEX ix_period_fee_applicable (fee_period_id,applicable);
+
+-- Retain legacy schedule/settings tables as archives; runtime no longer reads or writes them.
+ALTER TABLE fee_periods ADD COLUMN due_date DATE NULL;
+UPDATE fee_periods p JOIN fee_period_schedules s ON s.fee_period_id=p.id
+    SET p.due_date=s.due_date WHERE p.due_date IS NULL;
+-- Old periods without a finalized schedule stay NULL until explicitly configured.
+-- Do not invent deadlines, starts, ends, or rewrite inconsistent historical dates.
+ALTER TABLE fee_period_timing_changes
+    ADD COLUMN previous_due_date DATE NULL,
+    ADD COLUMN new_due_date DATE NULL;
+
+-- Phase 8 residence registrations, integrated after billing V22.
+ALTER TABLE residence_requests
+    MODIFY COLUMN request_type ENUM(
+        'UPDATE_RESIDENT',
+        'ADD_RESIDENT',
+        'REMOVE_RESIDENT',
+        'CHANGE_REPRESENTATIVE',
+        'PERMANENT_RESIDENCE',
+        'TEMPORARY_RESIDENCE',
+        'TEMPORARY_ABSENCE',
+        'MOVE_OUT_HOUSEHOLD'
+    ) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UPDATE_RESIDENT';
 
 CREATE TABLE residence_registrations (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,

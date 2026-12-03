@@ -80,6 +80,10 @@ ws.addEventListener('message', async event => {
       if (rollout.mode === 'error') {status=500;data={message:'Lỗi danh sách kiểm thử'}}
       else data=listResponse(url,role)
     }
+    else if (process.env.LIST_GROUP === 'residents' && /^\/api\/residents\/\d+$/.test(url.pathname)) {
+      data = listResponse(new URL(base + '/api/residents?size=100'),role).items.find(row=>row.id===url.pathname.split('/')[3])
+      if (!data) { status=404;data={message:'Không tìm thấy nhân khẩu'} }
+    }
     else if (url.pathname === '/api/users') data = page(users)
     else if (url.pathname === '/api/apartments/statistics') {
       statisticsReads.push(role)
@@ -422,6 +426,13 @@ try {
       check(await evaluate('[...document.querySelectorAll(".ui-row-actions")].every(n=>n.querySelectorAll("a,button").length===2)'), role + ' each row has only detail and edit actions')
     }
     role = 'ADMIN'
+    await evaluate('document.querySelectorAll(".ui-stat-card-trigger")[2].click()')
+    await until('new URLSearchParams(location.search).get("occupancy")==="VACANT" && document.querySelectorAll(".ui-table tbody tr").length===1')
+    check(await evaluate('document.querySelectorAll(".ui-stat-card-trigger")[2].getAttribute("aria-pressed")==="true"'), 'vacant StatCard applies existing filter')
+    await evaluate('document.querySelectorAll(".ui-stat-card-trigger")[1].click()')
+    await until('new URLSearchParams(location.search).get("occupancy")==="OCCUPIED" && document.querySelectorAll(".ui-table tbody tr").length===19')
+    await evaluate('document.querySelectorAll(".ui-stat-card-trigger")[0].click()')
+    await until('!new URLSearchParams(location.search).get("occupancy") && document.querySelectorAll(".ui-table tbody tr").length===20')
     await evaluate('document.getElementById("apartments-occupancy").focus();document.getElementById("apartments-occupancy").click()')
     await until('document.querySelector(".ui-dropdown-menu")')
     check(await evaluate('document.querySelectorAll("[role=option][aria-selected=true]").length===1&&!!document.querySelector("[role=option][aria-selected=true] svg")'), 'dropdown marks current selection with a check icon')
@@ -482,12 +493,19 @@ try {
       check(await evaluate(`(() => {
         const actions = [...document.querySelectorAll('.ui-row-actions a,.ui-row-actions button')];
         return actions.length > 0 && actions.every(action => {
-          const box = action.getBoundingClientRect(), icon = action.querySelector('svg'), label = action.querySelector('span');
-          const iconBox = icon.getBoundingClientRect(), labelBox = label.getBoundingClientRect();
-          return action.scrollWidth <= action.clientWidth + 1 && iconBox.width >= 17 &&
-            iconBox.left >= box.left && labelBox.right <= box.right - 4 && labelBox.left >= iconBox.right;
+          const box = action.getBoundingClientRect(), iconBox = action.querySelector('svg').getBoundingClientRect();
+          const css = getComputedStyle(action), peer = getComputedStyle(actions[0]);
+          return box.width === 36 && box.height === 36 && iconBox.width >= 17 &&
+            Math.abs(iconBox.left + iconBox.width / 2 - box.left - box.width / 2) < 1 &&
+            css.color === peer.color && css.backgroundColor === peer.backgroundColor &&
+            css.borderRadius === peer.borderRadius && css.textDecorationLine === 'none' && !action.hasAttribute('title');
         });
-      })()`), `apartment action labels and icons fit inside buttons at ${w}x${h}`)
+      })()`), `apartment icon actions share size, alignment and styles at ${w}x${h}`)
+      await cmd('Emulation.setFocusEmulationEnabled', { enabled: true })
+      await evaluate('document.activeElement.blur();document.querySelector(".ui-row-actions a").focus()')
+      await until('document.querySelector("[role=tooltip]")?.textContent === "Xem chi tiết"')
+      check(await evaluate('document.querySelectorAll("[role=tooltip]").length===1'), 'one shared tooltip on keyboard focus')
+      await cmd('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'})
       await evaluate('document.querySelector(".app-scroll").scrollTop=0')
       if (w === 1440) check(await evaluate('document.querySelector(".ui-table tbody tr").getBoundingClientRect().bottom<innerHeight&&document.querySelector("h1").getBoundingClientRect().top>=document.querySelector(".app-header").getBoundingClientRect().bottom'),'apartment title and first data row visible on opening at 1440x900')
       await screenshot(`apartments-modern-${w}`)

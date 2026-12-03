@@ -88,8 +88,7 @@ export function HouseholdDetailPage() {
             <div className="apartment-row-actions">
               <ActionButton action="edit" variant="secondary" onClick={() => { setNotice(''); setEditingHousehold(true) }}>Sửa thông tin hộ</ActionButton>
               <ActionButton action="role" variant="secondary"
-                disabled={activeMembers.length < 2}
-                title={activeMembers.length < 2 ? 'Cần ít nhất 2 thành viên đang cư trú để đổi chủ hộ' : undefined}
+                blockedReason={activeMembers.length < 2 ? 'Cần ít nhất 2 thành viên đang cư trú để đổi chủ hộ' : undefined}
                 onClick={() => { setNotice(''); setChangingRep(true) }}>
                 Đổi chủ hộ
               </ActionButton>
@@ -197,8 +196,7 @@ export function HouseholdDetailPage() {
                             <ActionButton action="edit" variant="secondary" aria-label={`Sửa thông tin ${member.fullName}`}
                               onClick={() => { setNotice(''); setResidentEditor({ resident: member }) }}>Sửa</ActionButton>
                             <ActionButton action="moveOut" variant="danger"
-                              disabled={isHead}
-                              title={isHead ? 'Dùng Đổi chủ hộ hoặc Xác nhận cả hộ chuyển đi đối với Chủ hộ' : `Ghi nhận ${member.fullName} rời hộ / qua đời`}
+                              blockedReason={isHead ? 'Dùng Đổi chủ hộ hoặc Xác nhận cả hộ chuyển đi đối với Chủ hộ' : undefined}
                               aria-label={`Ghi nhận rời hộ ${member.fullName}`}
                               onClick={() => { setNotice(''); setMovingOutResident(member) }}>
                               Rời hộ

@@ -30,6 +30,7 @@ button:disabled { cursor: wait; opacity: .65; }
 .ui-field { min-width: 0; }
 .ui-field label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 10px; }
 .ui-input-control { position: relative; }
+.ui-input-adornment { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--color-text-secondary); pointer-events: none; font-size: 13px; }
 .ui-input { width: 100%; min-width: 0; min-height: 48px; border: 1px solid #c6d3df; border-radius: 8px; background: #fff; color: #183048; font: inherit; padding: 12px 14px; }
 input[type='number'] { appearance: textfield; -moz-appearance: textfield; }
 input[type='number']::-webkit-inner-spin-button,
@@ -40,6 +41,7 @@ input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; marg
 .ui-hint { font-size: 12px; line-height: 1.7; color: #6b7f92; margin: 8px 0 0; }
 .ui-badge { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 6px; font-size: 12px; line-height: 1.4; white-space: nowrap; background: #edf3fa; color: #264d77; }
 .ui-badge--success { background: #eaf6ef; color: #26734a; }
+.ui-badge.ui-badge--info { background: #eff6ff; color: #2563eb; }
 .ui-badge--warning { background: #fff5dc; color: #805900; }
 .ui-badge--danger { background: #fff0eb; color: #a4452b; }
 .ui-page-state { padding: 32px 20px; text-align: center; }
@@ -270,8 +272,6 @@ input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; marg
 .apartment-icon-action, .apartment-workspace .ui-button.apartment-icon-action { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 42px; min-height: 42px; padding: 9px; border: 1px solid #e2eaf3; border-radius: 10px; color: #173f69; background: #f1f5fa; text-decoration: none; }
 .apartment-icon-action:hover { background: #e4edf7; }
 .apartment-icon-action:focus-visible { outline: 2px solid #286195; outline-offset: 3px; }
-.apartment-tooltip { visibility: hidden; opacity: 0; position: absolute; bottom: calc(100% + 5px); right: 0; padding: 5px 9px; border-radius: 5px; background: #173f69; color: white; font-size: 12px; white-space: nowrap; pointer-events: none; z-index: 2; }
-.apartment-icon-action:hover .apartment-tooltip, .apartment-icon-action:focus-visible .apartment-tooltip { visibility: visible; opacity: 1; }
 .apartment-workspace .ui-table td { padding-block: 15px; }
 .apartment-breadcrumb { display: flex; gap: 12px; align-items: center; margin-bottom: 24px; color: #6b7f92; font-size: 14px; }
 .apartment-breadcrumb a { color: #173f69; }
@@ -416,3 +416,11 @@ footer { padding-top: 30px; color: #8a99a7; font-size: 12px; }
 @media (max-width: 600px) {
   .apartment-form-row { grid-template-columns: minmax(0, 1fr); }
 }
+
+.app-sidebar nav > .ui-tooltip-anchor { display: flex; width: 100%; }
+.app-sidebar nav > .ui-tooltip-anchor > .sidebar-link { width: 100%; }
+
+.header-row > .ui-tooltip-anchor:has(.header-account) { margin-left: auto; min-width: 0; }
+.header-row > .ui-tooltip-anchor:has(.mobile-menu-toggle) { display: none; }
+.sidebar-bottom > .ui-tooltip-anchor { width: 100%; }
+@media (max-width: 800px) { .header-row > .ui-tooltip-anchor:has(.mobile-menu-toggle) { display: inline-flex; } }

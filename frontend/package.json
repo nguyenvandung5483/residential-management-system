@@ -10,8 +10,10 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --pretty false",
+    "lint": "eslint src --max-warnings 0",
     "test:format": "node --experimental-strip-types --test tests/format.test.ts",
     "test:intake": "node --experimental-strip-types tests/intake-validation.test.ts",
+    "test:periods": "node --experimental-strip-types tests/period-pricing.test.ts",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
@@ -25,7 +27,9 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
+    "eslint": "10.16.0",
     "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
     "vite": "8.3.8"
   }
 }
