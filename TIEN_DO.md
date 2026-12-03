@@ -422,10 +422,10 @@ Xong khi: đóng góp độc lập với hóa đơn, thống kê được tiền
 
 ### Phase 14 — Phiếu thu và chứng từ
 
-- [ ] **P14.01 — BE:** API danh sách/chi tiết phiếu, lọc ngày/phương thức/kỳ/đợt/hộ và phân trang.
-- [ ] **P14.02 — BE/FE:** Trang tra cứu phiếu INVOICE/DONATION, thể hiện người nộp, nhân viên/nguồn xác nhận và thời điểm thu.
-- [ ] **P14.03 — FE:** Bản xem/in chứng từ dễ đọc, giữ thông tin tại lúc thu; không ghi nhận khoản đang chờ thành phiếu thu.
-- [ ] **P14.04 — BE/QA:** Áp quyền theo hóa đơn/đóng góp nguồn; chủ hộ mới không đọc được chứng từ hóa đơn chủ hộ cũ; không xóa phiếu để thanh toán lại.
+- [x] **P14.01 — BE:** API danh sách/chi tiết phiếu, lọc ngày/phương thức/kỳ/đợt/hộ và phân trang.
+- [x] **P14.02 — BE/FE:** Trang tra cứu phiếu INVOICE/DONATION, thể hiện người nộp, nhân viên/nguồn xác nhận và thời điểm thu.
+- [x] **P14.03 — FE:** Bản xem/in chứng từ dễ đọc, giữ thông tin tại lúc thu; không ghi nhận khoản đang chờ thành phiếu thu.
+- [x] **P14.04 — BE/QA:** Áp quyền theo hóa đơn/đóng góp nguồn; chủ hộ mới không đọc được chứng từ hóa đơn chủ hộ cũ; không xóa phiếu để thanh toán lại.
 
 Xong khi: mọi khoản thu thành công có chứng từ tra cứu được và quyền không bị lọt qua API phụ.
 

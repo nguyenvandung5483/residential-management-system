@@ -1,0 +1,325 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { useSearchParams } from 'react-router'
+import { ActionButton, IconButton } from '../../../components/ui/ActionButton'
+import { Badge } from '../../../components/ui/Badge'
+import { Button } from '../../../components/ui/Button'
+import { Input } from '../../../components/ui/Input'
+import { DataTableCard, FilterBar, ListPageLayout, RowActions, SearchInput } from '../../../components/ui/ListPageLayout'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import { Pagination } from '../../../components/ui/Pagination'
+import { Select } from '../../../components/ui/Select'
+import { SelectControl } from '../../../components/ui/SelectControl'
+import { Table } from '../../../components/ui/Table'
+import { api } from '../../../lib/api'
+import { formatDateTime, formatMoney } from '../../../lib/format'
+import { useAuth } from '../../auth/hooks/AuthProvider'
+import { ReceiptDetailModal } from '../components/ReceiptDetailModal'
+import {
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_METHOD_TONES,
+  paymentChannelLabel,
+  RECEIPT_TYPE_LABELS,
+  RECEIPT_TYPE_TONES,
+} from '../types'
+import type { PaymentMethod, ReceiptPage, ReceiptType } from '../types'
+import '../receipts.css'
+
+const RECEIPT_TYPES: ReceiptType[] = ['INVOICE', 'DONATION']
+const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'QR']
+
+export function ReceiptsPage() {
+  const { user } = useAuth()
+  const isResident = user?.role === 'RESIDENT'
+  const [params, setParams] = useSearchParams()
+
+  const q = params.get('q') || ''
+  const fromDate = params.get('fromDate') || ''
+  const toDate = params.get('toDate') || ''
+  const receiptType = params.get('receiptType') || ''
+  const paymentMethod = params.get('paymentMethod') || ''
+  const sort = params.get('sort') || 'paidAt,desc'
+  const page = Math.max(0, Math.trunc(Number(params.get('page')) || 0))
+  const requestedSize = Number(params.get('size'))
+  const size = [10, 20, 50].includes(requestedSize) ? requestedSize : 20
+
+  const [queryInput, setQueryInput] = useState(q)
+  const [dateError, setDateError] = useState('')
+  const [data, setData] = useState<ReceiptPage | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const [detailId, setDetailId] = useState<string | null>(null)
+
+  useEffect(() => { setQueryInput(q) }, [q])
+
+  useEffect(() => {
+    if (fromDate && toDate && fromDate > toDate) {
+      setDateError('Đến ngày không được nhỏ hơn từ ngày.')
+      setLoading(false)
+      return
+    }
+    setDateError('')
+    const controller = new AbortController()
+    setLoading(true)
+    setError('')
+    const searchParams = new URLSearchParams({
+      q,
+      fromDate,
+      toDate,
+      receiptType,
+      paymentMethod,
+      sort,
+      page: String(page),
+      size: String(size),
+    })
+    api<ReceiptPage>(`/receipts?${searchParams}`, { signal: controller.signal })
+      .then(result => {
+        if (controller.signal.aborted) return
+        if (page > 0 && page >= result.totalPages) {
+          setParams(current => {
+            const next = new URLSearchParams(current)
+            next.set('page', String(Math.max(0, result.totalPages - 1)))
+            return next
+          }, { replace: true })
+          return
+        }
+        setData(result)
+      })
+      .catch(cause => {
+        if (!controller.signal.aborted) {
+          setError(cause instanceof Error ? cause.message : 'Không tải được danh sách phiếu thu.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [q, fromDate, toDate, receiptType, paymentMethod, sort, page, size, attempt, setParams])
+
+  function updateFilters(patch: Record<string, string>) {
+    setParams(current => {
+      const next = new URLSearchParams(current)
+      for (const [k, v] of Object.entries(patch)) {
+        if (v) next.set(k, v)
+        else next.delete(k)
+      }
+      if (!('page' in patch)) next.delete('page')
+      return next
+    })
+  }
+
+  function submitFilter(event: FormEvent) {
+    event.preventDefault()
+    if (fromDate && toDate && fromDate > toDate) {
+      setDateError('Đến ngày không được nhỏ hơn từ ngày.')
+      return
+    }
+    setDateError('')
+    updateFilters({ q: queryInput.trim(), page: '0' })
+  }
+
+  const hasFilters = Boolean(q || fromDate || toDate || receiptType || paymentMethod || sort !== 'paidAt,desc')
+
+  return (
+    <ListPageLayout className="receipts-list-page">
+      <PageHeader
+        title={isResident ? 'Phiếu thu của tôi' : 'Phiếu thu'}
+        description={
+          isResident
+            ? 'Tra cứu và in chứng từ thu phí, đóng góp do chính tài khoản của bạn thanh toán.'
+            : 'Tra cứu chứng từ bất biến cho các giao dịch thu phí hóa đơn và đóng góp tự nguyện đã hoàn tất.'
+        }
+      />
+
+      <DataTableCard
+        title="Danh sách phiếu thu"
+        countLabel="phiếu thu"
+        count={!loading && !error && data ? data.totalElements : undefined}
+        toolbar={
+          <FilterBar onSubmit={submitFilter} noValidate>
+            <div className="ui-filter-fields receipts-filter-fields">
+              <SearchInput
+                id="receipts-search"
+                label="Tìm kiếm"
+                maxLength={120}
+                placeholder={isResident ? 'Mã phiếu, nội dung khoản thu…' : 'Mã phiếu, căn hộ, người nộp, nội dung…'}
+                value={queryInput}
+                onChange={e => setQueryInput(e.target.value)}
+              />
+              <Input
+                id="receipts-from-date"
+                label="Từ ngày"
+                type="date"
+                value={fromDate}
+                onChange={e => updateFilters({ fromDate: e.target.value, page: '0' })}
+              />
+              <Input
+                id="receipts-to-date"
+                label="Đến ngày"
+                type="date"
+                value={toDate}
+                error={dateError}
+                onChange={e => updateFilters({ toDate: e.target.value, page: '0' })}
+              />
+              <Select
+                id="receipts-type-filter"
+                label="Loại phiếu thu"
+                value={receiptType}
+                onChange={e => updateFilters({ receiptType: e.target.value, page: '0' })}
+              >
+                <option value="">Tất cả loại phiếu</option>
+                {RECEIPT_TYPES.map(t => (
+                  <option key={t} value={t}>{RECEIPT_TYPE_LABELS[t]}</option>
+                ))}
+              </Select>
+              <Select
+                id="receipts-method-filter"
+                label="Phương thức"
+                value={paymentMethod}
+                onChange={e => updateFilters({ paymentMethod: e.target.value, page: '0' })}
+              >
+                <option value="">Tất cả phương thức</option>
+                {PAYMENT_METHODS.map(m => (
+                  <option key={m} value={m}>{PAYMENT_METHOD_LABELS[m]}</option>
+                ))}
+              </Select>
+              <Select
+                id="receipts-sort"
+                label="Sắp xếp"
+                value={sort}
+                onChange={e => updateFilters({ sort: e.target.value, page: '0' })}
+              >
+                <option value="paidAt,desc">Thu gần nhất</option>
+                <option value="paidAt,asc">Thu cũ nhất</option>
+                <option value="amount,desc">Số tiền giảm dần</option>
+                <option value="amount,asc">Số tiền tăng dần</option>
+                <option value="receiptCode,asc">Mã phiếu A–Z</option>
+              </Select>
+            </div>
+            <div className="ui-filter-actions">
+              <Button type="submit">Tìm kiếm</Button>
+              {hasFilters && (
+                <ActionButton
+                  action="clearFilters"
+                  variant="secondary"
+                  onClick={() => {
+                    setQueryInput('')
+                    setDateError('')
+                    setParams({})
+                  }}
+                >
+                  Xóa bộ lọc
+                </ActionButton>
+              )}
+            </div>
+          </FilterBar>
+        }
+      >
+        <Table
+          caption="Danh sách phiếu thu đã xác nhận"
+          rows={data?.items || []}
+          rowKey={item => item.id}
+          loading={loading}
+          error={error}
+          onRetry={() => setAttempt(n => n + 1)}
+          columns={[
+            {
+              key: 'code',
+              title: 'Mã chứng từ',
+              render: row => (
+                <div>
+                  <strong>{row.receiptCode}</strong>
+                  <div className="muted receipt-title-hint" title={row.title}>{row.title}</div>
+                </div>
+              ),
+            },
+            {
+              key: 'type',
+              title: 'Loại phiếu',
+              render: row => (
+                <Badge tone={RECEIPT_TYPE_TONES[row.receiptType]}>
+                  {RECEIPT_TYPE_LABELS[row.receiptType]}
+                </Badge>
+              ),
+            },
+            {
+              key: 'household',
+              title: 'Căn hộ & Người nộp',
+              render: row => (
+                <div>
+                  <strong>{row.apartmentCode}</strong>
+                  <div className="muted">{row.payerName}</div>
+                </div>
+              ),
+            },
+            {
+              key: 'method',
+              title: 'Phương thức & Xác nhận',
+              render: row => (
+                <div>
+                  <Badge tone={PAYMENT_METHOD_TONES[row.paymentMethod]}>
+                    {PAYMENT_METHOD_LABELS[row.paymentMethod]}
+                  </Badge>
+                  <div className="muted">
+                    {row.confirmedByName || paymentChannelLabel(row.paymentChannel, row.paymentMethod)}
+                  </div>
+                </div>
+              ),
+            },
+            {
+              key: 'paidAt',
+              title: 'Thời điểm thu',
+              render: row => formatDateTime(row.paidAt),
+            },
+            {
+              key: 'amount',
+              title: 'Số tiền',
+              render: row => <span className="receipt-amount-cell">{formatMoney(row.amount)}</span>,
+            },
+            {
+              key: 'actions',
+              title: 'Thao tác',
+              render: row => (
+                <RowActions>
+                  <IconButton
+                    action="view"
+                    label={`Xem và in chứng từ ${row.receiptCode}`}
+                    onClick={() => setDetailId(row.id)}
+                  />
+                </RowActions>
+              ),
+            },
+          ]}
+        />
+
+        {!loading && !error && !!data?.totalElements && (
+          <Pagination
+            page={page + 1}
+            pageSize={size}
+            total={data.totalElements}
+            onPageChange={next => updateFilters({ page: String(next - 1) })}
+            sizeControl={
+              <div className="ui-field">
+                <label htmlFor="receipts-size">Mỗi trang</label>
+                <SelectControl
+                  id="receipts-size"
+                  value={size}
+                  onChange={e => updateFilters({ size: e.target.value, page: '0' })}
+                >
+                  {[10, 20, 50].map(n => (
+                    <option key={n} value={n}>{n} phiếu</option>
+                  ))}
+                </SelectControl>
+              </div>
+            }
+          />
+        )}
+      </DataTableCard>
+
+      {detailId && (
+        <ReceiptDetailModal receiptId={detailId} onClose={() => setDetailId(null)} />
+      )}
+    </ListPageLayout>
+  )
+}

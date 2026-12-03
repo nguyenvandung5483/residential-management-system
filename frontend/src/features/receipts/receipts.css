@@ -1,0 +1,207 @@
+.receipts-list-page .receipts-filter-fields {
+  grid-template-columns: minmax(210px, 1.5fr) repeat(2, minmax(145px, .85fr)) repeat(2, minmax(145px, .9fr)) minmax(150px, .9fr);
+  flex: 1 1 820px;
+}
+
+.receipts-list-page .ui-filter-actions {
+  margin-left: auto;
+}
+
+.receipts-list-page .ui-table {
+  min-width: 980px;
+}
+
+.receipt-amount-cell {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.receipt-title-hint {
+  display: block;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.receipt-voucher {
+  display: grid;
+  gap: 18px;
+}
+
+.receipt-voucher-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px;
+  background: var(--color-primary-subtle);
+  border: 1px solid #dbe7fe;
+  border-radius: 12px;
+}
+
+.receipt-voucher-eyebrow {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  color: var(--color-brand-deep);
+}
+
+.receipt-voucher-header h3 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--color-text);
+}
+
+.receipt-voucher-code {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.receipt-voucher-items h4 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: var(--color-text);
+}
+
+.receipt-voucher-items .ui-table {
+  min-width: 0;
+}
+
+.receipt-voucher-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  background: var(--color-canvas);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.receipt-voucher-total span {
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.receipt-voucher-total strong {
+  font-size: 20px;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.receipt-voucher-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.receipt-voucher-signatures {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .receipts-list-page .receipts-filter-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .receipts-list-page .receipts-filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .receipt-voucher-header {
+    flex-direction: column;
+  }
+}
+
+@media print {
+  @page {
+    size: auto;
+    margin: 14mm;
+  }
+
+  #app-sidebar,
+  .app-header,
+  .skip-link,
+  .mobile-menu-backdrop,
+  .ui-toast,
+  .ui-modal-heading,
+  .ui-modal-footer,
+  .receipt-no-print {
+    display: none !important;
+  }
+
+  .app-layout {
+    display: block !important;
+    min-height: auto !important;
+  }
+
+  .app-scroll,
+  .app-content {
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  body:has(dialog.ui-modal[open] .receipt-voucher) .app-content > *:not(dialog) {
+    display: none !important;
+  }
+
+  dialog.ui-modal[open]:has(.receipt-voucher) {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    overflow: visible !important;
+  }
+
+  dialog.ui-modal[open]:has(.receipt-voucher) .ui-modal-content,
+  dialog.ui-modal[open]:has(.receipt-voucher) .ui-modal-body {
+    overflow: visible !important;
+    max-height: none !important;
+    padding: 0 !important;
+  }
+
+  .receipt-voucher-header {
+    background: #fff !important;
+    border: 1px solid #cbd5e1 !important;
+    print-color-adjust: exact;
+  }
+
+  .receipt-voucher-signatures {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    margin-top: 28px;
+    text-align: center;
+    page-break-inside: avoid;
+  }
+
+  .receipt-voucher-signatures strong {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 13px;
+  }
+
+  .receipt-voucher-signatures small {
+    color: #475569;
+    font-size: 12px;
+  }
+}

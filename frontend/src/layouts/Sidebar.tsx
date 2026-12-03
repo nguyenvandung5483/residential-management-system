@@ -16,7 +16,10 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
       ...(manage ? [{ to: '/residence-registrations', label: 'Đăng ký cư trú', icon: 'registrations' as const }, { to: '/residence-events', label: 'Biến động cư trú', icon: 'history' as const }] : []),
       ...(user?.role === 'RESIDENT' ? [{ to: '/my-household', label: 'Hộ gia đình', icon: 'house' as const }, { to: '/my-requests', label: 'Yêu cầu của tôi', icon: 'requests' as const }] : []),
     ] },
-    { title: 'QUẢN LÝ THU PHÍ', links: manage ? [{ to: '/fee-types', label: 'Danh mục khoản phí', icon: 'invoice' }, { to: '/fee-periods', label: 'Đợt thu phí', icon: 'calendar' }] : [] },
+    { title: 'QUẢN LÝ THU PHÍ', links: [
+      ...(manage ? [{ to: '/fee-types', label: 'Danh mục khoản phí', icon: 'invoice' as const }, { to: '/fee-periods', label: 'Đợt thu phí', icon: 'calendar' as const }] : []),
+      ...(manage || user?.role === 'RESIDENT' ? [{ to: '/receipts', label: manage ? 'Phiếu thu' : 'Phiếu thu của tôi', icon: 'wallet' as const }] : []),
+    ] },
     { title: 'TÀI KHOẢN & HỆ THỐNG', links: [...(manage ? [{ to: '/users', label: 'Quản lý tài khoản', icon: 'role' as const, end: true }] : []), { to: '/profile', label: 'Hồ sơ cá nhân', icon: 'profile', end: true }] },
   ]
   return (

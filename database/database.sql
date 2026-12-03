@@ -1,5 +1,5 @@
--- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V23.
--- Backend dong goi file nay thanh Flyway baseline B23 khi build.
+-- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V24.
+-- Backend dong goi file nay thanh Flyway baseline B24 khi build.
 -- Dung cho database MOI. Database da co Flyway history tiep tuc dung migration nang cap.
 -- Khong import file nay len database dang co du lieu; khong chua seed tai khoan/du lieu ca nhan.
 -- Thiet ke muc tieu va cac module chua trien khai: BlueMoon_v1.0_Codex_Spec.md.
@@ -362,4 +362,47 @@ CREATE TABLE residence_registrations (
     CONSTRAINT ck_reg_temp_end_date CHECK (registration_type = 'PERMANENT_RESIDENCE' OR end_date IS NOT NULL),
     INDEX ix_reg_household_type_status (household_id, registration_type, status),
     INDEX ix_reg_resident_type_status_dates (resident_id, registration_type, status, start_date, end_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Phase 14: immutable receipts for both INVOICE (Phase 11-12) and DONATION (Phase 13) flows.
+CREATE TABLE receipts (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    receipt_code VARCHAR(32) NOT NULL,
+    receipt_type ENUM('INVOICE','DONATION') NOT NULL,
+    payment_method ENUM('CASH','QR') NOT NULL,
+    invoice_id BIGINT NULL,
+    donation_campaign_id BIGINT NULL,
+    household_id BIGINT NOT NULL,
+    apartment_id BIGINT NOT NULL,
+    payer_user_id BIGINT NULL,
+    payer_name_snapshot VARCHAR(120) NOT NULL,
+    apartment_code_snapshot VARCHAR(32) NOT NULL,
+    title_snapshot VARCHAR(200) NOT NULL,
+    items_snapshot JSON NULL,
+    amount BIGINT NOT NULL,
+    confirmed_by BIGINT NULL,
+    payment_channel VARCHAR(64) NULL,
+    paid_at DATETIME(6) NOT NULL,
+    note VARCHAR(500) NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT uk_receipts_code UNIQUE (receipt_code),
+    CONSTRAINT uk_receipts_invoice UNIQUE (invoice_id),
+    CONSTRAINT fk_receipts_household FOREIGN KEY (household_id) REFERENCES households(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_receipts_apartment FOREIGN KEY (apartment_id) REFERENCES apartments(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_receipts_payer_user FOREIGN KEY (payer_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_receipts_confirmed_by FOREIGN KEY (confirmed_by) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_receipts_amount CHECK (amount > 0),
+    CONSTRAINT ck_receipts_code CHECK (CHAR_LENGTH(TRIM(receipt_code)) > 0),
+    CONSTRAINT ck_receipts_source CHECK (
+        (receipt_type = 'INVOICE' AND invoice_id IS NOT NULL AND donation_campaign_id IS NULL)
+        OR (receipt_type = 'DONATION' AND invoice_id IS NULL AND donation_campaign_id IS NOT NULL)
+    ),
+    CONSTRAINT ck_receipts_method_actor CHECK (payment_method = 'QR' OR confirmed_by IS NOT NULL),
+    INDEX ix_receipts_paid_at (paid_at),
+    INDEX ix_receipts_type_paid_at (receipt_type, paid_at),
+    INDEX ix_receipts_household_paid_at (household_id, paid_at),
+    INDEX ix_receipts_payer_user_paid_at (payer_user_id, paid_at),
+    INDEX ix_receipts_campaign_paid_at (donation_campaign_id, paid_at),
+    INDEX ix_receipts_apartment_paid_at (apartment_id, paid_at),
+    INDEX ix_receipts_confirmed_by (confirmed_by)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
