@@ -23,6 +23,29 @@ spring:
     deserialization:
       accept-float-as-int: false
       fail-on-numbers-for-enums: true
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+bluemoon:
+  payment:
+    vietqr:
+      bank-id: ${VIETQR_BANK_ID:MB}
+      account-no: ${VIETQR_ACCOUNT_NO:0855208098}
+      account-name: ${VIETQR_ACCOUNT_NAME:VU NGOC DUONG}
+      template: ${VIETQR_TEMPLATE:compact2}
+    webhook-secret: ${PAYMENT_WEBHOOK_SECRET:bluemoon-dev-webhook-secret}
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    from-name: ${MAIL_FROM_NAME:Ban Quản Lý BlueMoon}
 server:
   address: ${SERVER_ADDRESS:127.0.0.1}
   port: ${SERVER_PORT:8080}

@@ -1,0 +1,166 @@
+package com.bluemoon.modules.billing.service;
+
+import com.bluemoon.modules.billing.entity.Invoice;
+import com.bluemoon.modules.billing.entity.NotificationLog;
+import com.bluemoon.modules.billing.entity.NotificationStatus;
+import com.bluemoon.modules.billing.entity.NotificationType;
+import com.bluemoon.modules.billing.repository.NotificationLogRepository;
+import jakarta.mail.internet.MimeMessage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+
+@Service
+public class EmailNotificationService {
+    private static final Logger log = LoggerFactory.getLogger(EmailNotificationService.class);
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    private final JavaMailSender mailSender;
+    private final NotificationLogRepository logRepository;
+    private final VietQrService vietQrService;
+
+    @Value("${bluemoon.mail.enabled:false}")
+    private boolean mailEnabled;
+
+    @Value("${spring.mail.username:}")
+    private String fromEmail;
+
+    @Value("${bluemoon.mail.from-name:Ban Quản Lý BlueMoon}")
+    private String fromName;
+
+    public EmailNotificationService(JavaMailSender mailSender,
+                                    NotificationLogRepository logRepository,
+                                    VietQrService vietQrService) {
+        this.mailSender = mailSender;
+        this.logRepository = logRepository;
+        this.vietQrService = vietQrService;
+    }
+
+    @Async
+    public void sendInvoiceIssuedEmail(Invoice invoice, String recipientEmail, String recipientName, String apartmentCode, String periodName) {
+        String subject = String.format("[BlueMoon] Thông báo phí %s - Căn hộ %s", periodName, apartmentCode);
+        String qrUrl = vietQrService.buildQrImageUrl(invoice.getTotalAmount().longValue(), invoice.getPaymentCode());
+        String html = buildInvoiceHtml(
+                "Thông báo phát hành hóa đơn phí chung cư",
+                recipientName,
+                apartmentCode,
+                periodName,
+                invoice.getTotalAmount(),
+                invoice.getDueDate().format(DATE_FMT),
+                invoice.getPaymentCode(),
+                qrUrl,
+                "Vui lòng quét mã QR bên dưới hoặc chuyển khoản đúng nội dung trước hạn thanh toán."
+        );
+        sendAndLog(invoice, recipientEmail, NotificationType.INVOICE_ISSUED, subject, html);
+    }
+
+    @Async
+    public void sendPaymentReminderEmail(Invoice invoice, String recipientEmail, String recipientName, String apartmentCode, String periodName) {
+        String subject = String.format("[BlueMoon] Nhắc nhở thanh toán %s - Căn hộ %s", periodName, apartmentCode);
+        BigDecimal remaining = invoice.getTotalAmount().subtract(invoice.getPaidAmount());
+        String qrUrl = vietQrService.buildQrImageUrl(remaining.longValue(), invoice.getPaymentCode());
+        String html = buildInvoiceHtml(
+                "Nhắc nhở thanh toán hóa đơn chưa hoàn tất",
+                recipientName,
+                apartmentCode,
+                periodName,
+                remaining,
+                invoice.getDueDate().format(DATE_FMT),
+                invoice.getPaymentCode(),
+                qrUrl,
+                "Hóa đơn của căn hộ hiện chưa được thanh toán. Vui lòng quét mã QR bên dưới để hoàn tất."
+        );
+        sendAndLog(invoice, recipientEmail, NotificationType.PAYMENT_REMINDER, subject, html);
+    }
+
+    @Async
+    public void sendPaymentSuccessEmail(Invoice invoice, String recipientEmail, String recipientName, String apartmentCode, String periodName) {
+        String subject = String.format("[BlueMoon] Xác nhận thanh toán thành công %s - Căn hộ %s", periodName, apartmentCode);
+        String html = String.format("""
+                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                  <h2 style="color: #059669; margin-top: 0;">Thanh toán thành công</h2>
+                  <p>Xin chào <strong>%s</strong>,</p>
+                  <p>Ban Quản Lý Chung Cư BlueMoon xác nhận đã nhận được khoản thanh toán cho căn hộ <strong>%s</strong> (%s).</p>
+                  <table style="width: 100%%; border-collapse: collapse; margin: 16px 0;">
+                    <tr><td style="padding: 8px; border-bottom: 1px solid #eee;">Mã thanh toán:</td><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>%s</strong></td></tr>
+                    <tr><td style="padding: 8px; border-bottom: 1px solid #eee;">Số tiền đã thanh toán:</td><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>%s</strong></td></tr>
+                    <tr><td style="padding: 8px; border-bottom: 1px solid #eee;">Trạng thái:</td><td style="padding: 8px; border-bottom: 1px solid #eee;"><span style="color: #059669; font-weight: bold;">ĐÃ THANH TOÁN</span></td></tr>
+                  </table>
+                  <p style="color: #64748b; font-size: 13px;">Cảm ơn Quý cư dân đã đồng hành cùng BlueMoon.</p>
+                </div>
+                """, recipientName, apartmentCode, periodName, invoice.getPaymentCode(), formatVnd(invoice.getPaidAmount()));
+        sendAndLog(invoice, recipientEmail, NotificationType.PAYMENT_SUCCESS, subject, html);
+    }
+
+    private void sendAndLog(Invoice invoice, String recipientEmail, NotificationType type, String subject, String htmlContent) {
+        NotificationLog entry = new NotificationLog();
+        entry.setInvoice(invoice);
+        entry.setRecipientEmail(recipientEmail != null ? recipientEmail : "");
+        entry.setNotificationType(type);
+        entry.setSubject(subject);
+
+        if (recipientEmail == null || recipientEmail.isBlank()) {
+            entry.setStatus(NotificationStatus.SKIPPED);
+            entry.setErrorMessage("Hộ gia đình chưa có địa chỉ email");
+            logRepository.save(entry);
+            return;
+        }
+        if (!mailEnabled || fromEmail == null || fromEmail.isBlank()) {
+            entry.setStatus(NotificationStatus.SKIPPED);
+            entry.setErrorMessage("Chức năng gửi Gmail đang tắt (MAIL_ENABLED=false hoặc thiếu MAIL_USERNAME)");
+            logRepository.save(entry);
+            return;
+        }
+
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(fromEmail, fromName);
+            helper.setTo(recipientEmail);
+            helper.setSubject(subject);
+            helper.setText(htmlContent, true);
+            mailSender.send(message);
+            entry.setStatus(NotificationStatus.SENT);
+        } catch (Exception ex) {
+            log.warn("Failed to send email to {}: {}", recipientEmail, ex.getMessage());
+            entry.setStatus(NotificationStatus.FAILED);
+            entry.setErrorMessage(ex.getMessage());
+        }
+        logRepository.save(entry);
+    }
+
+    private String buildInvoiceHtml(String title, String recipientName, String apartmentCode, String periodName,
+                                    BigDecimal amount, String dueDateStr, String paymentCode, String qrUrl, String intro) {
+        return String.format("""
+                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                  <h2 style="color: #1d4ed8; margin-top: 0;">%s</h2>
+                  <p>Xin chào <strong>%s</strong>,</p>
+                  <p>%s</p>
+                  <table style="width: 100%%; border-collapse: collapse; margin: 16px 0;">
+                    <tr><td style="padding: 8px; border-bottom: 1px solid #eee;">Căn hộ:</td><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>%s</strong></td></tr>
+                    <tr><td style="padding: 8px; border-bottom: 1px solid #eee;">Kỳ thu:</td><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>%s</strong></td></tr>
+                    <tr><td style="padding: 8px; border-bottom: 1px solid #eee;">Số tiền cần thanh toán:</td><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong style="color: #dc2626;">%s</strong></td></tr>
+                    <tr><td style="padding: 8px; border-bottom: 1px solid #eee;">Hạn thanh toán:</td><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>%s</strong></td></tr>
+                    <tr><td style="padding: 8px; border-bottom: 1px solid #eee;">Nội dung chuyển khoản:</td><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>%s</strong></td></tr>
+                  </table>
+                  <div style="text-align: center; margin: 20px 0;">
+                    <img src="%s" alt="VietQR Payment" style="max-width: 260px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px;" />
+                    <p style="font-size: 12px; color: #64748b;">Quét mã QR bằng ứng dụng ngân hàng bất kỳ (VietQR)</p>
+                  </div>
+                </div>
+                """, title, recipientName, intro, apartmentCode, periodName, formatVnd(amount), dueDateStr, paymentCode, qrUrl);
+    }
+
+    private String formatVnd(BigDecimal amount) {
+        NumberFormat fmt = NumberFormat.getInstance(new Locale("vi", "VN"));
+        return fmt.format(amount) + " đ";
+    }
+}
