@@ -1,5 +1,9 @@
 # Kiểm thử BlueMoon
 
+## Tooltip sidebar (03/12/2026)
+
+Menu và nút thu gọn khi có chữ không bọc Tooltip; sidebar chỉ có icon vẫn dùng Tooltip chung và aria-label. Drawer mobile không hiện tooltip kể cả sau khi thu gọn desktop. Build/lint qua (`.local/sidebar-tooltip-build.log`, `sidebar-tooltip-lint.log`); 6 kiểm tra Chrome thật qua: hover/focus expanded không popup, hover/focus collapsed có đúng một tooltip, drawer mobile không popup, sidebar không có HTML title. Không thay đổi tooltip nút thao tác trong bảng.
+
 ## Hợp nhất Phase 8 và billing — V23/B23 (03/12/2026)
 
 - Frontend build/lint qua, utility giá 4/4 qua; log `.local/merge-ui-build.log`, `merge-ui-lint.log`, `merge-price-tests.log`. Vite có cảnh báo chunk chính trên 500 kB; build vẫn thành công. Giữ các route đăng ký/biến động, menu bốn nhóm và liên kết đăng ký từ chi tiết nhân khẩu.

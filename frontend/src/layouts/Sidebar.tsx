@@ -19,6 +19,10 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
     { title: 'QUẢN LÝ THU PHÍ', links: manage ? [{ to: '/fee-types', label: 'Danh mục khoản phí', icon: 'invoice' }, { to: '/fee-periods', label: 'Đợt thu phí', icon: 'calendar' }] : [] },
     { title: 'TÀI KHOẢN & HỆ THỐNG', links: [...(manage ? [{ to: '/users', label: 'Quản lý tài khoản', icon: 'role' as const, end: true }] : []), { to: '/profile', label: 'Hồ sơ cá nhân', icon: 'profile', end: true }] },
   ]
+  const collapseButton = <button className="sidebar-collapse" type="button" onClick={onCollapse} aria-controls="app-sidebar"
+    aria-expanded={!collapsed} aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}>
+    <AppIcon className="sidebar-collapse-icon" name={collapsed ? 'chevronRight' : 'chevronLeft'} /><span className="sidebar-label">Thu gọn</span>
+  </button>
   return (
     <aside id="app-sidebar" className="app-sidebar" aria-label="Thanh điều hướng">
       <Link className="brand sidebar-brand" to="/dashboard" aria-label="BlueMoon — Tổng quan">
@@ -32,18 +36,17 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
       <nav aria-label="Điều hướng chính">
         {groups.filter(group => group.links.length).map(group => <div className="sidebar-group" key={group.title} role="group" aria-label={group.title}>
           <h2 className="sidebar-section sidebar-label">{group.title}</h2>
-          {group.links.map(link => <Tooltip key={link.to} label={link.label}><NavLink className="sidebar-link" to={link.to} end={link.end} aria-label={link.label}>
-            <AppIcon name={link.icon} /><span className="sidebar-label">{link.label}</span>
-          </NavLink></Tooltip>)}
+          {group.links.map(link => {
+            const item = <NavLink key={link.to} className="sidebar-link" to={link.to} end={link.end} aria-label={link.label}>
+              <AppIcon name={link.icon} /><span className="sidebar-label">{link.label}</span>
+            </NavLink>
+            return collapsed ? <Tooltip key={link.to} label={link.label}>{item}</Tooltip> : item
+          })}
         </div>)}
       </nav>
       <div className="sidebar-bottom">
         <p className="sidebar-label">BlueMoon<br /><span>Hệ thống quản lý nội bộ</span></p>
-        <Tooltip label={collapsed ? 'Mở rộng' : 'Thu gọn'}><button className="sidebar-collapse" type="button" onClick={onCollapse} aria-controls="app-sidebar"
-          aria-expanded={!collapsed} aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
-         >
-          <AppIcon className="sidebar-collapse-icon" name={collapsed ? 'chevronRight' : 'chevronLeft'} /><span className="sidebar-label">Thu gọn</span>
-        </button></Tooltip>
+        {collapsed ? <Tooltip label="Mở rộng">{collapseButton}</Tooltip> : collapseButton}
       </div>
     </aside>
   )

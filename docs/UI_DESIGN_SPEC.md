@@ -51,6 +51,7 @@ Spacing theo bội số 4: 4/8/12/16/24/32. Card radius 12–16px; button/input 
 ## 3. Layout và nhận diện
 
 - Sidebar trắng khoảng 240px; logo trăng khuyết xanh + BlueMoon (SVG nội bộ nếu cần); menu nhóm theo nghiệp vụ hiện có. Active màu xanh; hỗ trợ thu gọn và tooltip. Mobile dùng drawer có thể đóng và điều hướng bàn phím.
+- Menu sidebar có chữ không hiện tooltip khi hover/focus, kể cả drawer mobile. Chỉ hiện tooltip tên chức năng khi thu gọn còn icon; giữ aria-label và không dùng HTML title. Quy tắc này áp dụng cả nút thu gọn/mở rộng.
 - Header cao khoảng 64px, trắng, breadcrumb hoặc tiêu đề, avatar chữ, menu hồ sơ/đổi mật khẩu/đăng xuất. Search/notification chỉ hiện nếu có chức năng thực tế.
 - Nội dung desktop tận dụng chiều rộng, padding 24–32px, bảng không bị bó trong container hẹp; form đọc dễ có thể giới hạn chiều rộng hợp lý. Mobile padding 16px; card grid tự xuống dòng.
 - Sidebar/header cố định trong app shell; một vùng cuộn dọc chính, chiều cao viewport động (`100dvh` với fallback); flex children `min-height:0`, `min-width:0`. Không nested scrollbar, không cuộn ngang toàn app, không cắt nội dung. Bảng rộng được cuộn ngang riêng. Sidebar dài có vùng cuộn riêng khi thực sự cần.

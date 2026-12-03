@@ -50,7 +50,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
   return (
     <div className={`app-layout${collapsed ? ' sidebar-collapsed' : ''}${menuOpen ? ' mobile-menu-open' : ''}`}>
       <a className="skip-link" href="#main-content">Đến nội dung chính</a>
-      <Sidebar collapsed={collapsed} onCollapse={() => setCollapsed(value => !value)} />
+      <Sidebar collapsed={collapsed && !menuOpen} onCollapse={() => setCollapsed(value => !value)} />
       <Header menuOpen={menuOpen} onToggleMenu={() => setMenuOpen(value => !value)} />
       {menuOpen && <button type="button" className="mobile-menu-backdrop" tabIndex={-1} aria-label="Đóng menu" onClick={() => {
         setMenuOpen(false)
