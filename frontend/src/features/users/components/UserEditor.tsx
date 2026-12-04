@@ -59,6 +59,13 @@ export function UserEditor({ account, onClose, onSaved }: Props) {
           : { username, fullName, role: draft.role, password: draft.password }),
       })
       setDraft(current => ({ ...current, password: '' }))
+      if (account && user?.role === 'ADMIN' && draft.password.trim()) {
+        await api(`/users/${account.id}/admin-reset-password`, {
+          method: 'POST',
+          headers: { [token.headerName]: token.token },
+          body: JSON.stringify({ newPassword: draft.password }),
+        })
+      }
       onSaved(updated)
     } catch (cause) {
       if (cause instanceof ApiError) setFields(cause.fieldErrors)
@@ -92,6 +99,13 @@ export function UserEditor({ account, onClose, onSaved }: Props) {
               disabled={busy} aria-controls="managed-password" aria-label={visible ? 'Ẩn mật khẩu khởi tạo' : 'Hiện mật khẩu khởi tạo'} aria-pressed={visible}
               onClick={() => setVisible(value => !value)}><AppIcon name={visible ? 'passwordHide' : 'passwordShow'} />{visible ? 'Ẩn' : 'Hiện'}</button>} />
         </>}
+        {account && user?.role === 'ADMIN' && (
+          <Input id="managed-reset-password" label="Đặt lại mật khẩu mới (tùy chọn)" autoComplete="new-password" type={visible ? 'text' : 'password'}
+            value={draft.password} maxLength={72} disabled={busy} error={fields.password} hint="Để trống nếu không muốn đổi mật khẩu; tối thiểu 6 ký tự."
+            onChange={event => change('password', event.target.value)} endAdornment={<button type="button" className="password-toggle"
+              disabled={busy} aria-controls="managed-reset-password" aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} aria-pressed={visible}
+              onClick={() => setVisible(value => !value)}><AppIcon name={visible ? 'passwordHide' : 'passwordShow'} />{visible ? 'Ẩn' : 'Hiện'}</button>} />
+        )}
       </div>
       {error && <p className="login-error" role="alert">{error}</p>}
       <div className="ui-modal-actions"><Button variant="secondary" disabled={busy} onClick={onClose}>Hủy</Button>

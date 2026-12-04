@@ -116,6 +116,25 @@ public class EmailNotificationService {
         sendAndLog(null, fromEmail, NotificationType.PAYMENT_SUCCESS, subject, html);
     }
 
+    @Async
+    public void sendPasswordResetEmail(String recipientEmail, String fullName, String resetLink) {
+        String subject = "[BlueMoon] Yêu cầu đặt lại mật khẩu tài khoản";
+        String html = String.format("""
+                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                  <h2 style="color: #1d4ed8; margin-top: 0;">Đặt lại mật khẩu BlueMoon</h2>
+                  <p>Xin chào <strong>%s</strong>,</p>
+                  <p>Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Vui lòng bấm vào nút bên dưới để tạo mật khẩu mới (link có hiệu lực trong 15 phút):</p>
+                  <div style="text-align: center; margin: 24px 0;">
+                    <a href="%s" style="display: inline-block; background-color: #2563eb; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: bold;">
+                      Đặt lại mật khẩu
+                    </a>
+                  </div>
+                  <p style="font-size: 12px; color: #64748b;">Nếu bạn không yêu cầu thay đổi mật khẩu, vui lòng bỏ qua email này.</p>
+                </div>
+                """, fullName != null ? fullName : "Quý cư dân", resetLink);
+        sendAndLog(null, recipientEmail, NotificationType.PAYMENT_REMINDER, subject, html);
+    }
+
     private void sendAndLog(Invoice invoice, String recipientEmail, NotificationType type, String subject, String htmlContent) {
         NotificationLog entry = new NotificationLog();
         entry.setInvoice(invoice);

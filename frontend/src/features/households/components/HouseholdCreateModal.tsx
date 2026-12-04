@@ -296,7 +296,7 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
                 error={fields['account.password']}
                 onChange={event => { setPassword(event.target.value); setFields(c => ({ ...c, 'account.password': undefined })); setError('') }} />
             </div>
-            <Input id="household-account-email" label="Email tài khoản chủ hộ" type="email" value={rep.email}
+            <Input id="household-account-email" label="Email tài khoản chủ hộ" type="email" required value={rep.email}
               maxLength={254} disabled={busy} error={fields['account.email'] || fields['representative.email']}
               onChange={event => changeRep('email', event.target.value)} />
           </fieldset>

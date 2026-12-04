@@ -47,7 +47,7 @@ public class SecurityConfig {
             org.springframework.security.web.csrf.CsrfTokenRepository tokens, SessionTerminator sessions) throws Exception {
         http.securityContext(context -> context.securityContextRepository(contexts))
                 .csrf(csrf -> csrf.csrfTokenRepository(tokens)
-                        .ignoringRequestMatchers("/api/payments/webhook"))
+                        .ignoringRequestMatchers("/api/payments/webhook", "/api/auth/forgot-password", "/api/auth/reset-password"))
                 .addFilterAfter(new AccountSessionFilter(users, mapper, sessions), org.springframework.security.web.context.SecurityContextHolderFilter.class);
         http.formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -56,7 +56,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(requests -> {
                     requests.requestMatchers("/api/health", "/error").permitAll();
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/auth/csrf").permitAll();
-                    requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/auth/login").permitAll();
+                    requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/auth/login", "/api/auth/forgot-password", "/api/auth/reset-password").permitAll();
                     // Own profile is available to all roles; STAFF management is scoped in the service.
                     requests.requestMatchers("/api/users/me").authenticated();
                     requests.requestMatchers("/api/household-contacts", "/api/household-contacts/**").hasRole("RESIDENT");

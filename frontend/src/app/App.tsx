@@ -3,6 +3,7 @@ import { pageTitle } from './pageTitle'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { LoginPage } from '../features/auth/pages/LoginPage'
+import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
 import { useAuth } from '../features/auth/hooks/AuthProvider'
 import { OwnHouseholdPage } from '../features/households/pages/OwnHouseholdPage'
@@ -51,7 +52,7 @@ export function App() {
   return <Routes>
     <Route path="/" element={<FoundationPage />} />
     <Route path="/403" element={<StatusRoute code={403} />} />
-    <Route element={<GuestRoute />}><Route path="/login" element={<LoginPage />} /></Route>
+    <Route element={<GuestRoute />}><Route path="/login" element={<LoginPage />} /><Route path="/reset-password" element={<ResetPasswordPage />} /></Route>
     <Route element={<ProtectedRoute />}>
       <Route element={<AppLayout />}>
         <Route path="/dashboard" element={<DashboardPage />} />
