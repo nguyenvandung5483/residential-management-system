@@ -9,6 +9,8 @@ import { OwnHouseholdPage } from '../features/households/pages/OwnHouseholdPage'
 import { MyRequestsPage } from '../features/residents/pages/MyRequestsPage'
 import { AppLayout } from '../layouts/AppLayout'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
+import { NewsPage } from '../features/dashboard/NewsPage'
+import { NewsDetailPage } from '../features/dashboard/NewsDetailPage'
 import { GuestRoute, ProtectedRoute } from './ProtectedRoute'
 import { StatusPage, StatusRoute } from './StatusPage'
 import { UiPreviewPage } from '../features/dev/UiPreviewPage'
@@ -53,6 +55,8 @@ export function App() {
     <Route element={<ProtectedRoute />}>
       <Route element={<AppLayout />}>
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/news" element={<NewsPage />} />
+        <Route path="/news/:id" element={<NewsDetailPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route element={<ProtectedRoute roles={['ADMIN', 'STAFF', 'RESIDENT']} />}>
           <Route path="/apartments" element={<ApartmentsPage />} />

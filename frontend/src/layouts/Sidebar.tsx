@@ -9,7 +9,7 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
   const { user } = useAuth()
   const manage = user?.role === 'ADMIN' || user?.role === 'STAFF'
   const groups: { title: string; links: { to: string; label: string; icon: IconName; end?: boolean }[] }[] = [
-    { title: 'TỔNG QUAN', links: [{ to: '/dashboard', label: 'Tổng quan', icon: 'dashboard', end: true }] },
+    { title: 'TỔNG QUAN', links: [{ to: '/dashboard', label: 'Tổng quan', icon: 'dashboard', end: true }, { to: '/news', label: 'Tin tức', icon: 'requests', end: true }] },
     { title: 'QUẢN LÝ CƯ DÂN', links: [
       ...(manage || user?.role === 'RESIDENT' ? [{ to: '/apartments', label: 'Căn hộ', icon: 'building' as const }] : []),
       ...(manage ? [{ to: '/households', label: 'Hộ gia đình', icon: 'house' as const }, { to: '/residents', label: 'Nhân khẩu', icon: 'people' as const }, { to: '/residence-requests', label: 'Yêu cầu nhân khẩu', icon: 'requests' as const }] : []),

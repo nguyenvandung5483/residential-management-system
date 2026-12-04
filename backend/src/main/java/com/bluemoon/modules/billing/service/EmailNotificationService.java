@@ -36,6 +36,9 @@ public class EmailNotificationService {
     @Value("${bluemoon.mail.from-name:Ban Quản Lý BlueMoon}")
     private String fromName;
 
+    @Value("${bluemoon.app.frontend-url:http://127.0.0.1:5173}")
+    private String frontendUrl;
+
     public EmailNotificationService(JavaMailSender mailSender,
                                     NotificationLogRepository logRepository,
                                     VietQrService vietQrService) {
@@ -47,7 +50,6 @@ public class EmailNotificationService {
     @Async
     public void sendInvoiceIssuedEmail(Invoice invoice, String recipientEmail, String recipientName, String apartmentCode, String periodName) {
         String subject = String.format("[BlueMoon] Thông báo phí %s - Căn hộ %s", periodName, apartmentCode);
-        String qrUrl = vietQrService.buildQrImageUrl(invoice.getTotalAmount().longValue(), invoice.getPaymentCode());
         String html = buildInvoiceHtml(
                 "Thông báo phát hành hóa đơn phí chung cư",
                 recipientName,
@@ -56,8 +58,7 @@ public class EmailNotificationService {
                 invoice.getTotalAmount(),
                 invoice.getDueDate().format(DATE_FMT),
                 invoice.getPaymentCode(),
-                qrUrl,
-                "Vui lòng quét mã QR bên dưới hoặc chuyển khoản đúng nội dung trước hạn thanh toán."
+                "Vui lòng đăng nhập vào hệ thống BlueMoon để xem chi tiết và quét mã QR thanh toán trước hạn."
         );
         sendAndLog(invoice, recipientEmail, NotificationType.INVOICE_ISSUED, subject, html);
     }
@@ -66,7 +67,6 @@ public class EmailNotificationService {
     public void sendPaymentReminderEmail(Invoice invoice, String recipientEmail, String recipientName, String apartmentCode, String periodName) {
         String subject = String.format("[BlueMoon] Nhắc nhở thanh toán %s - Căn hộ %s", periodName, apartmentCode);
         BigDecimal remaining = invoice.getTotalAmount().subtract(invoice.getPaidAmount());
-        String qrUrl = vietQrService.buildQrImageUrl(remaining.longValue(), invoice.getPaymentCode());
         String html = buildInvoiceHtml(
                 "Nhắc nhở thanh toán hóa đơn chưa hoàn tất",
                 recipientName,
@@ -75,8 +75,7 @@ public class EmailNotificationService {
                 remaining,
                 invoice.getDueDate().format(DATE_FMT),
                 invoice.getPaymentCode(),
-                qrUrl,
-                "Hóa đơn của căn hộ hiện chưa được thanh toán. Vui lòng quét mã QR bên dưới để hoàn tất."
+                "Hóa đơn của căn hộ hiện chưa được thanh toán. Vui lòng đăng nhập vào hệ thống BlueMoon để xem mã QR và hoàn tất thanh toán."
         );
         sendAndLog(invoice, recipientEmail, NotificationType.PAYMENT_REMINDER, subject, html);
     }
@@ -98,6 +97,23 @@ public class EmailNotificationService {
                 </div>
                 """, recipientName, apartmentCode, periodName, invoice.getPaymentCode(), formatVnd(invoice.getPaidAmount()));
         sendAndLog(invoice, recipientEmail, NotificationType.PAYMENT_SUCCESS, subject, html);
+    }
+
+    @Async
+    public void sendDonationReceivedEmail(String txId, String content, BigDecimal amount) {
+        String subject = String.format("[BlueMoon] Nhận quyên góp mới: +%s (%s)", formatVnd(amount), txId);
+        String html = String.format("""
+                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                  <h2 style="color: #059669; margin-top: 0;">Nhận được khoản quyên góp mới</h2>
+                  <p>Hệ thống vừa ghi nhận một giao dịch ủng hộ qua VietQR:</p>
+                  <table style="width: 100%%; border-collapse: collapse; margin: 16px 0;">
+                    <tr><td style="padding: 8px; border-bottom: 1px solid #eee;">Mã giao dịch:</td><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>%s</strong></td></tr>
+                    <tr><td style="padding: 8px; border-bottom: 1px solid #eee;">Số tiền:</td><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong style="color: #059669;">%s</strong></td></tr>
+                    <tr><td style="padding: 8px; border-bottom: 1px solid #eee;">Nội dung CK:</td><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>%s</strong></td></tr>
+                  </table>
+                </div>
+                """, txId, formatVnd(amount), content);
+        sendAndLog(null, fromEmail, NotificationType.PAYMENT_SUCCESS, subject, html);
     }
 
     private void sendAndLog(Invoice invoice, String recipientEmail, NotificationType type, String subject, String htmlContent) {
@@ -138,7 +154,8 @@ public class EmailNotificationService {
     }
 
     private String buildInvoiceHtml(String title, String recipientName, String apartmentCode, String periodName,
-                                    BigDecimal amount, String dueDateStr, String paymentCode, String qrUrl, String intro) {
+                                    BigDecimal amount, String dueDateStr, String paymentCode, String intro) {
+        String loginUrl = frontendUrl + "/login";
         return String.format("""
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
                   <h2 style="color: #1d4ed8; margin-top: 0;">%s</h2>
@@ -149,14 +166,16 @@ public class EmailNotificationService {
                     <tr><td style="padding: 8px; border-bottom: 1px solid #eee;">Kỳ thu:</td><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>%s</strong></td></tr>
                     <tr><td style="padding: 8px; border-bottom: 1px solid #eee;">Số tiền cần thanh toán:</td><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong style="color: #dc2626;">%s</strong></td></tr>
                     <tr><td style="padding: 8px; border-bottom: 1px solid #eee;">Hạn thanh toán:</td><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>%s</strong></td></tr>
-                    <tr><td style="padding: 8px; border-bottom: 1px solid #eee;">Nội dung chuyển khoản:</td><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>%s</strong></td></tr>
+                    <tr><td style="padding: 8px; border-bottom: 1px solid #eee;">Mã thanh toán:</td><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>%s</strong></td></tr>
                   </table>
-                  <div style="text-align: center; margin: 20px 0;">
-                    <img src="%s" alt="VietQR Payment" style="max-width: 260px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px;" />
-                    <p style="font-size: 12px; color: #64748b;">Quét mã QR bằng ứng dụng ngân hàng bất kỳ (VietQR)</p>
+                  <div style="text-align: center; margin: 24px 0;">
+                    <a href="%s" style="display: inline-block; background-color: #2563eb; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: bold;">
+                      Đăng nhập BlueMoon để thanh toán
+                    </a>
+                    <p style="font-size: 12px; color: #64748b; margin-top: 10px;">Hoặc truy cập: <a href="%s">%s</a></p>
                   </div>
                 </div>
-                """, title, recipientName, intro, apartmentCode, periodName, formatVnd(amount), dueDateStr, paymentCode, qrUrl);
+                """, title, recipientName, intro, apartmentCode, periodName, formatVnd(amount), dueDateStr, paymentCode, loginUrl, loginUrl, loginUrl);
     }
 
     private String formatVnd(BigDecimal amount) {

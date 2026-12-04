@@ -149,7 +149,7 @@ public class BillingService {
 
     @Transactional(readOnly = true)
     public List<InvoiceResponse> listMyInvoices(SessionUser sessionUser) {
-        Household household = householdRepository.findByUserAccountId(sessionUser.id())
+        Household household = householdRepository.findByUserId(sessionUser.id())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "HOUSEHOLD_NOT_FOUND", "Không tìm thấy hộ gia đình của tài khoản", java.util.Map.of()));
         return invoiceRepository.findByHouseholdIdOrderByIssuedAtDescIdDesc(household.getId())
                 .stream().map(this::toResponse).toList();
@@ -160,7 +160,7 @@ public class BillingService {
         Invoice invoice = invoiceRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn", java.util.Map.of()));
         if ("RESIDENT".equals(sessionUser.role())) {
-            Household household = householdRepository.findByUserAccountId(sessionUser.id())
+            Household household = householdRepository.findByUserId(sessionUser.id())
                     .orElseThrow(() -> new BusinessException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Không có quyền truy cập", java.util.Map.of()));
             if (!invoice.getHousehold().getId().equals(household.getId())) {
                 throw new BusinessException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Không có quyền truy cập hóa đơn này", java.util.Map.of());
@@ -174,7 +174,7 @@ public class BillingService {
         Invoice invoice = invoiceRepository.findWithDetailsById(invoiceId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn", java.util.Map.of()));
         if ("RESIDENT".equals(sessionUser.role())) {
-            Household household = householdRepository.findByUserAccountId(sessionUser.id())
+            Household household = householdRepository.findByUserId(sessionUser.id())
                     .orElseThrow(() -> new BusinessException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Không có quyền truy cập", java.util.Map.of()));
             if (!invoice.getHousehold().getId().equals(household.getId())) {
                 throw new BusinessException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Không có quyền truy cập hóa đơn này", java.util.Map.of());
@@ -204,15 +204,22 @@ public class BillingService {
         if (webhookSecret != null && !webhookSecret.isBlank() && !webhookSecret.equals(secretHeader)) {
             throw new BusinessException(HttpStatus.UNAUTHORIZED, "INVALID_WEBHOOK_SECRET", "Webhook secret không hợp lệ", java.util.Map.of());
         }
-        if (request == null || request.content() == null || request.transferAmount() == null) {
+        return processIncomingTransfer(request != null ? request.transactionRef() : null,
+                request != null ? request.content() : null,
+                request != null ? request.transferAmount() : null);
+    }
+
+    @Transactional
+    public InvoiceResponse processIncomingTransfer(String transactionRef, String content, BigDecimal transferAmount) {
+        if (content == null || transferAmount == null) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_WEBHOOK_PAYLOAD", "Thiếu thông tin giao dịch", java.util.Map.of());
         }
-        if (request.transactionRef() != null && !request.transactionRef().isBlank()
-                && paymentRepository.existsByTransactionRefAndStatus(request.transactionRef(), PaymentStatus.SUCCESS)) {
-            throw new BusinessException(HttpStatus.CONFLICT, "DUPLICATE_TRANSACTION", "Giao dịch đã được xử lý trước đó", java.util.Map.of());
+        if (transactionRef != null && !transactionRef.isBlank()
+                && paymentRepository.existsByTransactionRefAndStatus(transactionRef, PaymentStatus.SUCCESS)) {
+            return null;
         }
 
-        Matcher matcher = PAYMENT_CODE_PATTERN.matcher(request.content().toUpperCase());
+        Matcher matcher = PAYMENT_CODE_PATTERN.matcher(content.toUpperCase());
         if (!matcher.find()) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "PAYMENT_CODE_NOT_FOUND", "Không tìm thấy mã thanh toán trong nội dung chuyển khoản", java.util.Map.of());
         }
@@ -223,11 +230,11 @@ public class BillingService {
         if (invoice.getStatus() == InvoiceStatus.PAID) {
             return toResponse(invoice);
         }
-        if (request.transferAmount().compareTo(invoice.getTotalAmount().subtract(invoice.getPaidAmount())) < 0) {
+        if (transferAmount.compareTo(invoice.getTotalAmount().subtract(invoice.getPaidAmount())) < 0) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "INSUFFICIENT_AMOUNT", "Số tiền chuyển khoản chưa đủ", java.util.Map.of());
         }
 
-        return recordSuccessPayment(invoice, request.transferAmount(), PaymentMethod.BANK_QR, request.transactionRef(), request.content());
+        return recordSuccessPayment(invoice, transferAmount, PaymentMethod.BANK_QR, transactionRef, content);
     }
 
     @Transactional(readOnly = true)

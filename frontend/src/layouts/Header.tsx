@@ -5,6 +5,7 @@ import { useRef, useState } from 'react'
 import { useAuth } from '../features/auth/hooks/AuthProvider'
 import { Link, useLocation } from 'react-router'
 import { Button } from '../components/ui/Button'
+import { NotificationBell } from '../features/billing/NotificationBell'
 
 type Props = { menuOpen: boolean; onToggleMenu: () => void }
 
@@ -33,6 +34,7 @@ export function Header({ menuOpen, onToggleMenu }: Props) {
           <AppIcon name={menuOpen ? 'close' : 'menu'} />
         </button></Tooltip>
         <span className="header-title" title={title}>{title}</span>
+        <NotificationBell />
         <Tooltip label="Hồ sơ cá nhân"><Link className="header-account" to="/profile" aria-label={`Hồ sơ của ${user.fullName}`}>
           <span className="account-avatar" aria-hidden="true">{user.fullName.trim().charAt(0).toLocaleUpperCase('vi')}</span>
           <div className="header-account-text"><strong>{user.fullName}</strong><span>{user.role === 'ADMIN' ? 'Quản trị viên' : user.role === 'RESIDENT' ? 'Cư dân' : 'Nhân viên'}</span></div>

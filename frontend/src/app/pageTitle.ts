@@ -11,8 +11,12 @@ export function pageTitle(pathname: string, dev = false): string {
     '/403': 'Không có quyền',
     '/fee-types': 'Danh mục khoản phí',
     '/fee-periods': 'Đợt thu phí',
+    '/invoices': 'Hóa đơn & QR',
+    '/my-invoices': 'Hóa đơn của tôi',
+    '/news': 'Tin tức & Sự kiện',
   }
   if (titles[path]) return titles[path]
+  if (/^\/news\/[^/]+$/.test(path)) return 'Chi tiết tin tức'
   if (/^\/apartments\/[^/]+$/.test(path)) return 'Chi tiết căn hộ'
   if (/^\/households\/[^/]+$/.test(path)) return 'Chi tiết hộ gia đình'
   if (/^\/residents\/[^/]+$/.test(path)) return 'Chi tiết nhân khẩu'

@@ -53,8 +53,9 @@ public class BillingController {
     }
 
     @PostMapping("/invoices/{id}/remind")
-    public void sendReminder(@PathVariable Long id) {
+    public java.util.Map<String, Boolean> sendReminder(@PathVariable Long id) {
         billingService.sendReminder(id);
+        return java.util.Map.of("ok", true);
     }
 
     @GetMapping("/notifications")
