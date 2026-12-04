@@ -19,6 +19,7 @@ const actions = {
   addApartment: ['building', 'primary'], more: ['more', 'neutral'], back: ['back', 'neutral'], close: ['close', 'neutral'],
   deactivate: ['pause', 'warning'], activate: ['play', 'success'],
   closePeriod: ['lock', 'warning'], addPrice: ['plus', 'primary'],
+  startPeriod: ['play', 'success'],
   editTime: ['calendarCog', 'primary'], removeFee: ['minusCircle', 'danger'],
 } satisfies Record<string, readonly [IconName, Tone]>
 export type ActionName = keyof typeof actions
@@ -43,6 +44,7 @@ const labels: Record<ActionName, string> = {
   back: 'Quay lại', close: 'Đóng hộp thoại',
   deactivate: 'Ngừng sử dụng', activate: 'Kích hoạt lại',
   closePeriod: 'Kết thúc đợt thu', addPrice: 'Bổ sung khoản phí',
+  startPeriod: 'Bắt đầu thu phí',
   editTime: 'Chỉnh sửa thời gian', removeFee: 'Loại bỏ khoản phí',
 }
 

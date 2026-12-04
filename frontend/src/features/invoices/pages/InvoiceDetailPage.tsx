@@ -1,0 +1,60 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router'
+import { api, ApiError } from '../../../lib/api'
+import { formatArea, formatDate, formatDateTime, formatMoney } from '../../../lib/format'
+import { formatRate } from '../../fees/pricing'
+import { ListPageLayout, DataTableCard } from '../../../components/ui/ListPageLayout'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import { PageState } from '../../../components/ui/PageState'
+import { IconButton } from '../../../components/ui/ActionButton'
+import { Table } from '../../../components/ui/Table'
+import { InvoiceStatus } from '../components/InvoiceStatus'
+import type { Invoice } from '../types'
+import { useAuth } from '../../auth/hooks/AuthProvider'
+import '../invoices.css'
+
+export function MyInvoiceDetailPage() {
+  const { user } = useAuth()
+  return <InvoiceDetailPage key={user?.id} resident />
+}
+
+export function InvoiceDetailPage({ resident = false }: { resident?: boolean }) {
+  const { id } = useParams(), [params] = useSearchParams()
+  const back = `${resident ? '/my-invoices' : '/invoices'}${params.size ? `?${params}` : ''}`
+  const [data, setData] = useState<Invoice | null>(null), [loading, setLoading] = useState(true), [error, setError] = useState(''), [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController(); setData(null); setLoading(true); setError('')
+    if (!id || !/^[1-9]\d{0,18}$/.test(id)) { setLoading(false); setError('Mã hóa đơn không hợp lệ.'); return }
+    api<Invoice>(`/invoices/${id}`, { signal: controller.signal }).then(result => { if (!controller.signal.aborted) setData(result) })
+      .catch((cause: unknown) => { if (!controller.signal.aborted) setError(resident && cause instanceof ApiError && [403, 404].includes(cause.status) ? 'Không tìm thấy hóa đơn hoặc tài khoản của bạn không có quyền xem hóa đơn này.' : cause instanceof Error ? cause.message : 'Không tải được hóa đơn.') })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [id, attempt, resident])
+  return <ListPageLayout className="invoice-detail-page">
+    <nav className="invoice-breadcrumb" aria-label="Đường dẫn"><Link to={back}>{resident ? 'Hóa đơn của tôi' : 'Hóa đơn'}</Link><span>/</span><span aria-current="page">Chi tiết hóa đơn</span></nav>
+    <PageHeader title="Chi tiết hóa đơn" actions={<IconButton action="back" label="Quay lại" to={back} />} />
+    {loading ? <PageState kind="loading" title="Đang tải hóa đơn…" /> : error ? <PageState kind="error" title="Không tải được hóa đơn" description={error} onRetry={() => setAttempt(n => n + 1)} /> : data && <>
+      <section className="panel invoice-info" aria-label="Thông tin hóa đơn">
+        <div className="invoice-info-heading"><h2 className="invoice-number">{data.invoiceNo}</h2><InvoiceStatus invoice={data} /></div>
+        <dl className="invoice-summary">
+          <div><dt>Căn hộ</dt><dd>{data.apartmentCodeSnapshot}</dd></div>
+          <div><dt>Diện tích</dt><dd>{formatArea(data.apartmentAreaSnapshot)}</dd></div>
+          <div><dt>Chủ hộ chịu trách nhiệm</dt><dd>{data.payerNameSnapshot}</dd></div>
+          <div><dt>Đợt thu</dt><dd>{data.feePeriodName}</dd></div>
+          <div><dt>Ngày phát hành</dt><dd>{formatDateTime(data.issuedAt)}</dd></div>
+          <div><dt>Hạn thanh toán</dt><dd>{formatDate(data.dueDate)}</dd></div>
+        </dl>
+      </section>
+      <DataTableCard title="Chi tiết khoản phí" count={data.items.length} countLabel="khoản phí">
+        <Table caption="Các khoản phí trên hóa đơn" rows={data.items} rowKey={item => item.id} columns={[
+          { key: 'name', title: 'Khoản phí', render: item => item.feeNameSnapshot },
+          { key: 'price', title: 'Đơn giá', render: item => <span className="invoice-money">{formatRate(item.unitPriceSnapshot)} <small>{item.unitSnapshot === 'VND/M2/MONTH' ? 'đ/m²/tháng' : item.unitSnapshot}</small></span> },
+          { key: 'quantity', title: 'Số lượng', render: item => formatArea(item.areaSnapshot) },
+          { key: 'amount', title: 'Thành tiền', align: 'right', render: item => <span className="invoice-money">{formatMoney(item.amount)}</span> },
+        ]} />
+        <div className="invoice-total"><span>{data.status === 'PAID' ? 'Tổng tiền hóa đơn' : 'Tổng tiền phải thanh toán'}</span><strong>{formatMoney(data.totalAmount)}</strong></div>
+        {resident && data.status === 'UNPAID' && <div className="invoice-payment-slot">{/* Phase 12: mount real payment actions here once its API/workflow exists. */}</div>}
+      </DataTableCard>
+    </>}
+  </ListPageLayout>
+}

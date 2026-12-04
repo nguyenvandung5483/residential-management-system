@@ -1,0 +1,13 @@
+.my-invoices-page .my-invoice-filter-fields { display: grid; grid-template-columns: minmax(230px, 1.5fr) minmax(190px, 1fr) minmax(170px, 1fr); flex: 1 1 650px; }
+.my-invoices-page .ui-filter-actions { margin-left: auto; }
+.my-invoice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.my-invoice-card { min-width: 0; border: 1px solid var(--color-border); border-radius: 12px; padding: 18px; }
+.my-invoice-card-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.my-invoice-card-heading h3 { margin: 0; font-size: 15px; min-width: 0; flex: 1 1 180px; }
+.my-invoice-card dl { display: grid; gap: 14px; margin: 20px 0 12px; }
+.my-invoice-card dt { color: var(--color-text-secondary); font-size: 13px; margin-bottom: 5px; }
+.my-invoice-card dd { margin: 0; overflow-wrap: anywhere; }
+.my-invoice-amount { color: var(--color-primary); font-weight: 650; font-size: 20px; font-variant-numeric: tabular-nums; }
+.my-invoice-card-actions { display: flex; justify-content: flex-end; }
+@media (max-width: 900px) { .my-invoices-page .my-invoice-filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .my-invoices-page .my-invoice-filter-fields { grid-template-columns: minmax(0, 1fr); } }

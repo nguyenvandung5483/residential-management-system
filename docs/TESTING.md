@@ -1,6 +1,241 @@
 # Kiểm thử BlueMoon
 
+## Task 11 — thống kê hóa đơn P15.02 (04/12/2026)
+
+**Đã chạy:** backend compile (không verify) và frontend TypeScript + Vite build qua; log `.local/task11-backend-build.log`, `.local/task11-frontend-build.log`. Frontend còn warning bundle chính >500 kB. Chỉ chạy `-Dtest=InvoiceStatisticsEssentialTest test`: **3/3 qua, 0 skip**, `.local/task11-essential.log`, schema riêng `bluemoon_issuance_20261204184306_test`, có TestDatabaseGuard và transaction rollback fixture.
+
+Test thiết yếu kiểm tra: 3 invoice với 2 dòng phí/invoice vẫn tổng hợp đúng một lần, phải thu 1.920.000/PAID 400.000/UNPAID 1.520.000/quá hạn 960.000, counts 3/1/2/1, tỷ lệ tổng 20,83% (không trung bình tỷ lệ đợt); đợt được chọn có tổng 1.360.000, tỷ lệ 29,41%; đợt rỗng/mẫu số 0 trả 0 và 0,00%, tổng lớn giữ string chính xác; anonymous 401, RESIDENT 403 cả khi chọn đợt, ADMIN/STAFF 200, service cũng chặn resident. PAID trong test là fixture trạng thái invoice ở DB test, không phải bản ghi giao dịch/phiếu thu và không chứng minh tiền thật hoặc Phase 12 đã hoạt động.
+
+**Không chạy:** full test, Maven verify, suite Task 01–10, browser automation, frontend tests hoặc nghiệm thu UI thật. Không start backend vào DB ứng dụng, không migrate/repair DB ứng dụng. Không tạo thanh toán mẫu trong ứng dụng. Phase 12 chưa có module thực nhận/callback/đối soát để kiểm chứng; thống kê hiện dựa trên total_amount và PAID/UNPAID của invoice, không paid_at hoặc giao dịch chờ.
+
+**Màn hình:** `/invoice-statistics`, ADMIN/STAFF → Quản lý thu phí → Thống kê thu phí. Dùng môi trường API Task 11 đã được chuẩn bị riêng. Chức năng chưa nghiệm thu trên trình duyệt.
+
+| Checklist thủ công | Kết quả mong đợi |
+| --- | --- |
+| ADMIN/STAFF mở tất cả đợt | 4 thẻ có tiền/count từ API, bảng đủ đợt kể cả CLOSED/đợt rỗng, cùng phạm vi với tổng quan; không dữ liệu giả hoặc số 0 khi API đang lỗi |
+| Chọn một đợt và reload | URL feePeriodId được giữ; tổng quan/biểu đồ/bảng chỉ đợt đó; bỏ chọn tổng hợp tất cả |
+| Dataset invoice hợp lệ đã biết tiền/trạng thái | Phải thu = đã thu + chưa thu; quá hạn nằm trong chưa thu. Ví dụ PAID=400000, UNPAID=560000+960000 và chỉ dòng 960000 quá hạn → tổng1920000, rate20,83%, counts3/1/2/1 |
+| Chọn đợt chưa có invoice hoặc chưa có đợt nào | 0 tiền/count/rate0,00%, không NaN/Infinity, có thông báo chưa có phải thu, không vẽ thanh 100% giả |
+| Hạn hôm qua/hôm nay/ngày mai/NULL, PAID hạn cũ | Chỉ UNPAID hạn trước ngày Việt Nam hiện tại là quá hạn; đúng ngày hạn, NULL và PAID không quá hạn |
+| Invoice có nhiều dòng phí; đổi đơn giá/diện tích nguồn | Tổng không nhân theo số dòng, giữ total_amount đã phát hành; không đổi vì giá hiện tại |
+| Bấm thẻ Phải thu/Đã thu/Chưa thu/Quá hạn và icon mắt từng đợt | Mở danh sách /invoices với feePeriodId/status/overdue tương ứng; số liệu hóa đơn phù hợp phạm vi và ngày asOfDate |
+| So sánh tỷ lệ nhiều đợt quy mô khác nhau | Tỷ lệ chung = tổng PAID/tổng tất cả ×100, HALF_UP 2 chữ số; không trung bình phần trăm từng đợt; thanh biểu đồ tương ứng, tiền hiển thị chính xác từ chuỗi |
+| RESIDENT/khách vào URL/API thống kê | Không menu quản lý; route/API bị chặn, không lộ tổng chung cư |
+| API chậm/lỗi, bộ lọc lỗi, dữ liệu lớn, desktop/mobile | Loading/error/thử lại rõ ràng, không giữ KPI cũ khi đổi đợt; tiền lớn xuống dòng, bảng cuộn ngang trong vùng riêng; không sửa Dashboard |
+| Khi Phase 12 có dữ liệu thực | Đối chiếu PAID với phiếu thu hợp lệ/tiền thực nhận: pending, thiếu/thừa hoặc ngoại lệ chưa xác nhận không làm tăng paidAmount; thanh toán ở ngày khác vẫn thuộc kỳ invoice, không lẫn dòng tiền theo ngày |
+
+Chuẩn bị các ca PAID thực bằng Phase 12 khi thành viên 2 triển khai; trước đó chỉ kiểm tra UNPAID/rỗng thật và dùng fixture kiểm thử riêng cho công thức. Không đánh dấu đã kiểm chứng tiền thu thật từ fixture PAID. Không có migration/bảng tổng hợp, đóng góp/cư trú hoặc nghiệp vụ thu tiền mới. Dừng Task 11, không commit/push.
+
+## Task 10 — rà soát/bàn giao Phase 11, chưa nghiệm thu (04/12/2026)
+
+**Phạm vi rà soát mã:** migration/baseline V24/V25; entities/DTO/repos invoice/item; resolver lịch sử; calculator; issuance; BillingContext/pricing/timing/collection/notification; API và session/security scope; frontend đợt thu, danh sách/chi tiết quản trị/cư dân, filter/badge/format/icon/tooltip và route/sidebar; đặc tả NV11/NV12, tiến độ và bằng chứng Task 01–09. Đây là rà soát mã/hợp đồng, không phải chạy lại luồng nghiệp vụ thực tế.
+
+**Lỗi đã sửa:** totalAmount của API bắt đầu thu từng là JSON number, có thể mất chính xác VND qua JSON.parse khi >Number.MAX_SAFE_INTEGER và formatter hiển thị “—”. Đã serialize chuỗi decimal bằng annotation DTO, đồng bộ type frontend và hai fixture/assertion cũ. Không thay tính tiền, phân quyền, transaction hoặc thứ tự khóa. Mã phát hành vẫn HALF_UP từng dòng, tổng bằng tổng dòng; UNIQUE căn/đợt, cutoff cố định, snapshot, rollback và scope SQL được giữ nguyên.
+
+**Chỉ kiểm tra cần thiết trong Task 10:**
+
+- Backend compile (`-DskipTests compile`): qua, `.local/task10-backend-build.log`.
+- Chỉ `-Dtest=StartFeePeriodMoneyContractTest test`: **2/2 qua**, không Spring context/datasource/migration. Kiểm tra tổng 25 chữ số còn nguyên chuỗi và 0/960000 dùng cùng hợp đồng. Log `.local/task10-money-contract.log`.
+- Frontend build TypeScript + Vite: qua, `.local/task10-frontend-build.log`; còn warning bundle chính >500 kB.
+- SELECT metadata/history/aggregate của DB ứng dụng: V24, 0 migration thất bại, 24 checksum CRC32 khớp nguồn, thiếu V25 và hai bảng start result/notification. Có 1 đợt, 0 hóa đơn/0 dòng, nên các kiểm tra mismatch trả 0 không chứng minh luồng phát hành thật đã đúng. Artifact `.local/task10-db-audit.json`, `.local/task10-db-data-check.log`. Không chạy Flyway hoặc start backend; không ghi DB ứng dụng.
+
+Không chạy full test, Maven verify, các suite cũ Task 01–09, MySQL transaction/concurrency suites, browser automation hoặc nghiệm thu UI thật. Số test 80/80, 6/6 và các ảnh ở phần Task cũ chỉ là bằng chứng lịch sử; các fixture/assertion cập nhật hợp đồng string không được chạy lại trong Task 10.
+
+**Kết quả rà soát giao diện qua mã:** giữ layout hiện có; phí/giá sau bắt đầu khóa có tooltip, expectedEndDate còn chỉnh khi OPEN; không thấy thao tác tạo/sửa/xóa invoice hoặc nút thanh toán giả. Admin và cư dân dùng chung badge, tiền VND nguyên đồng và giá decimal string; overdue từ backend. Cư dân mặc định UNPAID, lọc đợt chỉ qua hóa đơn của mình; không gọi API quản trị. Mã không chứng minh layout thực tế ở mọi viewport: vẫn cần checklist dưới. Notification chỉ lưu IN_APP, không có màn hình hộp thư cư dân.
+
+### Chuẩn bị dữ liệu thủ công trên DB thử V25
+
+Không dùng DB ứng dụng chưa được nâng. Người phụ trách chuẩn bị môi trường riêng, backend/frontend cùng phiên bản và seed/nhập dữ liệu có kiểm soát; Task 10 không tự tạo/chỉnh dữ liệu để nghiệm thu. Dùng hai browser profile/ẩn danh riêng khi thử ADMIN và STAFF đồng thời để không chia sẻ cookie.
+
+| Dữ liệu | Cách chuẩn bị/điều kiện |
+| --- | --- |
+| Tài khoản | ADMIN, STAFF; RESIDENT A chịu phí; RESIDENT B kế nhiệm; RESIDENT C không liên quan. Giữ A active cho ca xem lịch sử; ca khóa A thực hiện riêng và khôi phục theo quy trình thử |
+| Căn A | 80.00 m², hộ A và HEAD/account/lịch sử tiếp nhận đầy đủ, chuyển vào trước ngày bắt đầu thật ít nhất 1 ngày, không đổi hộ/HEAD cùng ngày chốt trong ca thành công |
+| Căn trống | Không có hộ hiệu lực tại cutoff; có thể thêm hộ đến sau trong fixture lịch sử riêng để thử không phát sinh bổ sung |
+| Đợt chuẩn | OPEN, SERVICE 5000.00 và MANAGEMENT 7000.00 đều áp dụng/active; dueDate và expectedEndDate hợp lệ, đủ để bắt đầu ở ngày chạy thực tế |
+| Đợt lỗi riêng | Thiếu MANAGEMENT hoặc đã CLOSED; căn có area=0.01 và giá 0.01 để amount làm tròn về 0; không sửa schema hoặc phá dữ liệu chính |
+| Lịch sử khó | Fixture test có chuyển vào/ra/HEAD đúng ngày cutoff, hoặc lịch sử chồng lấn/thiếu snapshot; cần người chuẩn bị test riêng, không sửa ngày giả trên dữ liệu đang dùng |
+| Tiền/quá hạn | Fixture 1 m² và giá 1.49/1.50/1.51; hóa đơn UNPAID hạn hôm qua/hôm nay/ngày mai, PAID hạn cũ. PAID là fixture riêng cho tra cứu, không tạo nút cập nhật trạng thái thủ công |
+
+### Checklist nghiệm thu theo luồng — tất cả đang chờ thực hiện
+
+| Luồng | Thao tác và kết quả mong đợi |
+| --- | --- |
+| 1. Tạo/cấu hình | ADMIN/STAFF tạo đợt, chọn hai phí/giá; thiếu khoản bắt buộc hoặc ngày thì không bắt đầu được. RESIDENT không thấy/truy cập API quản trị |
+| 2. Bắt đầu chuẩn | Xác nhận trên /fee-periods hoặc chi tiết; response 1 invoice cho A, căn trống được bỏ qua, totalAmount="960000"; invoices có 400000/560000, UNPAID, người/thời điểm phát hành, hộ/tài khoản A, cutoff cố định |
+| 3. Thông báo | Đối chiếu read-only trong DB thử payment_notifications: một dòng/invoice, recipient là responsible_user_id A, đúng mã/đợt/tiền/hạn. Không giả định đã có hộp thư hoặc email/push |
+| 4. Retry/đồng thời | Double click, retry POST và hai profile gọi start cùng đợt; một batch/kết quả ban đầu, cutoff/issuedAt/snapshot không đổi, UNIQUE không tạo thêm invoice/items/notification. Mất response không hiện thành công giả; GET đối chiếu trước retry |
+| 5. Race sửa giá | Hai profile sửa giá/bắt đầu: sửa thắng thì dùng giá mới đồng nhất; bắt đầu thắng thì chỉnh giá bị chặn. Không có invoice tổng từ hai phiên bản giá |
+| 6. Khóa/thời gian/đóng | Sau start không thêm/xóa phí/sửa giá/hạn; vẫn lưu expectedEndDate khi OPEN và có audit. CLOSED không start/phát hành thêm, vẫn tra cứu invoice UNPAID cũ |
+| 7. Rollback | Căn phía sau bị amount=0 hoặc snapshot không hợp lệ: không lưu một phần invoice/items/notification/start receipt/mốc start/khóa giá. Lỗi ghi notification chỉ giả lập trong môi trường test đã được chuẩn bị; lỗi phải rollback toàn bộ, sửa nguyên nhân rồi thử lại |
+| 8. Số tiền/snapshot | 80 m² →960000; 1.49→1, 1.50→2, 1.51→2, cộng từng dòng đã làm tròn. Thay nguồn tên/mã/diện tích/phí sau phát hành không đổi invoice cũ. Tổng lớn trả chuỗi chính xác trên cả start và GET |
+| 9. Ngày chốt mơ hồ | Fixture chuyển hộ/HEAD cùng ngày start trả INVOICE_CUTOFF_TIME_AMBIGUOUS, rollback toàn bộ, không tự chọn theo ID/recorded_at/00:00; không sửa ngày để ép qua lỗi |
+| 10. Quyền hóa đơn | ADMIN/STAFF tra cứu; A thấy invoice của A, B cùng hộ/căn không thấy invoice cũ; C list/count rỗng và detail/items 404. Đổi q/filter/URL không mở scope. A bị khóa/hết phiên thì 401, không chuyển quyền sang B |
+| 11. Tra cứu/quá hạn | /invoices và /my-invoices: tìm snapshot, filter đợt/status/quá hạn, phân trang không trùng với nhiều dòng; chỉ UNPAID/PAID. Chỉ UNPAID có dueDate trước ngày Việt Nam hiện tại là quá hạn, không quá hạn đúng ngày hạn; PAID không quá hạn |
+| 12. UI/mobile | 1440/768/390 px: mã dài/giá lẻ/tổng lớn không đè nhau; icon mắt/quay lại/khóa có tooltip và dùng bàn phím; loading/trống/lỗi/thử lại rõ ràng. Cư dân không có menu/nút quản trị, không nút tiền mặt/QR/phiếu thu giả |
+| 13. Bàn giao Phase 12 | Đối chiếu DTO/string ID/tiền, khóa/scoping và snapshot; xác nhận thành viên 2 nhận yêu cầu thu đủ 100% một lần, UNIQUE phiếu thu/invoice, amount bằng total, PAID cùng transaction; chưa gọi hay kiểm thử API thanh toán vì chưa triển khai |
+
+**Tồn đọng cần chốt:** quy tắc DATE cùng ngày chốt; batch toàn căn trống hiện có thể start/khóa giá với 0 invoice (cần xác nhận so với câu “hóa đơn đầu tiên thành công”); đợt legacy thiếu cutoff/kết quả hoàn tất phải đối chiếu riêng; ai/kênh thu invoice cũ khi tài khoản chịu phí đã khóa; chưa UI/API hộp thư; lọc đợt cư dân cần nhiều GET nếu lịch sử lớn; chưa đo tải hoặc query count thực tế; bundle warning. Các mục này và thiếu nghiệm thu thực tế ngăn đánh dấu hoàn tất Phase 11. Dừng Task 10, không Task 11, không commit/push.
+
+## Task 09 — hóa đơn cư dân, chỉ build (04/12/2026)
+
+**Đã chạy:** frontend production build (`tsc -b`, `vite build`), exit 0; log `.local/task09-build.log`. Còn warning bundle chính >500 kB. **Không chạy** lint, test tự động, browser automation, full test, backend/MySQL/migration tests hoặc Maven verify. Không sửa backend hoặc migrate/repair DB ứng dụng. Chức năng chờ chủ dự án kiểm tra trực tiếp trên trình duyệt.
+
+Màn hình **`/my-invoices`** và **`/my-invoices/{id}`**, sidebar Hóa đơn → Hóa đơn của tôi, chỉ RESIDENT. API vẫn GET /api/invoices và /api/invoices/{id}; backend Task 07 kiểm tra responsible_user_id, không chọn tài khoản/hộ/căn từ client. Bộ lọc đợt được gom từ các trang hóa đơn thuộc chính tài khoản (không lọc status/q), không gọi API quản trị /fee-periods và không dùng cache toàn cục. Với lịch sử lớn, tải bộ lọc cần nhiều GET phân trang; chưa bổ sung endpoint metadata hoặc sửa backend trong Task 09.
+
+Mặc định status=UNPAID để ưu tiên nghĩa vụ chưa trả; lựa chọn Tất cả lưu `status=ALL` ở URL frontend nhưng không gửi status đó tới backend, PAID gửi status=PAID. Xóa bộ lọc trở về UNPAID. Danh sách sắp issuedAt,desc trong từng bộ lọc; không trộn/sắp xếp lại riêng các trang sau khi nhận API. Mọi số tiền lấy từ response, không tính lại trên frontend. Các trang hóa đơn cư dân được remount theo ID tài khoản để xóa dữ liệu/filter options của phiên trước khi chuyển tài khoản.
+
+| Checklist thủ công | Kết quả mong đợi |
+| --- | --- |
+| Đăng nhập RESIDENT, mở menu Hóa đơn của tôi | Danh sách thẻ chỉ hóa đơn của tài khoản; không có nút/đường dẫn quản trị, thống kê hoặc thanh toán |
+| Mở lần đầu, chọn Tất cả/Đã thanh toán, Xóa bộ lọc | Mặc định chỉ UNPAID; Tất cả gồm PAID/UNPAID của mình, PAID chỉ đã trả, Xóa trở về UNPAID; API không nhận status=ALL |
+| Tìm mã hóa đơn/mã căn/tên chủ hộ, lọc đợt và đổi trang/size | Bộ lọc kết hợp phía backend, reset page khi đổi điều kiện; bộ lọc đợt chỉ có đợt trên hóa đơn của mình, đủ cả hóa đơn đã trả; không request /fee-periods |
+| Hóa đơn quá hạn/chưa trả/đã trả | Badge đỏ Quá hạn, vàng Chưa thanh toán, xanh Đã thanh toán; dùng overdue từ backend, không tạo status OVERDUE |
+| Mở chi tiết và quay lại, reload | Giữ query/phân trang; có mã/đợt/căn/chủ hộ/hạn và đầy đủ dòng snapshot, tổng tiền nổi bật; không thay bằng dữ liệu cư dân hiện tại |
+| Đối chiếu căn 80 m², giá 5.000 và 7.000 | Số lượng 80 m², đơn giá 5.000/7.000 đ/m²/tháng, thành tiền 400.000/560.000 đ, tổng 960.000 đ; giá có lẻ và tiền lớn vẫn giữ định dạng Task 08 |
+| Chủ hộ mới cùng hộ/căn nhập ID hóa đơn chủ hộ cũ ở URL | Backend trả 404, UI chỉ thông báo không tìm thấy/không có quyền; không hiển thị snapshot cũ hoặc dùng hóa đơn khác thay thế |
+| Sửa query userId/householdId/apartmentId để tìm hóa đơn người khác | Trang không gửi các tham số xác định người chịu phí; quyền vẫn do backend giới hạn theo phiên; tổng/count không lộ dữ liệu ngoài quyền |
+| Đăng xuất rồi đăng nhập chủ hộ khác | Không giữ hóa đơn hoặc danh sách đợt của tài khoản trước; request đang tải bị hủy/không cập nhật state cũ |
+| Mất mạng, API chậm, chưa có hóa đơn hoặc chưa có UNPAID | Loading/empty/error rõ ràng, lỗi có Thử lại; empty UNPAID hướng dẫn chọn Tất cả, không hiện dữ liệu mẫu hoặc kết quả thành công giả |
+| Điện thoại/desktop, mã hóa đơn dài | Thẻ co theo màn hình, thông tin xuống dòng; bảng chi tiết cuộn trong vùng riêng; icon mắt/quay lại có tooltip |
+| RESIDENT mở /invoices hoặc ADMIN/STAFF mở /my-invoices | Route theo vai trò chặn trang không phù hợp; khách về đăng nhập |
+| Kiểm tra vùng tổng tiền | Không có nút tiền mặt/QR/phiếu thu hoặc thanh toán giả; vị trí Phase 12 mới chỉ được chuẩn bị trong code |
+
+Dừng Task 09; chưa triển khai Task 10 hoặc thanh toán Phase 12, không commit/push.
+
+## Task 08 — giao diện hóa đơn quản lý, chỉ build (04/12/2026)
+
+**Đã chạy:** frontend production build (`tsc -b` rồi `vite build`), exit 0; log `.local/task08-build.log`. Vite còn cảnh báo bundle chính >500 kB. **Không chạy** lint, test tự động, browser automation, backend/MySQL/migration tests, full test hoặc Maven verify. Không thay backend, không migrate/repair DB ứng dụng. Chức năng chưa được nghiệm thu trên trình duyệt; phần dưới là checklist để chủ dự án thực hiện trực tiếp.
+
+Màn hình: **`/invoices`** (sidebar Quản lý thu phí → Hóa đơn), **`/invoices/{id}`**. Chỉ ADMIN/STAFF; cần backend có API Task 07 và dữ liệu hóa đơn hợp lệ trên môi trường đã được chuẩn bị. Không tự tạo dữ liệu mẫu hoặc tự nâng DB ứng dụng trong Task 08.
+
+| Thao tác thủ công | Kết quả mong đợi |
+| --- | --- |
+| Đăng nhập ADMIN hoặc STAFF, mở Hóa đơn | Danh sách có mã hóa đơn, mã căn snapshot, chủ hộ chịu trách nhiệm snapshot, đợt, tổng tiền, hạn và badge; không có nút tạo/sửa/xóa/phát hành/thu tiền |
+| Tìm bằng mã hóa đơn, căn hộ, tên chủ hộ lịch sử | GET /api/invoices có q đúng, kết quả theo snapshot; Enter và nút Tìm kiếm cùng hoạt động |
+| Lọc đợt, UNPAID/PAID, quá hạn/không quá hạn; xóa bộ lọc | Query đúng feePeriodId/status/overdue, quay về trang đầu; dropdown đợt lấy đủ các trang API, không chỉ 100 đợt đầu; lỗi tải đợt có thử lại |
+| Hóa đơn UNPAID chưa quá hạn, PAID, UNPAID quá hạn | Badge vàng Chưa thanh toán, xanh Đã thanh toán, đỏ Quá hạn; không gửi status=OVERDUE hoặc suy ngày trên frontend |
+| Chuyển trang và đổi 10/20/50 bản ghi | GET phân trang tương ứng, tổng số lấy từ API; không hiển thị dữ liệu cũ khi đang tải/lỗi |
+| Xem chi tiết bằng icon mắt, hover/Tab, quay lại | Tooltip đúng, route /invoices/{id}; quay lại giữ tìm kiếm/bộ lọc/trang, reload giữ query |
+| Chi tiết hóa đơn 80 m², đơn giá 5.000 và 7.000 | Snapshot đúng; số lượng 80 m² mỗi dòng, giá 5.000 đ/m²/tháng và 7.000 đ/m²/tháng; thành tiền 400.000 đ/560.000 đ, tổng 960.000 đ nổi bật, không tính lại số tiền ở frontend |
+| Đổi mã căn/tên chủ hộ/tên phí ở dữ liệu nguồn sau phát hành | Hóa đơn vẫn dùng snapshot cũ từ API; không tra cứu cư dân hiện tại để thay tên |
+| Tiền lớn và giá có phần lẻ | Tiền VND định dạng từ chuỗi chính xác; giá ví dụ 5.000,25 đ/m²/tháng không bị làm tròn thành số nguyên |
+| API chậm, danh sách trống, lỗi mạng/403/404 | Có loading/empty/error, không số liệu giả; lỗi có Thử lại. ID không hợp lệ không gọi API; hóa đơn ngoài quyền/không tồn tại hiển thị lỗi server |
+| RESIDENT hoặc khách nhập trực tiếp /invoices và /invoices/{id} | Không truy cập được trang quản lý; RESIDENT không có menu Hóa đơn trong Task 08, khách về đăng nhập |
+| Desktop/tablet/mobile, mã hóa đơn dài | Bộ lọc/nhóm thông tin xuống dòng hợp lý, bảng cuộn ngang trong vùng riêng; dữ liệu không đè nhau |
+
+Dừng tại Task 08; giao diện cư dân Task 09 chưa triển khai, không commit/push.
+
+## Task 07 — chỉ biên dịch và phân quyền thiết yếu (04/12/2026)
+
+Đã chạy `mvnw.cmd -o -DskipTests compile`: qua, log `.local/task07-compile.log`. Chỉ chạy `-Dtest=InvoiceQueryAuthorizationTest test`: **6/6 qua, không skip**, log `.local/task07-authorization.log`. Test dùng Spring Security/session thật, MockMvc và MySQL schema riêng (tên schema trong log), seed hai hóa đơn cùng household/apartment nhưng khác responsible_user_id. Schema thử được khởi tạo từ migration hiện có; không chạy bộ migration test hoặc sửa DB ứng dụng.
+
+Sáu ca: ADMIN/STAFF xem cả hai hóa đơn và dòng phí; người chịu trách nhiệm cũ thấy hóa đơn của mình dù không còn là tài khoản hộ hiện tại, không mở rộng được scope bằng q/đợt/căn/hộ; chủ hộ mới cùng hộ/căn không thấy chi tiết/dòng hóa đơn cũ (404 giống ID không tồn tại); cư dân không liên quan nhận list/count rỗng và detail/items 404; anonymous bị 401 ở cả ba API; gọi service với role giả hoặc session bị khóa/auth_version thay đổi bị chặn, HTTP session cũ nhận 401.
+
+**Không chạy:** full test, Maven verify, các suite Task 01–06, migration tests, frontend hoặc test tự động chức năng thường. Không có migration mới, không migrate/repair DB ứng dụng. Hiệu năng N+1 và phân trang được thiết kế qua paged invoice + fetch to-one + batch items, chưa đo tải hoặc tự động kiểm tra query count trong Task 07.
+
+**Checklist thủ công sau Task 08–09** (dùng DB thử đã được chuẩn bị, không tự nâng DB ứng dụng):
+
+| Kiểm tra | Kết quả mong đợi |
+| --- | --- |
+| ADMIN/STAFF mở list/detail/items | Xem đúng mọi hóa đơn, đủ snapshot và các dòng phí; tổng khớp dữ liệu đã phát hành |
+| q là mã hóa đơn, mã căn cũ, tên chủ hộ cũ; đổi tên nguồn sau phát hành | Tìm theo snapshot hóa đơn, không theo mã/tên nguồn mới; `%`, `_`, `!` được coi là ký tự thường |
+| Kết hợp feePeriodId/apartmentId/householdId/status | Chỉ các hóa đơn thỏa mọi bộ lọc xuất hiện; không có status ngoài UNPAID/PAID |
+| UNPAID hạn hôm qua/hôm nay/ngày mai; PAID hạn cũ | Chỉ UNPAID hạn hôm qua overdue=true; tới hết ngày hạn tại Việt Nam vẫn chưa quá hạn; PAID không quá hạn |
+| overdue=false, thiếu hạn lịch sử | Gồm PAID và hóa đơn chưa quá hạn/thiếu hạn; không tự gán ngày hạn |
+| page=0/1, size=1/20/100, nhiều dòng phí, cùng issuedAt | Không trùng/mất hóa đơn giữa các trang khi dữ liệu ổn định; totalElements đếm invoice; mỗi invoice có đủ items và thứ tự ổn định |
+| RESIDENT cũ/mới cùng hộ/căn; sửa URL chi tiết và /items | Mỗi tài khoản chỉ thấy responsible_user_id của mình; hóa đơn người khác 404, bộ lọc/list count không tiết lộ dữ liệu |
+| Đổi chủ hộ, chuyển đi hoặc khóa tài khoản | Không chuyển quyền hóa đơn sang người mới; tài khoản cũ còn active vẫn xem hóa đơn mình, bị khóa/hết phiên thì 401 |
+| status=OVERDUE, ID<=0, size=0/101, page=-1, sort lạ | 400, không bỏ qua hoặc tự đổi điều kiện lọc |
+| Snapshot số tiền/diện tích/giá rất lớn | Response giữ chuỗi decimal chính xác, không làm tròn do JSON number; UI Task 08–09 định dạng từ chuỗi |
+
+Đã cập nhật docs/API.md và TIEN_DO.md; dừng Task 07, không commit/push.
+
+## Task 06 — Bắt đầu thu phí frontend (04/12/2026)
+
+Danh sách và chi tiết đợt thu đã tích hợp POST Task 05 với CSRF. Dùng ConfirmDialog/Modal hiện tại, pending ref chống gửi lặp. Kết quả lấy từ response, sau đó GET tải lại danh sách/thống kê/chi tiết/thời gian. Reload lấy trạng thái, thời điểm và quyền chỉnh sửa từ backend; không lưu trạng thái thành công vào localStorage. Tóm tắt số liệu chỉ hiển thị khi nhận được response POST, không tự POST khi reload hoặc thêm API backend để đọc kết quả.
+
+**Đã chạy:** ESLint frontend/src không warning; TypeScript tsc -b; Vite build qua. Build còn cảnh báo bundle chính >500 kB. Log `.local/task06-lint.log`, `.local/task06-typecheck.log`, `.local/task06-build.log`.
+
+- `period-pricing.test.ts` và `format.test.ts`: **10/10 qua**, `.local/task06-period-tests.log`. Lần đầu Node runner gặp spawn EPERM do sandbox; lần chạy lại được cấp quyền đã qua.
+- `frontend/tests/period-start-browser.mjs`: **36/36 kiểm tra Chrome qua**, toàn bộ API được giả lập ở CDP, không chuyển request tới backend/DB. Kiểm tra danh sách/chi tiết, xác nhận/hủy, double click chỉ một POST có CSRF, pending khóa confirm/hủy/đóng, tóm tắt 1 hóa đơn/2 căn bỏ qua/960.000 đ, timestamp và giá giữ đúng sau reload, tooltip khóa bằng bàn phím, hạn chỉ đọc và vẫn lưu được expectedEndDate. Bao phủ thiếu phí, 403, CLOSED, INVOICE_CUTOFF_TIME_AMBIGUOUS, mất response sau commit không báo thành công giả và GET đối chiếu lại; STAFF được thao tác, RESIDENT/khách bị chặn. Không có lỗi runtime hoặc API ngoài fixture.
+- Viewport **1440/768/390 px** không tràn trang. Artifact `.local/task06-browser-results.json`, `.local/task06-success-1440.png`, `.local/task06-locked-{1440,768,390}.png`. Đã xem ảnh kết quả và mobile để đối chiếu bố cục hiện có.
+
+**Chưa chạy:** backend/MySQL/migration tests, full test dự án, E2E với API/DB thật. Task 06 không sửa backend hoặc migrate/repair DB ứng dụng; giữ bằng chứng backend Task 05 ở dưới. Fixture frontend không thay thế nghiệm thu end-to-end.
+
+**Kiểm tra thủ công** trên môi trường đã được chuẩn bị backend Task 05/V25:
+
+1. Đăng nhập ADMIN/STAFF → Đợt thu phí → chọn OPEN/chưa bắt đầu, đủ SERVICE/MANAGEMENT. Thử nút tại danh sách hoặc chi tiết; thiếu phí phải bị chặn và giải thích lý do.
+2. Đọc cảnh báo phát hành hóa đơn/gửi thông báo/khóa khoản phí, đơn giá, hạn; Hủy không thay dữ liệu. Xác nhận và thử bấm lặp khi chờ: chỉ một yêu cầu.
+3. Đối chiếu số hóa đơn/căn bỏ qua/tổng tiền/thời điểm với POST. Đóng kết quả, reload: Đang thu phí, timestamp đúng, phí và giá bị khóa; hover hoặc Tab tới khóa để đọc tooltip.
+4. Chỉnh thời gian: hạn thanh toán chỉ đọc, expectedEndDate vẫn lưu được khi OPEN. Danh sách/thống kê phải cập nhật. Kiểm tra lại ở 1440/768/390px.
+5. Thử CLOSED, hết quyền/phiên, lỗi dữ liệu ngày chốt và mất mạng: hiển thị lỗi, không thành công giả. Nếu mất phản hồi, đối chiếu trạng thái backend qua GET/reload trước khi thử lại. RESIDENT/khách không truy cập được trang quản lý.
+
+Dừng Task 06, không thêm trang hóa đơn/thanh toán/thông báo cư dân, tính thử phí, Settings, scheduler hoặc lịch nhắc; không commit/push.
+
+## Task 05 — Bắt đầu thu phí BE (04/12/2026)
+
+**Đã xác minh điều kiện tích hợp Task 04:** chạy lại InvoiceIssuanceIntegrationTest trên MySQL riêng trước khi thay đổi, **8/8 qua**, log `.local/task05-task04-verification.log`. Xác nhận MANDATORY, khóa đợt/current reads, cutoff cố định, snapshot và batch rollback; tái sử dụng nguyên service phát hành trong Task 05, không viết lại công thức hoặc resolver.
+
+**Kết quả cuối: 80/80 test qua, 0 lỗi, 0 skip** trên MySQL 8.4.13, REPEATABLE-READ. Log `.local/task05-final.log`, driver `.local/test-task05.ps1`. DB nghiệp vụ thử `bluemoon_start_main_20261204174233_test`; bốn schema thử riêng cho nâng cấp/baseline V24/V25 và hồi quy schema hóa đơn. Tất cả URL qua TestDatabaseGuard; không chạy migration/repair trên DB ứng dụng ở Task 05.
+
+- FeePeriodCollectionIntegrationTest: **9 ca**, chạy API qua MockMvc với Spring Security, session/CSRF và MySQL thật. Thành công qua STAFF: 80 m², 2 dòng, 960.000 đ, 1 căn trống bị bỏ qua; thông báo IN_APP đúng tài khoản lịch sử, tên đợt, mã hóa đơn, tiền và hạn. Đổi chủ hộ thật ngay ngày chốt và thêm căn sau khi bắt đầu rồi retry vẫn trả đúng kết quả cũ, không thay snapshot/người nhận hoặc tạo thông báo trùng.
+- Thiếu MANAGEMENT trả 422, CLOSED trả 409 kể cả retry sau hoàn tất; anonymous 401, RESIDENT 403, thiếu CSRF 403, body chứa cutoff bị từ chối 400. Gọi service thông báo ngoài transaction bị chặn MANDATORY.
+- Bốn yêu cầu bắt đầu đồng thời từ ADMIN/STAFF trả cùng cutoff/count/tổng tiền, chỉ một hóa đơn và một thông báo. Sửa giá đồng thời với bắt đầu: nếu sửa thắng thì hóa đơn/thông báo dùng giá mới; nếu bắt đầu thắng thì chỉnh sửa bị chặn. Sau bắt đầu, thêm/xóa khoản phí và sửa giá đều lỗi; expectedEndDate vẫn sửa được khi OPEN và có audit.
+- Căn phía sau trong batch có dữ liệu tiền không hợp lệ làm rollback mọi invoice/item, notification, receipt hoàn tất, pricing_locked_at và collection_started_at. Lỗi ghi thông báo được tạo bằng CHECK tạm tại MySQL, chặn thông báo thứ hai sau khi hóa đơn và thông báo đầu đã được ghi; rollback toàn bộ và retry thành công sau khi bỏ CHECK. Không cấp thêm quyền SUPER hoặc thay cấu hình MySQL toàn cục. INVOICE_CUTOFF_TIME_AMBIGUOUS vẫn truyền nguyên lỗi và rollback.
+- FeePeriodStartMigrationTest: **1 ca** xác minh V24 → V25 giữ nguyên dữ liệu cũ, chạy lại không có migration mới; metadata/index/CHECK giống baseline B25. Kiểm tra UNIQUE notification/invoice, FK người nhận/hóa đơn, IN_APP, số lượng không âm và RESTRICT. Giữ nguyên B24, không sửa migration V1–V24.
+- **70 ca còn lại:** FeePeriodIntegrationTest (14), FeePeriodCompletionIntegrationTest (5), FeePeriodConcurrencyTest (12), FeePeriodTimingIntegrationTest (4), FeePeriodTimingConcurrencyTest (4), InvoiceCalculationIntegrationTest (6), InvoiceIssuanceIntegrationTest (8), InvoiceResponsibilityIntegrationTest (13), InvoiceRepositoryIntegrationTest (2), InvoiceSchemaMigrationTest (1), SchemaResourceTest (1).
+
+Transaction ngoài thuộc FeePeriodCollectionService.start; các bước chuẩn bị/phát hành/thông báo MANDATORY tham gia cùng transaction. Khóa dòng đợt dùng chung với cấu hình phí và đóng đợt. fee_period_start_results giữ kết quả đầu tiên, đọc FOR UPDATE; payment_notifications có UNIQUE invoice_id. Thông báo IN_APP là bản ghi DB đã commit, không có gửi mạng ngoài giao dịch. Timestamp JDBC quy đổi UTC tường minh để khớp JPA và giữ cutoff qua retry.
+
+Giới hạn: Task 06 frontend chưa làm; chưa có API đọc thông báo/tra cứu hóa đơn, thanh toán, QR, Settings, scheduler hoặc lịch nhắc. Không thay quy tắc DATE cùng ngày chốt, không sửa module cư trú hoặc DB ứng dụng. Không commit/push; dừng tại Task 05.
+
+## Task 04 — một phần P11.03/P11.07 (04/12/2026)
+
+**50/50 test qua, không skip**, trên MySQL 8.4.13, isolation REPEATABLE-READ, schema mới riêng `bluemoon_issuance_20261204171950_test` (baseline B24). Không truy cập/nâng/repair schema ứng dụng. Log cuối `.local/invoice-issuance-final.log`; driver cục bộ `.local/test-invoice-issuance.ps1` tạo schema thử riêng, dùng TestDatabaseGuard và Maven offline.
+
+- 8 ca `InvoiceIssuanceIntegrationTest`: từng căn lưu UNPAID, người/thời điểm phát hành, hai dòng phí và tổng 960.000 đ cho 80 m²; bắt đầu/khóa đợt lần đầu; căn trống và hộ đến sau cutoff; thiếu MANAGEMENT, CLOSED, gọi hai phương thức ngoài transaction; batch rollback cả invoices/items/start/pricing khi căn phía sau lỗi rồi retry thành công; bảo toàn lỗi ngày chốt mơ hồ; current pricing khi outer transaction đã có snapshot cũ; bốn yêu cầu từng căn/cả đợt đồng thời từ ADMIN và STAFF cùng trả một hóa đơn/căn/đợt.
+- Retry từng căn sau đổi chủ hộ thật, chuyển đi và tiếp nhận hộ mới: giữ ID hóa đơn, hộ/tài khoản chịu phí ban đầu, snapshot mã/diện tích/tên chủ hộ, toàn bộ dòng phí, tổng tiền và issued_at. Thay nguồn diện tích/tên phí/giá không sửa snapshot cũ. Retry cả đợt giữ ID và collection_started_at.
+- 42 ca hồi quy: InvoiceCalculationIntegrationTest (6), InvoiceResponsibilityIntegrationTest (13), InvoiceRepositoryIntegrationTest (2), FeePeriodConcurrencyTest (12), FeePeriodTimingConcurrencyTest (4), FeePeriodCompletionIntegrationTest (5).
+
+Boundary production là MANDATORY, không tự mở transaction phát hành độc lập. Caller phải gọi Spring bean trong transaction ghi; exception truyền ra sẽ đánh dấu rollback toàn bộ, kể cả khi batch đã flush các căn trước. Khóa dòng đợt dùng chung với sửa giá/đóng đợt; current locking read tìm hóa đơn cũ và UNIQUE V24 chống trùng. Service tính toán chỉ thêm đường đọc giá có khóa cho phát hành, giữ nguyên logic tính/resolver Task 02–03.
+
+Giới hạn: Task 05–06 chưa triển khai API Bắt đầu thu phí, thông báo, UI. Không có thanh toán/scheduler, không đổi schema hoặc quy tắc DATE cùng ngày chốt; `INVOICE_CUTOFF_TIME_AMBIGUOUS` vẫn yêu cầu đối chiếu dữ liệu/quy tắc sau. Chưa xử lý DB ứng dụng lệch migration. P11.03/P11.07 vẫn chưa đánh dấu hoàn thành toàn bộ; không commit/push, dừng tại Task 04.
+
+## Task 03 — P11.02 (04/12/2026)
+
+21/21 test MySQL trên schema thử riêng, gồm 6 ca tính tiền/snapshot, 13 ca xác định người chịu trách nhiệm và 2 ca repository. Kiểm tra 80 m² với hai khoản cho 960.000 đ, giá và diện tích thập phân, các mốc 1.49/1.50/1.51, tổng dòng sau làm tròn, snapshot độc lập với nguồn, dữ liệu thiếu, khoản đã ngừng sử dụng, kết quả làm tròn về 0 và phân quyền. Số dòng trong invoices/invoice_items giữ nguyên khi tính. Log `.local/invoice-calculation-final.log`.
+
+Frontend ở cổng 5178 dùng backend 8096 và schema thử `bluemoon_completionui_20261203182330_test`. Đã kiểm tra health và đăng nhập qua frontend. P11.02 chỉ có service nội bộ nên kiểm tra công thức bằng test backend.
+
+## Task 02 — P11.04, xác định trách nhiệm hóa đơn (03/12/2026)
+
+- **13/13 test riêng qua, không skip:** InvoiceResponsibilityIntegrationTest, log `.local/invoice-responsibility-focused.log`; MySQL 8.4 trên schema riêng `bluemoon_responsibility_20261203233658_test`, giao dịch test rollback. Dùng HouseholdService thật để tiếp nhận hộ/thành viên, chuyển đi và đổi chủ hộ, không giả response cư trú. Resolver tái sử dụng HouseholdRepository.findHistoryByApartmentId, ResidenceEventService.listByHousehold, AdminWriteGuard và múi giờ Việt Nam hiện có.
+- Kiểm tra căn trống/hộ đến sau cutoff, hai hộ trong cùng tháng, khoảng trống giữa hai hộ, chọn hộ lịch sử dù hiện đã chuyển đi, nhiều lần đổi chủ hộ qua tài khoản riêng, tài khoản cũ tự bị khóa nhưng vẫn chịu trách nhiệm. Kết quả bất biến giữ nguyên khi tra lại cùng cutoff sau các thay đổi; hóa đơn fixture có sẵn không bị sửa responsible_user_id hoặc số tiền. Không có tính tiền, chia ngày, phát hành hay cập nhật invoice trong production service.
+- Chặn chồng lấn lịch sử, thiếu snapshot tiếp nhận HEAD hoặc tài khoản, chuỗi before/after đứt đoạn, tài khoản hiện tại khác chuỗi lịch sử, hai lần đổi chủ hộ cùng ngày không chứng minh thứ tự. Kiểm tra ADMIN/STAFF, RESIDENT bị cấm, không phiên, căn không tồn tại và input thiếu. Các MOVE_IN thành viên cùng hộ cũng chứa userId, nên resolver chỉ lấy snapshot của HEAD để xác lập tài khoản gốc.
+- Cutoff là Instant do caller truyền, quy đổi Asia/Ho_Chi_Minh: trước 17:00 UTC ngày 09/01 vẫn là ngày 09 tại Việt Nam, từ 17:00 là ngày 10 và nếu có đổi chủ hộ ngày đó thì báo INVOICE_CUTOFF_TIME_AMBIGUOUS. Chuyển vào/ra hoặc đổi chủ hộ trùng ngày chốt, gồm hai hộ giao nhau đúng ngày, đều không tự chọn theo recorded_at/ID hoặc ngầm áp mốc 00:00. Cần dữ liệu giờ hiệu lực/quy tắc bổ sung trước khi có thể phân biệt trong ngày; không thay schema cư trú để tự giải quyết.
+- **Full Maven verify/package qua: 209 test, 200 qua, 0 failure/error, 9 migration opt-in skip** như danh sách P11.01 bên dưới. Log `.local/invoice-responsibility-verify.log`, JAR `.local/invoice-responsibility-package/backend/target/bluemoon-api-0.1.0-SNAPSHOT.jar`; build bản sao nguồn sạch, không ghi đè JAR đang chạy. Mã resolver/DTO/test khớp bản nguồn đã build.
+- Không tạo migration mới hoặc sửa V24/database.sql; giữ nguyên P11.01 và sidebar từ trước. Không truy cập/nâng/repair DB ứng dụng đang lệch history. Chỉ P11.04 được đánh dấu thêm; P11.02/P11.03 chưa làm, chưa có endpoint tài chính hoặc API phát hành. Chống race/transaction phát hành và lưu snapshot hóa đơn thuộc task sau; resolver chỉ đọc không thay thế khóa giao dịch. Không commit/push, dừng tại Task 02.
+
+## P11.01 — cấu trúc hóa đơn, V24/B24 (03/12/2026)
+
+- Rà soát trước commit: B23 khớp schema trước task (chuẩn hóa line ending), database.sql bằng schema cũ + V24 với header B24; B24 trong JAR bằng nguyên bytes database.sql. V1–V23 không đổi, version không trùng. Đọc history DB ứng dụng: checksum V1–V17 khớp, nhưng V17 fee_types thất bại và có sẵn bảng hóa đơn khác schema V24; **chưa an toàn nâng DB ứng dụng**. Không migrate/repair/reset hoặc sửa bảng; chi tiết database/README.md.
+- 9 skip trong report verify cuối đều do `@EnabledIfEnvironmentVariable`: BillingScheduleMigrationTest (SCHEDULE_MIGRATION_TEST_DB_URL), ContactMigrationTest (CONTACT_MIGRATION_TEST_DB_URL), FeePeriodCompletionMigrationTest (COMPLETION_MIGRATION_TEST_DB_URL), FeePeriodIndependentDatesMigrationTest (INDEPENDENT_MIGRATION_TEST_DB_URL), FeePeriodMigrationTest (PERIOD_MIGRATION_TEST_DB_URL), FeePeriodTimingMigrationTest (TIMING_MIGRATION_TEST_DB_URL), FeeTypeMigrationTest (FEE_MIGRATION_TEST_DB_URL), InvoiceSchemaMigrationTest (INVOICE_MIGRATION_TEST_DB_URL), MergedSchemaMigrationTest (MERGE_UPGRADE_TEST_DB_URL). Các biến không có trong lượt cuối; test yêu cầu schema thử mới, không được tự dùng DB ứng dụng hoặc tái dùng schema đã có dữ liệu. InvoiceSchemaMigrationTest đã chạy riêng 1/1; ContactMigrationTest đã chạy 1/1 trong lượt trước. Không tuyên bố 7 migration lịch sử còn lại được chạy lại trong P11.01.
+- Kiểm tra MySQL chỉ đọc: ROUND của DECIMAL 1.49/1.50/1.51 cho 1/2/2, số lớn cho 999999999899000000. CHECK dùng tích DECIMAL chính xác, tương đương HALF_UP cho đầu vào dương; entity dùng UNNECESSARY để từ chối mất scale, chưa tự tính/làm tròn tiền. Tổng tối đa 18 chữ số; tích vượt miền tiền không thể lưu bằng một amount hợp lệ. MySQL ép kiểu về scale cột trước CHECK, nên CHECK không thay thế validation đầu vào trong service các task sau. Không sửa code trong lần rà soát này.
+- Diff dùng chung: pom.xml đổi tên baseline sinh ra thành B24; SchemaResourceTest kiểm tra B24 nguyên bytes; FeePeriodIntegrationTest bỏ giả định invoices chưa tồn tại, giữ kiểm tra đóng kỳ không phát sinh hóa đơn. database.sql/B23/schema docs đồng bộ lưu trữ, spec bổ sung responsible_user_id/FK, TIEN_DO chỉ đánh dấu P11.01, API ghi rõ chưa có endpoint hóa đơn, TESTING ghi bằng chứng/giới hạn. AppIcon/Sidebar/sidebar.css và UI_DESIGN_SPEC là thay đổi sidebar trước task, được giữ nguyên; không thuộc P11.01.
+- **4/4 test riêng qua, không skip:** InvoiceRepositoryIntegrationTest 2, InvoiceSchemaMigrationTest 1, SchemaResourceTest 1. Log `.local/invoice-task01-focused.log`. Dùng các schema `bluemoon_invoice_20261203231923_test`, `bluemoon_invoiceup_20261203231923_test`, `bluemoon_invoicebase_20261203231923_test` trên MySQL 8.4/3307; không tác động DB ứng dụng.
+- Migration: B23 có sẵn tài khoản/căn/hộ cũ và hộ đang ở/nhân khẩu/đăng ký/giá/đợt → V24; bảo toàn projection toàn bộ dữ liệu trước nâng, không seed hóa đơn; chạy lại không thay đổi. Đối chiếu toàn bộ cột/index/FK/CHECK của schema nâng với B24 mới. B23 đóng băng từ schema trước task; V1–V23 không sửa nội dung, không trùng version.
+- Cả hai đường migration/baseline đều chạy SQL kiểm tra UNIQUE mã hóa đơn, căn/đợt kể cả thay hộ, hóa đơn/loại phí; cho căn khác cùng kỳ và cùng căn kỳ khác. FK hộ/căn ghép chặn sai căn, toàn bộ FK chặn đối tượng thiếu; RESTRICT không cascade xóa. NOT NULL, chuỗi trắng, số <=0, trạng thái ngoài UNPAID/PAID, đơn vị ngoài v1.0 và amount sai công thức đều bị từ chối. Kiểm tra giá có phần lẻ .50 theo CHECK, tiền 18 chữ số, không mất chính xác.
+- JPA: Hibernate validate và repository query thật; lưu/đọc cả hai dòng phí, issuedAt microsecond, UNPAID mặc định, đúng liên kết hộ lịch sử/issuer/responsible. Thay tài khoản hiện tại của hộ, tên chủ hộ/căn/diện tích/danh mục không đổi snapshot hoặc responsible_user_id. Constructor từ chối input cần làm tròn ngầm, không tính tiền hoặc tự phát hành.
+- Bộ verify đầu tiên phát hiện duy nhất assertion cũ trong FeePeriodIntegrationTest yêu cầu bảng invoices chưa tồn tại. Đã sửa thành đóng kỳ không làm thay đổi số hóa đơn; không sửa code nghiệp vụ Phase 10. ContactMigrationTest đã nâng thực chuỗi V1–V24 và đối chiếu với baseline chung, qua ở lần verify này; log `.local/invoice-task01-verify.log`.
+- Full Maven **verify/package cuối qua: 196 test, 187 qua, 0 failure/error, 9 skip**. Các migration opt-in không bật trong lượt hồi quy cuối; migration hóa đơn đã chạy riêng trong nhóm 4/4 bên trên, ContactMigrationTest chạy thực ở lượt trước. Log `.local/invoice-task01-verify-final.log`, JAR `.local/invoice-task01-package/backend/target/bluemoon-api-0.1.0-SNAPSHOT.jar`; build từ cùng nguồn/schema trong bản sao sạch để không ghi đè JAR đang chạy. Không thay dependencies hoặc frontend trong task này; giữ các chỉnh sửa sidebar có từ trước.
+- Giới hạn: CHECK dòng kiểm tra số tiền được cung cấp, không phải code tính tiền. Ít nhất một dòng, tổng bằng SUM dòng, chọn hộ/người chịu trách nhiệm, mã hóa đơn/định dạng và các điều kiện phát hành thuộc các task sau; chưa có service/endpoint/thanh toán/UI. Không tự chuyển DB Phase 8 cũ có V17/B17 khác lineage, không repair/reset history. Không commit/push.
+
 ## Tooltip sidebar (03/12/2026)
+
+Điều chỉnh tiếp: nút chân sidebar dùng PanelLeftClose/PanelLeftOpen từ AppIcon, bỏ hoàn toàn tooltip chữ ở nút này, giữ aria-label/aria-expanded/focus. Build/lint qua (`.local/sidebar-panel-build.log`, `sidebar-panel-lint.log`); 11 kiểm tra Chrome thật qua, gồm icon theo trạng thái, hover/focus không có tooltip và thao tác thu gọn. Kết quả này thay thế quy tắc tooltip nút chân sidebar của mốc trước bên dưới.
+
+Chân sidebar được rút gọn còn nút icon 36px, cao tổng 45px, bỏ thương hiệu lặp lại. Nút icon giữ tooltip/aria-label/focus; mobile vẫn ẩn footer. Build/lint qua (`.local/sidebar-footer-build.log`, `sidebar-footer-lint.log`); 8 kiểm tra Chrome thật qua, gồm 6 ca menu bên dưới và kích thước footer/thao tác thu gọn; đã xem ảnh `.local/sidebar-footer.png`.
 
 Menu và nút thu gọn khi có chữ không bọc Tooltip; sidebar chỉ có icon vẫn dùng Tooltip chung và aria-label. Drawer mobile không hiện tooltip kể cả sau khi thu gọn desktop. Build/lint qua (`.local/sidebar-tooltip-build.log`, `sidebar-tooltip-lint.log`); 6 kiểm tra Chrome thật qua: hover/focus expanded không popup, hover/focus collapsed có đúng một tooltip, drawer mobile không popup, sidebar không có HTML title. Không thay đổi tooltip nút thao tác trong bảng.
 

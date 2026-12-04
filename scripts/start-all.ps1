@@ -16,6 +16,7 @@ function Find-FreePort([int]$Start) {
 function Wait-Server([string]$Url, $Process, [int]$Seconds, [string]$LogPrefix) {
     $deadline = (Get-Date).AddSeconds($Seconds)
     while ((Get-Date) -lt $deadline) {
+        $Process.Refresh()
         if ($Process.HasExited) { throw "Server exited. Read $logDirectory/$LogPrefix.log and $logDirectory/$LogPrefix-error.log" }
         try {
             if ((Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200) { return }
@@ -43,6 +44,14 @@ try {
     Write-Host "Logs: $logDirectory/start-*.log"
     if (-not $NoBrowser) { Start-Process $url }
 } catch {
+    Write-Host "BlueMoon startup failed: $($_.Exception.Message)" -ForegroundColor Red
+    foreach ($log in @('start-backend.log', 'start-backend-error.log', 'start-frontend-error.log')) {
+        $path = Join-Path $logDirectory $log
+        if (Test-Path -LiteralPath $path) {
+            Write-Host "--- $log (last 15 lines) ---"
+            Get-Content -LiteralPath $path -Tail 15
+        }
+    }
     foreach ($owned in @($frontend, $backend)) {
         if ($null -ne $owned -and -not $owned.HasExited) {
             & taskkill.exe /PID $owned.Id /T /F 2>$null | Out-Null

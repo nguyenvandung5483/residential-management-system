@@ -1,0 +1,23 @@
+.invoices-page .invoice-filter-fields { grid-template-columns: minmax(230px, 1.5fr) minmax(200px, 1.2fr) minmax(170px, 1fr) minmax(150px, 1fr); flex: 1 1 760px; }
+.invoices-page .ui-filter-actions { margin-left: auto; }
+.invoices-page .ui-table { min-width: 1080px; }
+.invoice-number { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.invoices-page .invoice-number { display: block; min-width: 160px; max-width: 230px; }
+.invoices-page .ui-table td:nth-child(3), .invoices-page .ui-table td:nth-child(4) { min-width: 155px; max-width: 230px; overflow-wrap: anywhere; }
+.invoice-money { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.invoice-money small { color: var(--color-text-secondary); font-size: 12px; }
+.invoice-breadcrumb { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.invoice-breadcrumb a { color: var(--color-primary); }
+.invoice-detail-page { gap: 16px; }
+.invoice-detail-page .panel { padding: 20px; }
+.invoice-info-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+.invoice-info-heading h2 { margin: 0; min-width: 0; }
+.invoice-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin: 0; }
+.invoice-summary dt { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 7px; }
+.invoice-summary dd { margin: 0; overflow-wrap: anywhere; }
+.invoice-detail-page .ui-table { min-width: 580px; }
+.invoice-total { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 12px 28px; padding: 22px 0 2px; }
+.invoice-total strong { color: var(--color-primary); font-size: 24px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+@media (max-width: 1200px) { .invoices-page .invoice-filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 768px) { .invoice-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .invoices-page .invoice-filter-fields, .invoice-summary { grid-template-columns: minmax(0, 1fr); } .invoice-total { justify-content: space-between; } }

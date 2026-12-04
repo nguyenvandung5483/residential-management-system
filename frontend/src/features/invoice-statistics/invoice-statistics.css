@@ -1,0 +1,21 @@
+.invoice-statistics-page .invoice-statistics-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.invoice-statistics-page .ui-stat-card-value { overflow-wrap: anywhere; font-size: clamp(18px, 1.6vw, 26px); }
+.invoice-statistics-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; padding: 18px; }
+.invoice-statistics-filter .ui-field { flex: 0 1 330px; min-width: 0; }
+.invoice-statistics-filter > p { flex: 1 1 280px; margin: 0; }
+.invoice-collection-chart { padding: 20px; }
+.invoice-collection-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+.invoice-collection-heading h2, .invoice-collection-heading p { margin: 0; }
+.invoice-collection-heading strong { color: var(--color-primary); margin-left: 10px; font-size: 24px; }
+.invoice-collection-row { display: grid; grid-template-columns: 80px minmax(0, 1fr) 80px; gap: 12px; align-items: center; margin: 14px 0; font-variant-numeric: tabular-nums; }
+.invoice-collection-row > span:last-child { text-align: right; }
+.invoice-collection-track { background: #f1f5f9; height: 14px; border-radius: 7px; overflow: hidden; }
+.invoice-collection-bar { height: 100%; border-radius: inherit; }
+.invoice-collection-bar.is-total { background: #2563eb; }
+.invoice-collection-bar.is-paid { background: #16a34a; }
+.invoice-collection-bar.is-unpaid { background: #d97706; }
+.invoice-statistics-page .ui-table { min-width: 1000px; }
+.invoice-statistics-page .ui-table td:first-child { min-width: 180px; max-width: 280px; overflow-wrap: anywhere; }
+.invoice-statistics-money { white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) { .invoice-statistics-page .invoice-statistics-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .invoice-statistics-page .invoice-statistics-cards { grid-template-columns: minmax(0, 1fr); } .invoice-collection-row { grid-template-columns: 65px minmax(0, 1fr) 65px; gap: 8px; } }

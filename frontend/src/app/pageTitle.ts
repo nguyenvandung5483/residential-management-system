@@ -11,12 +11,17 @@ export function pageTitle(pathname: string, dev = false): string {
     '/403': 'Không có quyền',
     '/fee-types': 'Danh mục khoản phí',
     '/fee-periods': 'Đợt thu phí',
+    '/invoices': 'Hóa đơn',
+    '/invoice-statistics': 'Thống kê thu phí',
+    '/my-invoices': 'Hóa đơn của tôi',
   }
   if (titles[path]) return titles[path]
   if (/^\/apartments\/[^/]+$/.test(path)) return 'Chi tiết căn hộ'
   if (/^\/households\/[^/]+$/.test(path)) return 'Chi tiết hộ gia đình'
   if (/^\/residents\/[^/]+$/.test(path)) return 'Chi tiết nhân khẩu'
   if (/^\/fee-periods\/[^/]+$/.test(path)) return 'Chi tiết đợt thu'
+  if (/^\/invoices\/[^/]+$/.test(path)) return 'Chi tiết hóa đơn'
+  if (/^\/my-invoices\/[^/]+$/.test(path)) return 'Chi tiết hóa đơn'
   if (dev && path === '/dev/ui') return 'Mẫu giao diện'
   return 'Không tìm thấy trang'
 }

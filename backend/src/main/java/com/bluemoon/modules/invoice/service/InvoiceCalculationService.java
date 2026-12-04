@@ -1,0 +1,110 @@
+package com.bluemoon.modules.invoice.service;
+
+import com.bluemoon.common.QueryUtils;
+import com.bluemoon.common.exception.BusinessException;
+import com.bluemoon.modules.apartment.entity.Apartment;
+import com.bluemoon.modules.apartment.repository.ApartmentRepository;
+import com.bluemoon.modules.fee.entity.FeePeriod;
+import com.bluemoon.modules.fee.entity.CalculationMethod;
+import com.bluemoon.modules.fee.entity.PeriodFeeItem;
+import com.bluemoon.modules.fee.repository.FeePeriodRepository;
+import com.bluemoon.modules.fee.repository.PeriodFeeItemRepository;
+import com.bluemoon.modules.invoice.dto.*;
+import com.bluemoon.modules.resident.entity.Resident;
+import com.bluemoon.modules.resident.repository.ResidentRepository;
+import com.bluemoon.security.AdminWriteGuard;
+import com.bluemoon.security.SessionUser;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
+import java.math.*;
+import java.time.Instant;
+import java.util.*;
+
+@Service
+public class InvoiceCalculationService {
+    public static final String AREA_UNIT = PeriodFeeItem.UNIT;
+    private static final int MONEY_SCALE = 0;
+    private final FeePeriodRepository periods;
+    private final PeriodFeeItemRepository prices;
+    private final ApartmentRepository apartments;
+    private final ResidentRepository residents;
+    private final InvoiceResponsibilityService responsibility;
+    private final AdminWriteGuard guard;
+
+    public InvoiceCalculationService(FeePeriodRepository periods, PeriodFeeItemRepository prices,
+            ApartmentRepository apartments, ResidentRepository residents,
+            InvoiceResponsibilityService responsibility, AdminWriteGuard guard) {
+        this.periods=periods;this.prices=prices;this.apartments=apartments;this.residents=residents;
+        this.responsibility=responsibility;this.guard=guard;
+    }
+
+    /** Pure calculation/snapshot preparation. This method never saves invoices or invoice items. */
+    @Transactional(readOnly=true)
+    public InvoiceCalculationDraft calculate(SessionUser actor, Long periodId, Long apartmentId, Instant cutoff) {
+        return calculateIfOccupied(actor, periodId, apartmentId, cutoff)
+                .orElseThrow(() -> failure("INVOICE_APARTMENT_VACANT", "Căn hộ không có hộ cư trú tại thời điểm chốt"));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<InvoiceCalculationDraft> calculateIfOccupied(SessionUser actor, Long periodId, Long apartmentId, Instant cutoff) {
+        return calculateDraft(actor, periodId, apartmentId, cutoff, false);
+    }
+
+    /** Called after the period/pricing boundary; use current reads even with an older outer MySQL snapshot. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<InvoiceCalculationDraft> calculateForIssuance(SessionUser actor, Long periodId, Long apartmentId, Instant cutoff) {
+        return calculateDraft(actor, periodId, apartmentId, cutoff, true);
+    }
+
+    private Optional<InvoiceCalculationDraft> calculateDraft(SessionUser actor, Long periodId, Long apartmentId, Instant cutoff, boolean currentPricing) {
+        guard.authorizeManagementRead(actor,"Không có quyền tính dữ liệu hóa đơn");
+        if(periodId==null || periodId<=0) throw QueryUtils.invalid("periodId","Đợt thu không hợp lệ");
+        if(apartmentId==null || apartmentId<=0) throw QueryUtils.invalid("apartmentId","Căn hộ không hợp lệ");
+        if(cutoff==null) throw QueryUtils.invalid("cutoff","Thiếu thời điểm chốt");
+        FeePeriod period=periods.findById(periodId).orElseThrow(()->failure("FEE_PERIOD_NOT_FOUND","Không tìm thấy đợt thu"));
+        Apartment apartment=apartments.findById(apartmentId).orElseThrow(()->failure("APARTMENT_NOT_FOUND","Không tìm thấy căn hộ"));
+        var responsible = responsibility.resolve(actor, apartmentId, cutoff);
+        if (responsible.isEmpty()) return Optional.empty();
+        var selected = responsible.orElseThrow();
+        BigDecimal area=scaleArea(apartment.getArea());
+        if(!selected.apartmentId().equals(apartmentId)) throw invalid("Kết quả xác định hộ không khớp căn hộ");
+        Resident head=residents.findById(selected.representativeResidentId())
+                .orElseThrow(()->missing("Không tìm thấy chủ hộ trong dữ liệu lịch sử"));
+        String payer=head.getFullName()==null?"":head.getFullName().strip();
+        if(payer.isEmpty() || payer.length()>120) throw missing("Tên chủ hộ trong dữ liệu lịch sử không hợp lệ");
+        var configured=currentPricing ? prices.findLockedItems(periodId) : prices.findItems(periodId);
+        if(configured.isEmpty()) throw failure("INVOICE_PRICING_EMPTY","Đợt thu chưa có khoản phí áp dụng");
+        var lines=new ArrayList<InvoiceLineDraft>();
+        BigDecimal total=BigDecimal.ZERO;
+        for(PeriodFeeItem item:configured) {
+            if(item.getFeeType()==null || item.getFeeType().getId()==null || !item.getFeeType().isActive())
+                throw failure("INVOICE_FEE_TYPE_INVALID","Khoản phí áp dụng không còn hợp lệ");
+            String unit=requiredText(item.getUnit(),"Đơn vị khoản phí không hợp lệ");
+            if(!AREA_UNIT.equals(unit) || item.getFeeType().getCalculationMethod()!=CalculationMethod.BY_AREA)
+                throw failure("INVOICE_UNIT_UNSUPPORTED","Cách tính hoặc đơn vị khoản phí chưa được hỗ trợ");
+            BigDecimal price=scalePrice(item.getUnitPrice());
+            BigDecimal amount=area.multiply(price).setScale(MONEY_SCALE,RoundingMode.HALF_UP);
+            if(amount.signum()<=0) throw failure("INVOICE_AMOUNT_INVALID","Thành tiền khoản phí phải lớn hơn 0");
+            if(amount.precision()>18) throw invalid("Thành tiền vượt giới hạn lưu trữ VND");
+            var line=new InvoiceLineDraft(item.getFeeType().getId(),requiredText(item.getFeeType().getName(),"Tên khoản phí không hợp lệ"),unit,area,price,amount);
+            lines.add(line);total=total.add(amount);
+        }
+        if(total.precision()>18) throw invalid("Tổng tiền vượt giới hạn lưu trữ VND");
+        return Optional.of(new InvoiceCalculationDraft(period.getId(),apartmentId,selected.householdId(),selected.responsibleUserId(),
+                selected.representativeResidentId(),requiredText(apartment.getCode(),"Mã căn hộ không hợp lệ"),area,payer,cutoff,lines,total.setScale(0)));
+    }
+    private static BigDecimal scaleArea(BigDecimal value){
+        if(value==null || value.signum()<=0 || value.scale()>2 || value.precision()-value.scale()>8)throw invalid("Diện tích căn hộ không hợp lệ");
+        return value.setScale(2,RoundingMode.UNNECESSARY);
+    }
+    private static BigDecimal scalePrice(BigDecimal value){
+        if(value==null || value.signum()<=0 || value.scale()>2 || value.precision()-value.scale()>13)throw invalid("Đơn giá khoản phí không hợp lệ");
+        return value.setScale(2,RoundingMode.UNNECESSARY);
+    }
+    private static String requiredText(String value,String message){if(value==null || value.strip().isEmpty())throw invalid(message);return value.strip();}
+    private static BusinessException failure(String code,String message){return new BusinessException(HttpStatus.CONFLICT,code,message,Map.of());}
+    private static BusinessException invalid(String message){return new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY,"INVOICE_CALCULATION_INVALID",message,Map.of());}
+    private static BusinessException missing(String message){return new BusinessException(HttpStatus.CONFLICT,"INVOICE_SNAPSHOT_MISSING",message,Map.of());}
+}

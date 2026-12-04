@@ -24,4 +24,5 @@ export type PeriodFeeItem = {
   unit: string; unitPrice: string; createdAt: string
 }
 export type FeePeriodDetail = { period: FeePeriod; items: PeriodFeeItem[] }
+export type StartFeePeriodResult = { periodId: string; collectionStartedAt: string; invoiceCount: number; skippedApartmentCount: number; totalAmount: string }
 export type FeePeriodPage = { items: FeePeriod[]; page: number; size: number; totalElements: number; totalPages: number }

@@ -1,8 +1,121 @@
 # API hiện tại của BlueMoon
 
-Prefix `/api`; JSON UTF-8. Đã triển khai danh mục phí, đợt thu phí/đơn giá và thời gian độc lập (**V22**). Settings/chốt lịch đã gỡ khỏi nghiệp vụ; dữ liệu cũ chỉ lưu trữ. [Spec](../BlueMoon_v1.0_Codex_Spec.md) mô tả đích v1.0. Chưa triển khai bắt đầu thu thật, hóa đơn, thông báo, QR hoặc đóng góp.
+## Task 11 — Thống kê hóa đơn P15.02
+
+`GET /api/invoice-statistics?feePeriodId={id}` — chỉ ADMIN/STAFF có session hợp lệ. Không truyền feePeriodId để tổng hợp tất cả đợt; ID phải dương, không tồn tại trả 404 FEE_PERIOD_NOT_FOUND, không hợp lệ trả 400. RESIDENT trả 403, thiếu/hết phiên trả 401. API chỉ đọc, không yêu cầu CSRF, không tạo bảng hoặc ghi số liệu thống kê.
+
+Response gồm `asOfDate` (ngày tại Asia/Ho_Chi_Minh), `totals` (tổng hợp toàn bộ phạm vi đã chọn) và `periods` (một dòng mỗi đợt, thứ tự year/month/id giảm dần). Mỗi dòng có feePeriodId/name/year/month/dueDate/totals; đợt chưa có hóa đơn vẫn có dòng với số liệu 0. Không phân trang bảng tổng hợp đợt trong hợp đồng này.
+
+| Trường trong totals | Công thức/ý nghĩa |
+| --- | --- |
+| totalAmount / invoiceCount | SUM(invoices.total_amount) / COUNT(invoice.id), gồm UNPAID và PAID đã phát hành, không phải dự toán từ giá hiện tại |
+| paidAmount / paidCount | Tổng tiền / số hóa đơn status=PAID |
+| unpaidAmount / unpaidCount | Tổng tiền / số hóa đơn status=UNPAID |
+| overdueAmount / overdueCount | Tổng tiền / số hóa đơn UNPAID có dueDate trước asOfDate; hạn hôm nay hoặc NULL không quá hạn |
+| collectionRate | paidAmount / totalAmount ×100, HALF_UP 2 chữ số; totalAmount=0 trả "0.00" |
+
+Các Amount và collectionRate là **chuỗi decimal**, các Count là số nguyên. Tiền tổng hợp dùng BigDecimal; tỷ lệ toàn phạm vi tính từ tổng tiền đã thu/tổng phải thu, không lấy trung bình tỷ lệ các đợt. totalAmount=paidAmount+unpaidAmount; overdue là tập con của unpaid, không cộng thêm overdue vào tổng phải thu. Đợt CLOSED vẫn được thống kê.
+
+SQL bắt đầu từ fee_periods LEFT JOIN invoices theo đợt và GROUP BY đợt, không JOIN invoice_items/phiếu thu/giao dịch/thông báo nên mỗi invoice chỉ được cộng một lần. Không tính lại theo đơn giá hoặc diện tích hiện tại. Một aggregate query, không gọi API từng đợt, không lưu cache tổng dư thừa; transaction readOnly. Service kiểm tra lại phiên/quyền quản lý qua AdminWriteGuard, không chỉ dựa vào menu frontend.
+
+**Phân biệt kỳ hóa đơn và dòng tiền:** đây là công nợ theo đợt phát hành dựa trên trạng thái invoice. Không có lọc ngày paid_at, không phải báo cáo tiền thực nhận theo ngày, không cộng giao dịch pending hoặc ngoại lệ đối soát. Phase 12 phải bảo đảm chỉ đánh dấu PAID khi đã xác nhận đủ tiền hợp lệ. Module này không sửa hoặc đối chiếu nghiệp vụ thanh toán/phiếu thu. Hiện chưa có module thanh toán Phase 12 trong mã được rà soát, nên số đã thu chỉ kiểm chứng được ở mức trạng thái PAID; chưa kiểm chứng với phiếu thu, callback hoặc tiền thật. Không tạo bản ghi thanh toán giả để trình diễn số liệu.
+
+Frontend quản lý: `/invoice-statistics`, menu Thống kê thu phí. Service/DTO/repository backend nằm riêng trong `modules.invoice.statistics`; frontend nằm riêng ở `features/invoice-statistics`, Cards/Chart nhận totals qua props để thành viên 3 tái sử dụng. Không thay Dashboard hoặc thống kê cư trú/đóng góp. Chọn thẻ mở /invoices với feePeriodId và status/overdue tương ứng; icon mắt ở bảng mở hóa đơn của từng đợt.
+
+## Task 10 — hợp đồng bàn giao Phase 11 → Phase 12
+
+**Trạng thái:** mã Task 01–09 đã có, Task 10 đã rà soát và sửa lỗi serialization tổng tiền; chưa nghiệm thu end-to-end/UI thật. Không có API thu tiền, QR, phiếu thu hoặc thay đổi trạng thái hóa đơn trong Phase 11. Các mô tả “chưa triển khai” trong mốc Task cũ bên dưới là lịch sử; mục này và hợp đồng Task 07 là hiện hành.
+
+**Sửa hợp đồng tiền:** response `POST /fee-periods/{id}/start` trả `totalAmount` dưới dạng **chuỗi decimal nguyên đồng**, ví dụ `"960000"`, giống các trường tiền ở GET hóa đơn. Trước Task 10 trường này là JSON number và có thể mất chính xác qua JavaScript khi vượt 2^53−1. Java vẫn dùng BigDecimal, công thức/transaction/cutoff không đổi. Frontend đã nhận chuỗi và formatMoney dùng BigInt; không chuyển số tiền sang Number khi tích hợp Phase 12.
+
+| Nguồn Phase 11 | Dữ liệu/hợp đồng cho thành viên 2 |
+| --- | --- |
+| GET /invoices, /invoices/{id}, /invoices/{id}/items | DTO đủ snapshot, status, totalAmount, dueDate, responsibleUserId; ID/decimal dạng chuỗi, issuedAt ISO Instant; không dùng tên hoặc household.user_id hiện tại làm quyền |
+| invoices | total_amount DECIMAL(18,0) dương, chỉ UNPAID/PAID, snapshot/FK hộ/căn/người chịu trách nhiệm bất biến, UNIQUE apartment_id/fee_period_id và invoice_no |
+| invoice_items | area DECIMAL(10,2), unit_price DECIMAL(15,2), amount DECIMAL(18,0); HALF_UP từng dòng tới đồng rồi cộng; tổng và ít nhất một dòng do service phát hành kiểm tra |
+| Khóa/chống trùng | Khóa dòng đợt cho cấu hình/bắt đầu/đóng; MANDATORY phát hành/thông báo; PK kết quả bắt đầu và UNIQUE notification/invoice; chưa có khóa/transaction thu tiền hoặc chống trùng phiếu thu Phase 12 |
+| Cư dân | Backend scope responsible_user_id ở list/count/detail/items; 404 cho ID không tồn tại hoặc ngoài quyền; tài khoản bị khóa/hết phiên 401, không chuyển công nợ sang chủ hộ mới |
+
+**Nguyên tắc thu 100% một lần:** Phase 11 cung cấp tổng phải thu nguyên đồng và UNIQUE(id,total_amount) trên invoices để Phase 12 có thể thêm FK ghép số tiền phiếu thu. Đây là nền dữ liệu, chưa phải cơ chế xác nhận thanh toán. Thành viên 2 cần transaction riêng: xác thực/quyền → khóa current invoice → kiểm tra UNPAID và số tiền thực nhận **bằng toàn bộ total_amount**, không cộng dồn/trả góp → ghi tối đa một phiếu thu hợp lệ bằng UNIQUE invoice_id (và khóa idempotency giao dịch) → đổi PAID cùng transaction. Thất bại phải rollback phiếu thu và trạng thái. Đối chiếu BigDecimal/nguyên đồng ở backend, không tin số tiền hoặc status client gửi. Việc nhận tiền sai/thiếu/thừa/trùng cần ghi nhận để xử lý theo NV12, không tự PAID. Không dùng BillingContext/điều kiện đợt OPEN để thu hóa đơn cũ: CLOSED chỉ chặn phát hành, hóa đơn UNPAID cũ vẫn được tra cứu và nghiệp vụ Phase 12 phải xem xét thu theo đặc tả.
+
+API phụ Phase 12 (QR, trạng thái giao dịch, chứng từ/phiếu thu, xuất/in) phải áp dụng cùng phạm vi hóa đơn trước khi đọc hoặc trả dữ liệu. Payment state chờ/lỗi nằm ở giao dịch, không thêm trạng thái invoice. Chưa chốt kênh/ai thanh toán khi tài khoản chủ hộ cũ bị khóa; không mở quyền cho chủ hộ mới để giải quyết việc đó. Frontend cư dân đã có vị trí `invoice-payment-slot` nhưng không nút hoặc hành vi thanh toán.
+
+**Thời điểm chốt:** vẫn dùng collection_started_at cố định. Khi ngày chuyển hộ/đổi chủ hộ trùng ngày chốt, trả INVOICE_CUTOFF_TIME_AMBIGUOUS và rollback; không suy giờ từ recorded_at, không lấy lại now, không tự áp 00:00 hoặc sửa ngày lịch sử. Đề xuất cần phê duyệt: bổ sung giờ hiệu lực thật và quy tắc biên [từ, đến) có múi giờ, phối hợp module cư trú; chỉ backfill dữ liệu có chứng cứ, dữ liệu chưa đủ tiếp tục chặn. Phương án vận hành tạm là chọn ngày bắt đầu không có biến động sau khi đối chiếu, nếu chủ dự án duyệt; chưa triển khai quy tắc mới.
+
+**DB ứng dụng được kiểm tra chỉ đọc trong Task 10:** `bluemoon` trên MySQL 8.4.13 có V1–V24 thành công, 24 checksum khớp nguồn; không còn lỗi V17 cũ. Mã nguồn hiện yêu cầu V25, DB chưa có `fee_period_start_results`/`payment_notifications`. Còn các bảng `phase11_legacy_*` đã lưu trữ từ lần sửa trước, không phải dữ liệu/runtime Phase 12; migration phiếu thu của thành viên 2 phải kiểm tra cả tên FK hiện có để tránh trùng với archive. Không chạy start API hoặc khởi động app mới vào DB chưa chuẩn bị chỉ để “thử”: startup Flyway có thể tự migrate. Task 10 không start backend, migrate, repair hoặc ghi DB ứng dụng; việc nâng DB cần kế hoạch riêng được chủ dự án cho phép.
+
+**Cần xác nhận trước nghiệm thu:** hiện batch toàn căn trống vẫn có thể trả 0 hóa đơn và ghi mốc bắt đầu/khóa giá; đặc tả diễn đạt “hóa đơn đầu tiên thành công”, nên cần chốt trường hợp này trước nghiệm thu, chưa tự đổi cách xử lý. Đợt legacy đã khóa giá nhưng thiếu mốc chốt/kết quả hoàn tất cần đối chiếu riêng, không dùng bắt đầu lại để suy lịch sử. Thông báo mới là bản ghi IN_APP đã commit, chưa có API/UI hộp thư cư dân. Checklist và các giới hạn còn lại ở docs/TESTING.md.
+
+Task 09 đã nối giao diện RESIDENT `/my-invoices` và `/my-invoices/:id` vào các GET hóa đơn Task 07, dùng session hiện tại và scope responsible_user_id tại backend. Không thay hợp đồng/backend. Cư dân mặc định lọc UNPAID; Tất cả không gửi status. Bộ lọc đợt lấy từ chính các trang hóa đơn đã được giới hạn quyền, không gọi endpoint quản trị đợt thu. Chưa có thanh toán hoặc QR/phiếu thu.
+
+Task 08 đã nối giao diện quản lý ADMIN/STAFF tại `/invoices` và `/invoices/:id` vào các GET Task 07 bên dưới. Không đổi hợp đồng/backend; chưa có giao diện hóa đơn cư dân Task 09 hoặc thao tác thanh toán/phiếu thu/thống kê.
+
+## Task 07 — Tra cứu hóa đơn, P11.05/P11.06 (BE)
+
+Các API chỉ đọc, yêu cầu session hợp lệ, cho ADMIN/STAFF/RESIDENT:
+
+| Method | Path | Kết quả |
+| --- | --- | --- |
+| GET | `/invoices` | PageResponse gồm items/page/size/totalElements/totalPages |
+| GET | `/invoices/{id}` | InvoiceResponse gồm toàn bộ snapshot và items |
+| GET | `/invoices/{id}/items` | Danh sách dòng phí, dùng cùng kiểm tra quyền với chi tiết |
+
+Query danh sách: `q` (tối đa 150 ký tự, tìm không phân biệt hoa thường theo invoiceNo/apartmentCodeSnapshot/payerNameSnapshot, escape `%`, `_`, `!`); `feePeriodId`, `apartmentId`, `householdId` (ID dương); `status=UNPAID|PAID`; `overdue=true|false` (bỏ qua nếu không gửi); `page=0`, `size=20` (1–100); `sort=issuedAt,desc` mặc định. Cho sort theo invoiceNo/issuedAt/totalAmount/status và asc/desc, thêm id làm thứ tự phụ để phân trang ổn định. Các bộ lọc kết hợp AND; tìm q kết hợp OR trên ba trường snapshot/mã hóa đơn.
+
+Mọi InvoiceResponse có `id`, `invoiceNo`, `feePeriodId`, `feePeriodName`, `apartmentId`, `householdId`, `responsibleUserId`, `apartmentCodeSnapshot`, `apartmentAreaSnapshot`, `payerNameSnapshot`, `totalAmount`, `status`, `dueDate`, `overdue`, `issuedBy`, `issuedAt`, `items`. Mỗi item có id/feeTypeId/feeNameSnapshot/unitSnapshot/areaSnapshot/unitPriceSnapshot/amount. ID và các số decimal/tiền là **chuỗi** để không mất độ chính xác khi JavaScript parse JSON. Danh sách cũng trả đủ items. Tên đợt/hạn lấy từ đợt; mã căn/diện tích/tên chủ hộ và tên phí/đơn vị/giá/thành tiền lấy từ snapshot hóa đơn, không lấy nguồn hiện tại.
+
+Chỉ có status UNPAID/PAID. `overdue = status == UNPAID && dueDate != null && dueDate < hôm nay tại Asia/Ho_Chi_Minh`; đúng ngày hạn chưa quá hạn, PAID hoặc thiếu hạn không được coi quá hạn. Cờ này chỉ được suy ra, không lưu hoặc tạo trạng thái OVERDUE; lọc `overdue=false` gồm cả PAID và hóa đơn thiếu hạn.
+
+ADMIN/STAFF thấy mọi hóa đơn trong phạm vi quản lý hiện tại. RESIDENT luôn có điều kiện SQL `responsible_user_id = actor.id`, áp dụng đồng thời với mọi bộ lọc và count. Không dùng tài khoản chủ hộ hiện tại, tên snapshot hay householdId do client gửi để mở rộng quyền. Service kiểm tra lại tài khoản active/auth_version/role, kể cả khi được gọi ngoài HTTP. Chi tiết và API items trả **404 INVOICE_NOT_FOUND** giống ID không tồn tại khi ngoài phạm vi; list ngoài phạm vi trả trang rỗng, không lộ số lượng. Không có API tra cứu người nhận/tài khoản hoặc filter metadata riêng trong Task 07; endpoint phụ tương lai phải tái sử dụng cùng scope.
+
+Transaction readOnly. Repository phân trang invoice và fetch to-one feePeriod, count riêng không join collection; sau đó lấy invoice_items của các ID trong trang bằng một truy vấn batch có scope tài khoản. DTO chỉ đọc ID từ các proxy còn lại. Không fetch collection trong query phân trang, không N+1 theo từng hóa đơn hoặc từng dòng. Trang rỗng không truy vấn items. Không thêm migration, frontend, thanh toán, phiếu thu hoặc thống kê.
+
+Lỗi: 401 thiếu/hết phiên/tài khoản bị khóa hoặc session không còn hợp lệ; 404 hóa đơn không tồn tại/ngoài quyền; 400 ID lọc, status, page/size/sort hoặc kiểu query không hợp lệ. Các GET dùng cookie session, không yêu cầu CSRF; không thêm API ghi hóa đơn.
+
+Task 06 đã nối frontend danh sách/chi tiết đợt thu vào API Bắt đầu thu phí bên dưới, dùng session/CSRF hiện có. Task 07 bổ sung API tra cứu hóa đơn như trên; frontend hóa đơn và thông báo cư dân chưa triển khai.
+
+## Task 05 — Bắt đầu thu phí (BE)
+
+`POST /api/fee-periods/{id}/start` — ADMIN/STAFF có phiên hợp lệ, bắt buộc CSRF như các API ghi hiện tại. Body bỏ trống hoặc `{}`; từ chối trường lạ, không nhận cutoff, đơn giá hay tài khoản chịu phí từ client. Trả HTTP 200:
+
+```json
+{
+  "periodId": "123",
+  "collectionStartedAt": "2026-12-04T03:00:00.123456Z",
+  "invoiceCount": 1,
+  "skippedApartmentCount": 1,
+  "totalAmount": "960000"
+}
+```
+
+Số liệu là kết quả toàn bộ lần bắt đầu thành công đầu tiên, không phải số mới tạo của request retry. `skippedApartmentCount` đếm căn không có hộ tại thời điểm chốt trong danh sách căn của batch; tổng tiền cộng hóa đơn của batch. Kết quả được lưu bất biến trong `fee_period_start_results`, retry trả cùng kết quả dù sau đó thêm căn hoặc đổi chủ hộ. Đợt CLOSED vẫn bị từ chối khi retry. Không có API phát hành độc lập.
+
+`FeePeriodCollectionService.start` mở transaction ghi, gọi `FeePeriodTimingService.requireReady` (MANDATORY) để kiểm tra quyền/OPEN/ngày và giữ khóa dòng đợt. Nếu chưa có kết quả hoàn tất, gọi lại nguyên service Task 04 `InvoiceIssuanceService.issuePeriod` (MANDATORY): BillingContext kiểm tra đủ SERVICE/MANAGEMENT, khóa giá/cấu hình, ghi mốc bắt đầu một lần, dùng mốc này làm cutoff và phát hành nguyên tử. Không sửa cách tính tiền, resolver hoặc quy tắc DATE cùng ngày chốt.
+
+Mỗi hóa đơn có đúng một thông báo IN_APP trong `payment_notifications`, chứa recipient_user_id lấy từ responsible_user_id của hóa đơn, tên đợt, mã hóa đơn, số tiền, hạn thanh toán và nội dung hiển thị. Không suy người nhận từ hộ/chủ hộ hiện tại. `PaymentNotificationService.record` là MANDATORY, ghi cùng datasource/transaction với JPA. Thông báo là bản ghi IN_APP đã commit, không có email, push, scheduler hay lời gọi mạng trong transaction. Chưa có API đọc thông báo hoặc frontend ở Task 05.
+
+Khóa đợt dùng chung với thêm/xóa khoản phí, sửa giá, metadata, thời gian và đóng đợt. Khóa giữ đến commit; concurrent start trả một kết quả, UNIQUE hóa đơn/căn/đợt, UNIQUE notification/invoice và PRIMARY KEY kết quả/đợt bảo vệ tại DB. Không upsert hoặc nuốt lỗi ghi. Nếu phát hành hoặc ghi thông báo/kết quả lỗi, rollback toàn bộ hóa đơn, dòng phí, thông báo, pricing_locked_at và collection_started_at. JDBC lưu/đọc DATETIME theo UTC tường minh, khớp JPA; response Instant không đổi khi retry.
+
+Sau bắt đầu, không sửa khoản phí/giá/metadata hoặc hạn thanh toán; vẫn dùng API thời gian hiện có để sửa expectedEndDate khi OPEN. Mã lỗi: 401 UNAUTHENTICATED; 403 FORBIDDEN/CSRF_INVALID; 400 body không hợp lệ; 404 FEE_PERIOD_NOT_FOUND; 422 FEE_PERIOD_PRICING_EMPTY/FEE_PERIOD_PRICING_INCOMPLETE; 409 FEE_PERIOD_CLOSED và các lỗi dữ liệu/snapshot/resolver Task 02–04, gồm INVOICE_CUTOFF_TIME_AMBIGUOUS. Lỗi constraint trả 409 DATA_CONFLICT theo handler hiện có.
+
+## Task 04 — phát hành hóa đơn nội bộ
+
+- `InvoiceIssuanceService.issueApartment(actor, periodId, apartmentId)` trả `Optional<Invoice>`, rỗng nếu căn trống tại cutoff. `issuePeriod(actor, periodId)` trả danh sách gồm cả hóa đơn đã tồn tại. Không thêm endpoint.
+- Cả hai dùng `MANDATORY`: caller nghiệp vụ mở transaction ghi và gọi qua Spring bean. Luôn gọi `FeePeriodBillingContextService.forIssuance` để kiểm tra quyền ADMIN/STAFF, OPEN, ngày hợp lệ, đủ SERVICE/MANAGEMENT và lấy khóa đợt/giá hiện có. Cutoff chỉ lấy từ `timing.actualStartedAt`, không nhận thời điểm tùy ý hoặc lấy now làm cutoff khi retry.
+- Tái sử dụng resolver qua `InvoiceCalculationService.calculateForIssuance`, dùng chung công thức/snapshot Task 03. Đường tính khi phát hành đọc danh sách giá bằng current locking read để không bỏ sót dòng do snapshot MySQL REPEATABLE READ cũ.
+- Giữ khóa đợt đến commit/rollback để tuần tự hóa phát hành từng căn/cả đợt, kể cả khác người gọi. `findExistingForIssuance` đọc có khóa; hóa đơn tồn tại được trả nguyên trạng trước khi chạy resolver/tính toán. UNIQUE căn/đợt và mã hóa đơn V24 bảo vệ ở DB; không upsert/ghi đè hoặc nuốt lỗi trùng.
+- Lưu snapshot, hộ/tài khoản lịch sử, người/thời điểm phát hành (microsecond), UNPAID và chi tiết. Mã `INV-<UUID>` dài 40 ký tự. Kiểm tra ít nhất một dòng và tổng bằng tổng dòng; flush trong boundary để phát hiện lỗi DB. Một transaction bao trùm cả batch, khóa giá và mốc bắt đầu; không commit riêng từng căn.
+- Giữ nguyên `INVOICE_CUTOFF_TIME_AMBIGUOUS`. Task 04 chỉ cung cấp service nội bộ; Task 05 đã nối API Bắt đầu thu phí/thông báo như mô tả trên. UI dành cho Task 06; không có scheduler.
+
+Prefix `/api`; JSON UTF-8. Đã triển khai danh mục phí, đợt thu phí/đơn giá, thời gian độc lập, API bắt đầu thu/phát hành/thông báo IN_APP ở Task 05 (**V25**), frontend bắt đầu thu ở Task 06 và API tra cứu hóa đơn ở Task 07. Settings/chốt lịch đã gỡ khỏi nghiệp vụ; dữ liệu cũ chỉ lưu trữ. [Spec](../BlueMoon_v1.0_Codex_Spec.md) mô tả đích v1.0. Chưa có frontend hóa đơn, API thông báo cư dân, QR, thanh toán hoặc đóng góp.
+
+Mốc lịch sử P11.01 bổ sung schema V24/B24, entity/repository invoices/invoice_items chỉ ở tầng lưu trữ. Task 02–04 bổ sung resolver, tính tiền và phát hành; Task 05 nối API bắt đầu thu; Task 07 bổ sung tra cứu/phân quyền hóa đơn. Chưa có frontend hóa đơn hoặc API thanh toán/phiếu thu.
+
+P11.04 bổ sung service nội bộ `InvoiceResponsibilityService.resolve(actor,apartmentId,cutoff)` chỉ ADMIN/STAFF; cutoff là Instant bắt đầu thu thực tế đã cố định. Trả Optional<InvoiceResponsibility> gồm apartmentId/householdId/responsibleUserId/representativeResidentId/cutoff, rỗng khi căn trống. Không có endpoint mới, không phát hành hoặc cập nhật invoice. Lỗi 409: INVOICE_RESIDENCE_OVERLAP, INVOICE_CUTOFF_TIME_AMBIGUOUS, INVOICE_RESPONSIBILITY_HISTORY_MISSING/INVALID; không chọn thay thế khi dữ liệu thiếu/không nhất quán. Tài khoản chịu phí bị khóa vẫn được giữ, chỉ tài khoản người gọi phải có phiên/quyền quản lý hợp lệ.
 
 ## Đợt thu phí và đơn giá — Phase 10 (V22)
+
+P11.02 cung cấp `InvoiceCalculationService.calculate(actor, periodId, apartmentId, cutoff)` cho backend. Service trả snapshot bất biến trong bộ nhớ dựa trên định danh đã xác định bởi P11.04. Tên chủ hộ lấy từ hồ sơ của nhân khẩu được chọn, kể cả khi chủ hộ hiện tại là người khác. Mỗi dòng BY_AREA với đơn vị `VND/M2/MONTH` nhân diện tích với đơn giá và làm tròn `HALF_UP` đến nguyên đồng. Tổng bằng tổng các dòng sau làm tròn. Kết quả chỉ dùng nội bộ, chưa có endpoint hoặc lưu hóa đơn.
 
 Frontend giữ `/fee-periods` và `/fee-periods/:id`, chỉ ADMIN/STAFF. UI dùng thuật ngữ Đợt thu phí, nhập giá kiểu Việt Nam (5.000 hoặc 5.000,50), gửi unitPrice dưới dạng chuỗi canonical 5000.00/5000.50, không tính tiền bằng Number. Không có nút bắt đầu hoặc khóa/mở khóa giá thủ công. Chi tiết/quay lại giữ bộ lọc/trang.
 
@@ -20,6 +133,7 @@ Chỉ ADMIN/STAFF cho mọi `/fee-periods` và `/fee-periods/**`, kể cả GET.
 | PUT | `/fee-periods/{id}/items/{feeTypeId}` | `{unitPrice}`; không thay loại phí, đơn vị hoặc kỳ |
 | DELETE | `/fee-periods/{id}/items/{feeTypeId}` | 204; chỉ trước bắt đầu, đánh dấu không áp dụng trong bản cấu hình, không xóa danh mục |
 | POST | `/fee-periods/{id}/close` | Không body hoặc `{}`; chỉ đợt đang thu mới kết thúc, đợt chưa bắt đầu trả 409 FEE_PERIOD_NOT_STARTED; CLOSED gọi lại không đổi closedAt |
+| POST | `/fee-periods/{id}/start` | Không body hoặc `{}`; ADMIN/STAFF + CSRF; 200 kết quả batch đầu tiên, khóa cấu hình/phát hành/thông báo IN_APP nguyên tử; retry không tạo trùng |
 
 Validation và hợp đồng:
 
@@ -251,7 +365,7 @@ Loại biến động hỗ trợ trong schema `residence_events`: `MOVE_IN`, `MO
 - PUT cùng URL: `{expectedRevision,expectedEndDate,dueDate?,reason?}`. Trước bắt đầu được sửa cả hai; sau bắt đầu chỉ sửa end, body thay due bị 409 FEE_PERIOD_DEADLINE_LOCKED. Bỏ due trong body thì giữ hạn hiện có. End không trước due hoặc ngày thực tế bắt đầu theo giờ Việt Nam; reason tùy chọn tối đa 500. Revision cũ 409, CLOSED 409, cùng dữ liệu no-op. ADMIN/STAFF, CSRF bắt buộc; RESIDENT 403.
 - GET `/{id}/timing/history?page=0&size=10`: PageResponse, tối đa 100/trang, id giảm dần; có ngày kết thúc cũ/mới, previousDueDate/newDueDate, actor/name/time/reason. Mốc hạn của audit cũ không biết thì null. Endpoint chỉ đọc, không sửa/xóa lịch sử.
 - **Đã gỡ** `/api/billing-settings` và `/api/fee-periods/{id}/schedule` (GET/POST); không còn nghiệp vụ chốt/preview/Settings chung. Bảng lịch cũ chỉ lưu trữ; không có entity/service/controller vận hành chúng. Không có API bắt đầu/phát hành/thanh toán ở Phase 10.
-- `FeePeriodBillingContextService.forIssuance` là boundary MANDATORY chuẩn bị cho Phase 11, trả timing độc lập và pricing; đòi OPEN, hai ngày hợp lệ, đủ hai loại phí. Caller Phase 11 phải lưu hóa đơn/nghĩa vụ cùng transaction; thất bại rollback cả giá khóa và bắt đầu thực tế. Chưa kết nối HTTP hoặc scheduler, không có lịch nhắc/ngày đến thu/chờ trong hợp đồng này.
+- `FeePeriodBillingContextService.forIssuance` là boundary MANDATORY trả timing độc lập và pricing; đòi OPEN, hai ngày hợp lệ, đủ hai loại phí. Task 05 đã kết nối qua API bắt đầu thu và service phát hành Task 04; hóa đơn/thông báo/kết quả cùng transaction, thất bại rollback cả giá khóa và bắt đầu thực tế. Không có scheduler, lịch nhắc/ngày đến thu/chờ trong hợp đồng này.
 - V22 copy hạn có thật từ snapshot cũ, không sửa expected_end_date/start/close/giá hoặc audit cũ. Legacy thiếu hạn: pending được nhập rõ ràng, active cần đối chiếu; không tự gia hạn khi chưa có nghiệp vụ đồng bộ hóa đơn. Ngày kết thúc chỉ là mốc quản lý, không tự CLOSED. Công nợ/hóa đơn cũ vẫn được thanh toán sau kết thúc theo Phase 11/12.
 
 # Quy tắc mật khẩu

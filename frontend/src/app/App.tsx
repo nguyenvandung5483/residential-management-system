@@ -28,6 +28,11 @@ import { ResidenceEventsPage } from '../features/residents/pages/ResidenceEvents
 
 const FeePeriodsPage = lazy(() => import('../features/fees/pages/FeePeriodsPage').then(module => ({ default: module.FeePeriodsPage })))
 const FeePeriodDetailPage = lazy(() => import('../features/fees/pages/FeePeriodDetailPage').then(module => ({ default: module.FeePeriodDetailPage })))
+const InvoicesPage = lazy(() => import('../features/invoices/pages/InvoicesPage').then(module => ({ default: module.InvoicesPage })))
+const InvoiceDetailPage = lazy(() => import('../features/invoices/pages/InvoiceDetailPage').then(module => ({ default: module.InvoiceDetailPage })))
+const MyInvoicesPage = lazy(() => import('../features/invoices/pages/MyInvoicesPage').then(module => ({ default: module.MyInvoicesPage })))
+const MyInvoiceDetailPage = lazy(() => import('../features/invoices/pages/InvoiceDetailPage').then(module => ({ default: module.MyInvoiceDetailPage })))
+const InvoiceStatisticsPage = lazy(() => import('../features/invoice-statistics/InvoiceStatisticsPage').then(module => ({ default: module.InvoiceStatisticsPage })))
 
 type Health = {
   status: string
@@ -60,6 +65,8 @@ export function App() {
         <Route element={<ProtectedRoute roles={['RESIDENT']} />}>
           <Route path="/my-household" element={<OwnHouseholdPage />} />
           <Route path="/my-requests" element={<MyRequestsPage />} />
+          <Route path="/my-invoices" element={<Suspense fallback={<PageState kind="loading" title="Đang tải hóa đơn…" />}><MyInvoicesPage /></Suspense>} />
+          <Route path="/my-invoices/:id" element={<Suspense fallback={<PageState kind="loading" title="Đang tải hóa đơn…" />}><MyInvoiceDetailPage /></Suspense>} />
         </Route>
         <Route element={<ProtectedRoute roles={['ADMIN', 'STAFF']} />}>
           <Route path="/households" element={<HouseholdsPage />} />
@@ -68,6 +75,9 @@ export function App() {
           <Route path="/residence-registrations" element={<ResidenceRegistrationsPage />} />
           <Route path="/residence-events" element={<ResidenceEventsPage />} />
           <Route path="/fee-types" element={<FeeTypesPage />} />
+          <Route path="/invoice-statistics" element={<Suspense fallback={<PageState kind="loading" title="Đang tải thống kê…" />}><InvoiceStatisticsPage /></Suspense>} />
+          <Route path="/invoices" element={<Suspense fallback={<PageState kind="loading" title="Đang tải hóa đơn…" />}><InvoicesPage /></Suspense>} />
+          <Route path="/invoices/:id" element={<Suspense fallback={<PageState kind="loading" title="Đang tải hóa đơn…" />}><InvoiceDetailPage /></Suspense>} />
           <Route path="/fee-periods" element={<Suspense fallback={<PageState kind="loading" title="Đang tải đợt thu phí…" />}><FeePeriodsPage /></Suspense>} />
           <Route path="/fee-periods/:id" element={<Suspense fallback={<PageState kind="loading" title="Đang tải đợt thu phí…" />}><FeePeriodDetailPage /></Suspense>} />
           <Route path="/residents/:id" element={<ResidentDetailPage />} />

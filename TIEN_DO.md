@@ -1,8 +1,35 @@
 # Tiến độ và phân chia công việc BlueMoon v1.0
 
-Cập nhật: **03/12/2026**. Đây là **file duy nhất theo dõi tiến độ, phase và phân công**. Nghiệp vụ theo [spec](BlueMoon_v1.0_Codex_Spec.md); API theo [docs/API.md](docs/API.md); bằng chứng kiểm thử theo [docs/TESTING.md](docs/TESTING.md). Không tạo lại checklist phase trong các file đó.
+**Task 11 — thống kê hóa đơn P15.02, thành viên 1 (04/12/2026):** Đã thêm GET /api/invoice-statistics (feePeriodId tùy chọn) cho ADMIN/STAFF, tổng tiền/count phải thu/đã thu/chưa thu/quá hạn và tỷ lệ thu từ invoice thật theo đợt hoặc tất cả. SUM tại invoice, không JOIN items/giao dịch gây nhân tiền; không tính lại giá, không bảng thống kê mới. UI /invoice-statistics có 4 thẻ, biểu đồ so sánh/tỷ lệ, bộ lọc, bảng đợt và link tra cứu hóa đơn; component/service/DTO riêng để thành viên 3 tích hợp, không sửa Dashboard/cư trú/đóng góp hoặc thanh toán thành viên 2. Backend compile/frontend build qua; 3/3 test thiết yếu tổng hợp/phân quyền trên DB thử qua, không chạy suite cũ/full test/verify. Build vẫn warning bundle chính >500 kB. Đã thu dựa trên PAID, chưa kiểm chứng phiếu thu/callback/tiền thật Phase 12; không tạo thanh toán giả trong ứng dụng, chưa nghiệm thu UI thực tế. Checklist tại docs/TESTING.md. Không tự migrate/repair DB ứng dụng, không commit/push; dừng Task 11.
+
+**Task 10 — rà soát/bàn giao Phase 11 (04/12/2026):** Đã rà soát mã Task 01–09 và hợp đồng NV11/NV12, giữ nguyên công thức HALF_UP/tổng dòng, snapshot, cutoff, scope responsible_user_id và khóa/transaction hiện có. Sửa lỗi duy nhất trong runtime: totalAmount response bắt đầu thu chuyển JSON number → decimal string để tránh mất chính xác VND ở JavaScript; đồng bộ type/fixture. Backend compile, frontend build và 2/2 test serialization riêng qua; không full test/verify hoặc chạy lại suite cũ, không nghiệm thu browser/E2E. DB ứng dụng kiểm tra SELECT: V1–V24 thành công, 24 checksum khớp, còn thiếu V25/start result/notification; không còn lỗi V17 trước đây, không tự migrate/repair/start backend. API.md đã có hợp đồng bàn giao thành viên 2: thu 100% một lần, khóa invoice, amount bằng total, UNIQUE phiếu thu/invoice và PAID nguyên tử là trách nhiệm Phase 12, chưa triển khai thay. TESTING.md có dữ liệu chuẩn bị và checklist toàn luồng. Còn ngày chốt mơ hồ, cần chốt start khi toàn căn trống/legacy thiếu cutoff, thu invoice chủ hộ cũ bị khóa; chưa UI hộp thư/đo tải, warning bundle >500 kB. **Chỉ sẵn sàng bàn giao có điều kiện; chưa nghiệm thu hoặc đánh dấu hoàn thành Phase 11.** Dừng Task 10, chưa Task 11, không commit/push.
+
+**Task 09 — hóa đơn RESIDENT (04/12/2026):** Đã thêm `/my-invoices` và `/my-invoices/:id`, menu Hóa đơn của tôi chỉ RESIDENT. Danh sách thẻ responsive gọi GET /invoices theo scope backend responsible_user_id; mặc định UNPAID, có Tất cả/PAID, tìm kiếm/lọc đợt/phân trang và giữ query khi quay lại. Đợt thu lấy từ toàn bộ các trang hóa đơn của chính tài khoản, không gọi API quản trị /fee-periods. Dùng lại badge/định dạng và chi tiết snapshot Task 08; xử lý URL ngoài quyền bằng lỗi 403/404 từ backend, xóa state bằng remount theo tài khoản khi đổi phiên. Có vị trí code cho Phase 12 nhưng chưa nút/thao tác thanh toán. Chỉ chạy frontend build TypeScript + Vite: qua; còn warning bundle chính >500 kB. Không lint/test tự động/browser/full test/backend/verify, không đổi backend, không migrate/repair DB ứng dụng hoặc commit/push. Chờ chủ dự án kiểm tra thủ công theo docs/TESTING.md, chưa đánh dấu nghiệm thu toàn bộ P11.05/P11.06. Dừng Task 09, không chuyển Task 10.
+
+**Task 08 — giao diện quản lý hóa đơn ADMIN/STAFF (04/12/2026):** Đã thêm `/invoices` và `/invoices/:id` trong route quản lý, mục Hóa đơn trên sidebar. Danh sách gọi API Task 07, tìm mã hóa đơn/mã căn/tên chủ hộ snapshot, lọc đợt/trạng thái/quá hạn, phân trang và giữ query khi xem chi tiết/quay lại. Chi tiết dùng toàn bộ snapshot hóa đơn/dòng phí; đơn giá kèm đơn vị, diện tích làm số lượng, tổng VND nổi bật. Badge Chưa thanh toán/Đã thanh toán/Quá hạn dùng status và overdue từ backend, không tạo status mới. Có tải/trống/lỗi/thử lại, icon thao tác có tooltip; không có tạo/sửa/xóa/phát hành/thanh toán/thống kê. Chỉ chạy frontend build (TypeScript + Vite), qua; còn warning bundle chính >500 kB. Không chạy lint/test tự động/backend/verify hoặc kiểm thử trình duyệt; chủ dự án kiểm tra thủ công theo docs/TESTING.md. Không sửa backend hoặc DB, không giao diện cư dân Task 09, không commit/push; dừng Task 08.
+
+**Task 07 — API tra cứu/phân quyền hóa đơn, P11.05/P11.06 BE (04/12/2026):** Đã thêm GET /api/invoices, /{id}, /{id}/items; tìm trên mã hóa đơn/mã căn snapshot/tên chủ hộ snapshot; lọc đợt/căn/hộ/status/quá hạn và phân trang ổn định. DTO đủ snapshot/chi tiết, decimal dạng chuỗi; chỉ UNPAID/PAID, quá hạn suy từ hạn và ngày Việt Nam. RESIDENT bị giới hạn responsible_user_id tại SQL, kể cả count/detail/items; chủ hộ mới cùng hộ/căn không thấy hóa đơn cũ. Batch items sau phân trang, không collection fetch/N+1. Compile qua và 6/6 ca phân quyền thiết yếu Task 07 qua trên schema MySQL thử riêng; không chạy test cũ/full test/verify. Chức năng thông thường chưa chạy tự động, checklist tại docs/TESTING.md để chủ dự án kiểm tra sau Task 08–09. Không frontend/thanh toán/phiếu thu/thống kê, không migrate/repair DB ứng dụng hoặc commit/push; dừng Task 07. P11.05/P11.06 còn phần frontend/nghiệm thu thủ công nên chưa đánh dấu hoàn thành toàn bộ.
+
+**Task 06 — Bắt đầu thu phí frontend (04/12/2026):** Đã tích hợp bắt đầu tại danh sách/chi tiết, CSRF, xác nhận hậu quả và chống gửi lặp. Kết quả lấy từ response; GET tải lại trạng thái/thời điểm, khóa phí/giá có icon và tooltip; vẫn sửa expectedEndDate khi OPEN. Lỗi API/mất phản hồi không báo thành công giả. Lint/typecheck/build qua (còn warning bundle >500 kB), 10/10 test đơn giá/định dạng và 36/36 kiểm tra Chrome với API giả lập qua ở 1440/768/390px. Chưa chạy E2E API/DB thật; không sửa backend, không chạy backend/MySQL/migration/full test hoặc migrate/repair DB ứng dụng. Hướng dẫn kiểm tra thủ công tại docs/TESTING.md. Dừng Task 06, không Task 07, không commit/push.
+
+**Task 05 — tích hợp Bắt đầu thu phí BE, P11.03/P11.07 (04/12/2026):** Đã xác minh Task 04 bằng 8/8 test trước khi tích hợp. Thêm POST /api/fee-periods/{id}/start cho ADMIN/STAFF có CSRF; transaction ngoài gọi service phát hành MANDATORY, ghi thông báo IN_APP đúng responsible_user_id và lưu kết quả bắt đầu bất biến. V25/B25 thêm bảng kết quả/thông báo, giữ B24. Retry/đồng thời không đổi cutoff hoặc tạo trùng; rollback toàn bộ khi lỗi, cấu hình giá bị khóa còn expectedEndDate vẫn sửa được khi OPEN. 80/80 test MySQL riêng qua, gồm nâng cấp/baseline và hồi quy Task 01–04. Chi tiết tại docs/API.md và docs/TESTING.md. Phạm vi BE Task 05 đã triển khai; chưa đánh dấu nghiệm thu toàn bộ P11.03/P11.07, chưa làm Task 06/frontend, thanh toán, scheduler hoặc nhắc phí; không xử lý DB ứng dụng trong task này, không commit/push.
+
+**Task 04 — một phần P11.03/P11.07 (04/12/2026):** Đã thêm service nội bộ phát hành từng căn/cả đợt, MANDATORY, dùng BillingContext/khóa đợt hiện có. Tái sử dụng resolver/tính toán, cutoff cố định, lưu snapshot và UNPAID; retry giữ hóa đơn cũ, batch rollback nguyên tử. 50/50 test MySQL qua, gồm 8 ca phát hành; bằng chứng tại docs/TESTING.md. Chưa thêm endpoint, thông báo, UI, scheduler hoặc thanh toán; chưa đánh dấu hoàn thành toàn bộ P11.03/P11.07. DB ứng dụng lệch migration vẫn chưa xử lý. Dừng tại Task 04, không commit/push.
+
+
+Cập nhật: **04/12/2026**. Đây là **file duy nhất theo dõi tiến độ, phase và phân công**. Nghiệp vụ theo [spec](BlueMoon_v1.0_Codex_Spec.md); API theo [docs/API.md](docs/API.md); bằng chứng kiểm thử theo [docs/TESTING.md](docs/TESTING.md). Không tạo lại checklist phase trong các file đó.
 
 ## 1. Hiện đang ở đâu?
+
+Hiện tại: đã triển khai phạm vi mã Task 01–09, rà soát Task 10 và bổ sung thống kê hóa đơn P15.02 ở Task 11; chưa nghiệm thu hoàn tất Phase 11 hoặc báo cáo P15.02 trên trình duyệt. Các điểm chặn bàn giao Phase 11 ở mục Task 10; giới hạn số liệu PAID/Phase 12 và kiểm tra Task 11 ở đầu file. Chưa triển khai nghiệp vụ Phase 12 thay thành viên 2.
+
+### Các mốc trước — lịch sử, không phải trạng thái hiện tại
+
+**Task 02 — P11.04 (03/12/2026):** service nội bộ xác định hộ/tài khoản chủ hộ theo Instant bắt đầu thu được truyền vào; dùng lịch sử hộ và snapshot tiếp nhận/đổi chủ hộ hiện có. Căn trống trả rỗng, chọn hộ tại mốc chốt trong tháng, không chia ngày hoặc phát sinh bổ sung cho hộ đến sau. Không lọc bỏ tài khoản chịu phí bị khóa, không sửa invoice/công nợ. DATE không đủ phân biệt thay đổi trong ngày chốt thì báo lỗi đối chiếu; không lấy recorded_at làm giờ hiệu lực. Không thêm migration/API/UI hoặc logic tính tiền/phát hành/thanh toán; P11.02/P11.03 và task tiếp theo vẫn chưa làm. DB ứng dụng lệch history tiếp tục không xử lý.
+
+Mốc Task 01 trước đó:
+
+**Phase 11 — chỉ P11.01 (03/12/2026):** V24/B24 tạo cấu trúc invoices/invoice_items, snapshot và liên kết hộ/căn/tài khoản chịu trách nhiệm lịch sử; entity/repository lưu tiền BigDecimal. Không có API/service tính tiền, phát hành, bắt đầu thu, thanh toán hoặc UI hóa đơn. Giữ nguyên migration V1–V23 và snapshot B23, kiểm thử trên DB MySQL riêng; chưa nâng DB ứng dụng hoặc xử lý history V17 cư trú cũ. Các task P11.02 trở đi tiếp tục chưa thực hiện; snapshot ở P11.01 chỉ là trường lưu trữ.
 
 **Hợp nhất Phase 8 và billing (03/12/2026):** giữ cả đăng ký/biến động cư trú và danh mục/đợt thu phí, sidebar bốn nhóm có các chức năng của hai nhánh. Xử lý trùng V17: migration cư trú chuyển nguyên nội dung sang V23, billing V17–V22 giữ nguyên; schema chung B23 và snapshot billing B22. Database Phase 8 đã áp V17/B17 cũ cần đối chiếu riêng trước nâng cấp, không tự repair/reset. Xem database/README.md và kết quả kiểm thử hợp nhất ở docs/TESTING.md.
 
@@ -155,11 +182,11 @@ Giữ khung **16 phase** để tiếp nối cách gọi trước đây. Trạng 
 | 8 | Yêu cầu, đăng ký và lịch sử cư trú | Có UPDATE_RESIDENT; còn phần lớn nghiệp vụ | 7 |
 | 9 | Danh mục khoản phí | P09.01–P09.04 đã triển khai/kiểm tra; chờ nghiệm thu tổng thể | 70 E2E API thật, 38 backend regression, build/lint qua; verify chung còn lỗi cư trú V16 |
 | 10 | Đợt thu, giá và thời gian độc lập | Hoàn thành P10.01–P10.06 trong phạm vi V22; migration/UI kiểm tra trên DB thử riêng | Chưa nâng DB ứng dụng đang lỗi V17; không triển khai Phase 11 |
-| 11 | Phát hành và tra cứu hóa đơn | Chưa triển khai | 6–7, 9–10 |
+| 11 | Phát hành và tra cứu hóa đơn | Mã Task 01–09 và rà soát Task 10 đã có; chờ DB V25, quyết định còn mở và nghiệm thu E2E/UI; chưa thanh toán hoặc nghiệm thu toàn Phase | 6–7, 9–10 |
 | 12 | Thu tiền mặt, QR và đối soát | Chưa triển khai | 11; thiết kế phiếu thu dùng chung |
 | 13 | Đóng góp tự nguyện | Chưa triển khai | 7; hợp đồng phiếu thu của 12 |
 | 14 | Lịch sử và chứng từ phiếu thu | Chưa triển khai | 12–13 |
-| 15 | Thống kê và dashboard | Dashboard hiện chỉ là nền tảng; chưa có báo cáo nghiệp vụ | 8, 11–14 |
+| 15 | Thống kê và dashboard | Task 11 đã có báo cáo hóa đơn P15.02 riêng; Dashboard giữ nguyên, chờ nghiệm thu UI/đối chiếu Phase 12 | 8, 11–14 |
 | 16 | Nghiệm thu, hoàn thiện và triển khai | Chưa nghiệm thu toàn bộ | Tất cả phase trước |
 
 Phase 5–7 thuộc cùng một đợt chuyển đổi: làm P07.01 trước, sau đó tách nhánh quyền/căn hộ/hộ theo hợp đồng đã chốt. Không cần chờ đóng cả Phase 6 mới làm P07.02; chỉ đóng các phase sau khi tích hợp phần phụ thuộc và kiểm thử hồi quy.
@@ -384,10 +411,10 @@ Xong khi: mỗi đợt tự quản lý hạn/kết thúc, trạng thái và cấ
 
 ### Phase 11 — Hóa đơn
 
-- [ ] **P11.01 — DB/BE:** invoices/invoice_items, unique căn hộ/kỳ, liên kết hộ lịch sử và tài khoản chủ hộ chịu trách nhiệm.
-- [ ] **P11.02 — BE:** Snapshot mã/diện tích căn hộ, tên chủ hộ, tên phí/đơn giá; BigDecimal và làm tròn VND nguyên đồng thống nhất.
+- [x] **P11.01 — DB/BE:** V24/B24, invoices/invoice_items và entity/repository; UNIQUE căn hộ/đợt, mã hóa đơn và loại phí/hóa đơn; FK ghép hộ/căn, FK tài khoản chịu trách nhiệm/người phát hành/đợt/loại phí, RESTRICT. Snapshot cần cho P11.02 đã có cột; DECIMAL/BigDecimal, UNPAID/PAID, CHECK dương/công thức dòng, index tra cứu. Migration nâng V23 và baseline B24 mới, ràng buộc/JPA kiểm thử trên MySQL; chưa có logic tài chính/API/UI. Kết quả và giới hạn ở docs/TESTING.md, dừng tại Task 01.
+- [x] **P11.02 — BE (Task 03):** Service nội bộ dựng snapshot trong bộ nhớ từ giá áp dụng của đợt, căn hộ và người chịu trách nhiệm P11.04. Dùng BigDecimal, làm tròn HALF_UP đến nguyên đồng từng dòng rồi cộng tổng. Kiểm tra giới hạn V24. Chưa phát hành hoặc lưu hóa đơn.
 - [ ] **P11.03 — BE:** Bổ sung thao tác **Bắt đầu thu phí** thật: kiểm tra đủ SERVICE/MANAGEMENT, dùng boundary MANDATORY khóa cấu hình/giá, ghi collection_started_at một lần, phát hành từng căn/hàng loạt nguyên tử và gửi thông báo đến tài khoản chủ hộ chịu trách nhiệm. Rollback nếu thất bại, chống trùng khi retry/đồng thời, không phát hành vào CLOSED; vẫn cho sửa ngày kết thúc dự kiến khi OPEN. Phase 10 không có thao tác bắt đầu thật.
-- [ ] **P11.04 — BE:** Chọn hộ chịu trách nhiệm theo thời điểm chốt được xác nhận; xử lý hai hộ cùng tháng theo một hóa đơn/căn/kỳ, không tự chia theo ngày.
+- [x] **P11.04 — BE (Task 02):** InvoiceResponsibilityService dùng mốc bắt đầu thu thực tế do caller truyền, lịch sử hộ và chuỗi snapshot tài khoản HEAD để trả DTO bất biến hoặc rỗng nếu căn trống. Hộ cũ/chủ hộ cũ vẫn chịu trách nhiệm khi chuyển đi/đổi chủ hộ/khóa tài khoản; không chỉnh invoice. Chặn chồng lấn, đứt chuỗi, thiếu tài khoản/snapshot, sai ngữ cảnh và giao ngày không có giờ hiệu lực. Không tự chọn hộ thay thế, không chia theo ngày, không phát hành bổ sung. Kiểm thử MySQL theo docs/TESTING.md; không coi là hoàn thành P11.02/P11.03.
 - [ ] **P11.05 — BE/FE:** Danh sách/chi tiết, lọc kỳ/căn/hộ/trạng thái, hiển thị quá hạn suy ra từ UNPAID và hạn thanh toán; không thêm trạng thái hóa đơn ngoài UNPAID/PAID.
 - [ ] **P11.06 — BE/FE:** RESIDENT chỉ xem hóa đơn gắn với mình; chủ hộ mới không xem hóa đơn chủ hộ cũ dù cùng ID hộ; bảo vệ cả chi tiết/chứng từ/API phụ.
 - [ ] **P11.07 — BE:** Tích hợp thao tác bắt đầu/phát hành có kiểm soát theo đợt và chống trùng khi chạy lại. Không còn ngày kế hoạch hoặc scheduler phụ thuộc Settings; chưa triển khai trong Phase 10.
@@ -432,7 +459,7 @@ Xong khi: mọi khoản thu thành công có chứng từ tra cứu được và
 ### Phase 15 — Thống kê và dashboard
 
 - [x] **P15.01 — FE:** Có trang dashboard nền tảng; chưa có số liệu nghiệp vụ đầy đủ.
-- [ ] **P15.02 — BE/FE:** Báo cáo kỳ hóa đơn: phải thu/đã thu/chưa thu, số hóa đơn và tỷ lệ thu; phân biệt với dòng tiền theo ngày thu.
+- [ ] **P15.02 — BE/FE (Task 11 đã triển khai, chờ nghiệm thu):** Báo cáo kỳ hóa đơn phải thu/đã thu/chưa thu/quá hạn, số hóa đơn và tỷ lệ thu; API/UI riêng cho ADMIN/STAFF, phân biệt với dòng tiền paid_at; chưa đối chiếu Phase 12 hoặc nghiệm thu trình duyệt.
 - [ ] **P15.03 — BE/FE:** Đóng góp: tổng thực thu, số hộ DISTINCT, số giao dịch và theo đợt/thời gian.
 - [ ] **P15.04 — BE/FE:** Cư trú: căn trống/đang có hộ, hộ/người hiện tại, đăng ký hiệu lực và biến động theo thời gian.
 - [ ] **P15.05 — FE:** Dashboard theo vai trò; RESIDENT chỉ thấy thông tin thuộc phạm vi mình, không thấy thống kê toàn chung cư.
@@ -474,7 +501,7 @@ Các câu hỏi này kế thừa spec, chưa được coi là quyết định đ
 
 | Điểm chưa chốt | Task bị ảnh hưởng | Việc vẫn có thể làm |
 |---|---|---|
-| Lấy tên chủ hộ tại mốc nào? Ngày chốt hộ chịu phí đã xác nhận trùng ngày phát hành (03/12/2026). | P11.04 | Dùng issueDate của lịch kỳ làm mốc; snapshot dữ liệu hộ/chủ hộ thực hiện ở Phase 11 |
+| Đã chốt: hộ/chủ hộ chịu phí tại thời điểm bắt đầu thu thực tế, không dùng issueDate kế hoạch. Lịch sử DATE cùng ngày chốt thiếu giờ phải đối chiếu. | P11.04 | Resolver chỉ trả định danh; snapshot tên/số tiền và transaction phát hành vẫn thuộc P11.02/P11.03 |
 | Ai thu hóa đơn chủ hộ cũ còn UNPAID khi tài khoản cũ đã khóa? | P12.02/P12.06 | Quyền không cho chủ hộ mới xem hóa đơn cũ đã được chốt; service thu đủ tiền vẫn làm được |
 | Thay thế 03/12/2026: thời gian độc lập; bỏ Settings/chờ/nhắc/đến thu, không tự suy ngày | P10.03/P10.05 | Quy tắc V22 tại NV10A/NV10B và hợp đồng API; thông báo khi bắt đầu thuộc Phase 11 |
 | Provider QR, tài khoản nhận, thời hạn, secret và môi trường kiểm thử | P12.07 | Adapter + mock/sandbox có nhãn và test callback |
