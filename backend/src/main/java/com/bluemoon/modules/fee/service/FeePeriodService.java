@@ -39,7 +39,7 @@ public class FeePeriodService {
         if (year != null && (year < 1 || year > 9999)) throw QueryUtils.invalid("year", "Năm từ 1 đến 9999");
         if (month != null && (month < 1 || month > 12)) throw QueryUtils.invalid("month", "Tháng từ 1 đến 12");
         if(state!=null && state.isBlank()) state=null;
-        if(state!=null && !Set.of("NOT_STARTED","COLLECTING","ENDED").contains(state)) throw QueryUtils.invalid("state","Trạng thái đợt thu không hợp lệ");
+        if(state!=null && !Set.of("NOT_STARTED","COLLECTING","PAUSED","ENDED").contains(state)) throw QueryUtils.invalid("state","Trạng thái đợt thu không hợp lệ");
         var pattern = QueryUtils.toLikePattern(q, 150, "q", "Từ khóa tìm kiếm tối đa 150 ký tự", false);
         var pageable = QueryUtils.pageRequest(page, size, sort, Set.of("year", "month", "name", "status", "expectedEndDate", "createdAt", "closedAt", "pricingLockedAt"));
         var yearOrder = pageable.getSort().getOrderFor("year");
@@ -126,6 +126,18 @@ public class FeePeriodService {
         return period;
     }
     @Transactional
+    public FeePeriodResponse changeCollectionPause(SessionUser actor, Long id, boolean paused) {
+        authorizeWrite(actor);
+        var period = periods.findLockedById(id).orElseThrow(FeePeriodRules::notFound);
+        entities.refresh(period, LockModeType.PESSIMISTIC_WRITE);
+        FeePeriodRules.requireOpen(period);
+        if (period.getCollectionStartedAt() == null)
+            throw FeePeriodRules.error(HttpStatus.CONFLICT, "FEE_PERIOD_NOT_STARTED", "Đợt thu chưa bắt đầu");
+        period.setCollectionPaused(paused);
+        periods.flush();
+        return configuredResponse(period);
+    }
+    @Transactional
     public FeePeriodResponse updateMetadata(SessionUser actor,Long id,UpdateFeePeriodRequest body) {
         authorizeWrite(actor);var period=lockConfigurable(id);validateMetadata(body.name(),body.description());
         period.updateMetadata(body.name().strip(),normalizeDescription(body.description()));periods.flush();return configuredResponse(period);
@@ -139,7 +151,7 @@ public class FeePeriodService {
     @Transactional(readOnly=true)
     public java.util.Map<String,Long> statistics(SessionUser actor) {
         FeePeriodRules.authorizeRead(actor);var c=periods.statistics();
-        return java.util.Map.of("total",c.getTotal(),"notStarted",c.getNotStarted(),"collecting",c.getCollecting(),"ended",c.getEnded());
+        return java.util.Map.of("total",c.getTotal(),"notStarted",c.getNotStarted(),"collecting",c.getCollecting(),"paused",c.getPaused(),"ended",c.getEnded());
     }
     private static void validateMetadata(String name,String description) {
         if(name==null || name.isBlank() || name.length()>150) throw QueryUtils.invalid("name","Tên đợt thu bắt buộc, tối đa 150 ký tự");

@@ -12,7 +12,7 @@ public record FeePeriodResponse(String id,int year,int month,String displayName,
         var management=items.stream().filter(i->i.getFeeType().getCode().equals("MANAGEMENT")).findFirst().orElse(null);
         var service=items.stream().filter(i->i.getFeeType().getCode().equals("SERVICE")).findFirst().orElse(null);
         return new FeePeriodResponse(p.getId().toString(),p.getYear(),p.getMonth(),String.format(Locale.ROOT,"%02d/%04d",p.getMonth(),p.getYear()),p.getStatus(),p.getPricingLockedAt(),p.getClosedAt(),p.getCreatedBy().getId().toString(),p.getCreatedAt(),p.getCollectionStartedAt(),p.getName(),p.getDescription(),
-            p.getStatus()==FeePeriodStatus.CLOSED ? "ENDED" : p.getPricingLockedAt()==null ? "NOT_STARTED" : "COLLECTING",
+            p.getStatus()==FeePeriodStatus.CLOSED ? "ENDED" : p.isCollectionPaused() ? "PAUSED" : p.getPricingLockedAt()==null ? "NOT_STARTED" : "COLLECTING",
             p.getDueDate(),p.getExpectedEndDate(),price(management),price(service),state(management),state(service));
     }
     private static String price(PeriodFeeItem i) { return i==null || !i.isApplicable()?null:i.getUnitPrice().toPlainString(); }

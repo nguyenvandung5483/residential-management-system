@@ -25,6 +25,16 @@ public class FeePeriodController {
             @RequestBody(required=false) EmptyFeePeriodActionRequest body) {
         return collection.start(actor,id);
     }
+    @PostMapping("/{id}/pause")
+    public FeePeriodResponse pause(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id,
+            @RequestBody(required=false) EmptyFeePeriodActionRequest body) {
+        return periods.changeCollectionPause(actor, id, true);
+    }
+    @PostMapping("/{id}/resume")
+    public FeePeriodResponse resume(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id,
+            @RequestBody(required=false) EmptyFeePeriodActionRequest body) {
+        return periods.changeCollectionPause(actor, id, false);
+    }
     @PostMapping
     public ResponseEntity<FeePeriodResponse> create(@AuthenticationPrincipal SessionUser actor, @Valid @RequestBody CreateFeePeriodRequest body) {
         var result = periods.create(actor, body);

@@ -371,3 +371,72 @@ Loại biến động hỗ trợ trong schema `residence_events`: `MOVE_IN`, `MO
 # Quy tắc mật khẩu
 
 Quản lý tài khoản chỉ cho tạo/gán `ADMIN`, `STAFF` hoặc `RESIDENT`. Tạo tài khoản, cấp tài khoản chủ hộ khi tiếp nhận/đổi chủ hộ và đổi mật khẩu: tối thiểu **6 ký tự**, tối đa **72 byte UTF-8**, không chỉ gồm khoảng trắng và không tự trim mật khẩu.
+## Task 12 — hợp đồng nội bộ hoàn tất thanh toán (04/12/2026)
+
+Chưa thêm HTTP API. Cash API, QR/callback, tra cứu/in phiếu thu thuộc task sau.
+
+`PaymentCompletionService.complete(CompleteInvoicePaymentCommand, SessionUser)` chạy **MANDATORY**: caller phải mở transaction nghiệp vụ. Thứ tự khóa: tài khoản xác nhận (nếu có) → invoice FOR UPDATE. Refresh invoice bằng khóa để thay trạng thái cũ trong persistence context. Khóa giữ tới commit/rollback của caller. Không yêu cầu đợt OPEN, tài khoản chịu trách nhiệm active hay hộ đang cư trú: công nợ lịch sử vẫn thu được.
+
+| Command | Hợp đồng |
+|---|---|
+| invoiceId, amount | BigDecimal nguyên VND dương, tối đa 18 chữ số, đúng tuyệt đối total_amount. Không làm tròn hoặc thu từng phần. |
+| paymentMethod | CASH hoặc QR, cùng enum Phase 14. QR chỉ dùng cho chuyển khoản thực nhận đã được adapter xác minh. |
+| requestId | Khóa ASCII phân biệt hoa/thường, tối đa 100 ký tự, duy nhất toàn bảng. Giữ ổn định cho một lần thu tiền mặt; lần thực thu khác dùng khóa khác. |
+| paymentChannel | Namespace nguồn xác nhận ổn định, tối đa 64 ký tự ASCII; CASH_COUNTER hoặc mã tài khoản/provider do adapter cấu hình, không nhận tùy ý từ cư dân. |
+| sourceTransactionId | CASH: null. QR: mã giao dịch ngân hàng thực nhận, không phải QR session/webhook delivery ID; tối đa 100 ký tự, duy nhất trong paymentChannel. |
+| payerName, paidAt, note | Tên người thực nộp 1–120 ký tự, thời điểm thu thực tế bắt buộc UTC (lưu microsecond), ghi chú tối đa 500. Giữ nguyên khi retry. |
+| actor | CASH bắt buộc ADMIN/STAFF active, phiên hợp lệ. QR cho phép null chỉ từ adapter nội bộ đã xác minh; nếu có actor cũng kiểm tra quyền quản lý. Không dựng actor từ dữ liệu client. |
+
+Result Java nội bộ: receiptId, receiptCode, invoiceId, amount (BigDecimal), paidAt, replay. Khi mở HTTP API sau này phải serialize tiền dạng decimal string theo quy ước hóa đơn.
+
+Service kiểm tra dòng phí không rỗng và tổng đúng invoice; copy tên phí/đơn vị/số lượng/đơn giá/thành tiền từ invoice_items, giữ phần lẻ của đơn giá bằng BigDecimal. receipt.payer_user_id lấy invoice.responsible_user_id, household/apartment lấy invoice, không tra chủ hộ mới. payer_name_snapshot là tên người thực nộp; tên người chịu trách nhiệm lịch sử vẫn nằm tại invoice.payer_name_snapshot. Receipt và PAID flush cùng transaction; lỗi constraint hoặc lỗi caller trước commit rollback toàn bộ. Không sửa snapshot/tổng/người chịu trách nhiệm invoice.
+
+**Retry:** CASH cùng requestId và metadata xác nhận; QR cùng paymentChannel + sourceTransactionId thật và metadata, có thể khác requestId nếu khóa mới chưa thuộc khoản thu khác. Metadata khác báo PAYMENT_RETRY_CONFLICT. Giao dịch khác cho invoice đã thu báo INVOICE_ALREADY_PAID, kể cả dùng requestId cũ. Không che giao dịch thực nhận thứ hai dưới dạng retry. UNIQUE invoice_id/request_id/(payment_channel,source_transaction_id) bảo vệ cuối; xung đột global key đồng thời có thể phát sinh constraint exception và rollback, không nuốt lỗi thành thành công.
+
+Lỗi nội bộ: PAYMENT_INVALID, INVOICE_NOT_FOUND, PAYMENT_AMOUNT_MISMATCH, PAYMENT_IDENTITY_CONFLICT, PAYMENT_RETRY_CONFLICT, INVOICE_ALREADY_PAID, PAYMENT_DATA_INCONSISTENT, INVOICE_ITEMS_INVALID; quyền dùng UNAUTHENTICATED/FORBIDDEN. PAID thiếu receipt hoặc receipt có nhưng invoice chưa PAID báo lỗi đối soát, không tự sửa lịch sử.
+
+**Bàn giao thành viên 2:** callback phải xác thực nguồn, SUCCESS/đã ghi có và tài khoản nhận trước khi gọi. Pending, sai tiền và giao dịch thứ hai phải lưu giao dịch/ngoại lệ riêng; exception completion làm rollback transaction hiện tại nên ghi ngoại lệ sau rollback bằng transaction đối soát riêng, hoặc tổ chức boundary phù hợp. Không catch rồi tiếp tục commit transaction rollback-only. Deadlock/unique conflict chỉ retry với danh tính và paidAt ban đầu; service không tự mở transaction mới. Chưa triển khai provider/callback/đối soát ở Task 12.
+
+**Schema Phase 13–14:** V26 tạo một bảng receipts và package modules.receipt theo tên trường nhánh `origin/feat/phase14-receipts` tại baa42f4. INVOICE có UNIQUE invoice_id và FK (invoice_id,amount) → invoices(id,total_amount); DONATION không invoice_id, bắt buộc donation_campaign_id dương, không UNIQUE campaign/household. FK household/apartment giữ cặp lịch sử, FK users/invoice RESTRICT xóa. Snapshot payer_name/apartment_code/title/items JSON; confirmed_by hoặc nguồn QR + mã giao dịch, paid_at và created_at.
+
+Chưa có bảng campaign ở schema hiện tại: donation_campaign_id là scalar theo Phase 14, chưa FK. Phase 13 phải xác thực campaign/hộ/snapshot trước ghi DONATION; Task 12 chỉ cung cấp entity/repository lưu trữ, chưa service nghiệp vụ nhận đóng góp.
+
+Khi merge Phase 14 cần hòa giải add/add, dùng một entity chuẩn và chuyển writer createInvoiceReceipt cũ sang completion. Không import V24__receipts.sql (trùng V24 hiện có). Khác biệt cần hòa giải: amount SQL BIGINT → DECIMAL(18,0) để FK tổng invoice cùng kiểu (getter Java long giữ nguyên); ReceiptItemSnapshot.unitPrice Long → BigDecimal; constructor Receipt thêm requestId/sourceTransactionId. Thêm confirmed_by_name_snapshot/getConfirmedByNameSnapshot để tên người xác nhận không đổi theo tài khoản; API/in Phase 14 cần dùng snapshot này. Không kéo nguyên nhánh feature/qr-payment-gmail với invoice/schema trùng vào nhánh này.
+
+Database mới dùng B26 sinh từ database.sql, giữ B25 nguyên trạng để kiểm tra nâng V25→V26. Không sửa checksum đã áp, không tự migrate/repair DB ứng dụng.
+
+## Task 13–14 — P12.02 thu tiền mặt (04/12/2026)
+
+### Bổ sung tạm dừng / tiếp tục đợt thu
+
+`POST /api/fee-periods/{id}/pause` và `POST /api/fee-periods/{id}/resume`, body `{}` hoặc không body, yêu cầu ADMIN/STAFF active và CSRF. Trả FeePeriodResponse với displayState `PAUSED`/`COLLECTING`. Lặp lại cùng thao tác giữ nguyên kết quả; chỉ áp dụng đợt OPEN đã có collectionStartedAt. Đợt chưa bắt đầu trả 409 FEE_PERIOD_NOT_STARTED; đợt kết thúc trả 409 FEE_PERIOD_CLOSED.
+
+Lưu `collection_paused` riêng, không thay status OPEN/CLOSED, ngày bắt đầu, hạn thanh toán, đơn giá, hóa đơn hay số tiền đã thu. Danh sách hỗ trợ `state=PAUSED`; statistics thêm `paused`, `collecting` không tính đợt tạm dừng. Có icon Tạm dừng/Tiếp tục trực tiếp tại cột Thao tác và trang chi tiết, kèm xác nhận và khóa submit trong khi gửi.
+
+Đợt tạm dừng từ chối thanh toán mới bằng 409 FEE_PERIOD_PAUSED và từ chối phát hành thêm hóa đơn. Retry khoản đã thanh toán vẫn trả phiếu thu cũ. Thứ tự khóa chung actor → period → invoice → receipt: nếu thanh toán lấy khóa trước thì được hoàn tất trước khi pause thành công; nếu pause lấy khóa trước thì thanh toán chờ và bị chặn sau commit. Resume không phát hành lại hóa đơn/thông báo. Kết thúc đợt vẫn được phép từ PAUSED, sau đó không resume; công nợ đợt đã kết thúc tiếp tục theo quy tắc thu công nợ hiện hành, không bị cờ pause cũ chặn.
+
+Schema V27 thêm một boolean mặc định false; baseline mới B27, B26 giữ nguyên để nâng cấp. Chưa áp migration lên database ứng dụng nếu chưa được người dùng cho phép riêng.
+
+`POST /api/invoices/{id}/cash-payment` — ADMIN/STAFF active, session đăng nhập và CSRF header lấy từ `GET /api/auth/csrf`.
+
+```json
+{ "requestId": "d34d9eaa-8bf1-45b0-bdbe-39a23b47fd20", "confirmed": true }
+```
+
+`requestId` bắt buộc, 1–100 ký tự `[A-Za-z0-9_.:/-]`, giữ nguyên khi retry cùng lần thu. `confirmed` phải là true. Không nhận số tiền hay tên người nộp từ client; các trường dư không được dùng. Server lấy đúng totalAmount và payerNameSnapshot của hóa đơn, lưu người nộp theo snapshot chủ hộ chịu trách nhiệm; không cung cấp nhập người nộp thay ở v1.0. Nhân viên xác nhận lấy từ session, thời điểm thu do server cấp.
+
+Response 200 (ID và tiền là string):
+
+```json
+{
+  "invoiceId": "100001", "status": "PAID", "receiptId": "123",
+  "receiptCode": "PT...", "amount": "960000",
+  "paidAt": "2026-12-04T10:00:00.123456Z", "replay": false
+}
+```
+
+CashPaymentService mở transaction, khóa và refresh invoice, gọi PaymentCompletionService Task 12. Tạo INVOICE/CASH và đổi PAID cùng commit; lỗi rollback toàn bộ. Chỉ thu UNPAID, kể cả quá hạn/đợt CLOSED/chủ hộ cũ inactive hoặc đã chuyển đi; không đổi responsible_user_id. UNIQUE invoice/request và khóa invoice bảo vệ thao tác đồng thời. Cùng requestId, cùng nhân viên trả lại phiếu thu và paidAt cũ với replay=true; request khác cho invoice đã thu trả 409 INVOICE_ALREADY_PAID; đổi nhân viên cùng key trả 409 PAYMENT_RETRY_CONFLICT.
+
+Lỗi: 400 VALIDATION_ERROR (DTO)/CASH_CONFIRMATION_REQUIRED (service); 401 UNAUTHENTICATED; 403 FORBIDDEN/CSRF_INVALID; 404 INVOICE_NOT_FOUND; 409 PAYMENT_IDENTITY_CONFLICT, PAYMENT_RETRY_CONFLICT, INVOICE_ALREADY_PAID, PAYMENT_DATA_INCONSISTENT, INVOICE_ITEMS_INVALID, PAYMENT_INVALID hoặc DATA_CONFLICT khi constraint bị vi phạm. Lỗi khóa/kết nối DB có thể trả 503 DATABASE_UNAVAILABLE; retry giữ cùng requestId. Không suy luận đã thu thành công từ lỗi mạng.
+
+UI chỉ đặt nút Thu tiền mặt tại chi tiết hóa đơn quản trị UNPAID, không chặn quá hạn. Dialog có bốn thông tin hóa đơn/căn hộ/chủ hộ/số tiền và checkbox xác nhận nhận đủ/trả tiền thừa; khóa submit/đóng trong khi xử lý. Key được giữ trong sessionStorage theo nhân viên+hóa đơn qua lỗi mạng/reload. Thành công cập nhật PAID, bỏ quá hạn, hiển thị mã phiếu thu. Tra cứu/in phiếu thu Phase 14, QR/callback/đối soát, hoàn/hủy, thu từng phần và trang thu tiền riêng nằm ngoài phạm vi.

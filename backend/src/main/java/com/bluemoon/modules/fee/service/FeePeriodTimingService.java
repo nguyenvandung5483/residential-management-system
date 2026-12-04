@@ -44,11 +44,11 @@ public class FeePeriodTimingService {
     }
     /** Preparation for Phase 11 only; requires its outer issuance transaction. */
     @Transactional(propagation=Propagation.MANDATORY) public PeriodTimingResponse requireReady(SessionUser actor,Long id) {
-        writes.authorizeManagement(actor,"Không có quyền quản lý đợt thu");var p=lock(id);FeePeriodRules.requireOpen(p);
+        writes.authorizeManagement(actor,"Không có quyền quản lý đợt thu");var p=lock(id);FeePeriodRules.requireOpen(p);FeePeriodRules.requireNotPaused(p);
         FeePeriodDates.validate(p.getDueDate(),p.getExpectedEndDate(),p.getCollectionStartedAt());return response(p);
     }
     @Transactional(propagation=Propagation.MANDATORY) public FeePeriodResponse startForIssuance(SessionUser actor,Long id) {
-        writes.authorizeManagement(actor,"Không có quyền bắt đầu thu phí");var p=lock(id);FeePeriodRules.requireOpen(p);
+        writes.authorizeManagement(actor,"Không có quyền bắt đầu thu phí");var p=lock(id);FeePeriodRules.requireOpen(p);FeePeriodRules.requireNotPaused(p);
         FeePeriodDates.validate(p.getDueDate(),p.getExpectedEndDate(),p.getCollectionStartedAt());
         if(p.getPricingLockedAt()==null)throw FeePeriodRules.error(HttpStatus.CONFLICT,"PRICING_NOT_LOCKED","Cần khóa đơn giá khi bắt đầu thu phí");
         p.startCollection(Instant.now());periods.flush();return FeePeriodResponse.from(p);

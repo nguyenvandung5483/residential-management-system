@@ -25,6 +25,10 @@ public class FeePeriod {
     private Instant closedAt;
     @Column(name = "collection_started_at")
     private Instant collectionStartedAt;
+    @Column(name = "collection_paused", nullable = false)
+    private boolean collectionPaused;
+    public boolean isCollectionPaused() { return collectionPaused; }
+    public void setCollectionPaused(boolean paused) { collectionPaused = paused; }
     @Column(name = "expected_end_date")
     private LocalDate expectedEndDate;
     @Column(name="due_date") private LocalDate dueDate;
@@ -42,7 +46,7 @@ public class FeePeriod {
     public void updateMetadata(String name,String description) { this.name=name;this.description=description; }
     public String getName() { return name; }
     public String getDescription() { return description; }
-    public void close(Instant now) { if (status == FeePeriodStatus.OPEN) { status = FeePeriodStatus.CLOSED; closedAt = now.truncatedTo(java.time.temporal.ChronoUnit.MICROS); } }
+    public void close(Instant now) { if (status == FeePeriodStatus.OPEN) { status = FeePeriodStatus.CLOSED; collectionPaused = false; closedAt = now.truncatedTo(java.time.temporal.ChronoUnit.MICROS); } }
     public void lockPricing(Instant now) { if (pricingLockedAt == null) pricingLockedAt = now.truncatedTo(java.time.temporal.ChronoUnit.MICROS); }
     public void startCollection(Instant now) { if(collectionStartedAt==null) collectionStartedAt=now.truncatedTo(java.time.temporal.ChronoUnit.MICROS); }
     public void initializeDates(LocalDate due,LocalDate end) { dueDate=due;expectedEndDate=end; }

@@ -57,6 +57,11 @@ public class Invoice {
         this.totalAmount = totalAmount.setScale(0, RoundingMode.UNNECESSARY);
         this.issuedBy = issuedBy; this.issuedAt = issuedAt;
     }
+    /** PaymentCompletionService owns the locked, atomic receipt + status transition. */
+    public void markPaid() {
+        if (status != InvoiceStatus.UNPAID) throw new IllegalStateException("Invoice is already paid");
+        status = InvoiceStatus.PAID;
+    }
     public Long getId() { return id; }
     public String getInvoiceNo() { return invoiceNo; }
     public Apartment getApartment() { return apartment; }

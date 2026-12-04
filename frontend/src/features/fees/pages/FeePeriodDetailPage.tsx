@@ -19,6 +19,7 @@ import { formatRate } from '../pricing'
 import { canStartPeriod, startBlockedReason } from '../start'
 import { PeriodStartDialog, PeriodStartResult } from '../components/PeriodStartDialog'
 import { Tooltip } from '../../../components/ui/Tooltip'
+import { PeriodPauseControl } from '../components/PeriodPauseControl'
 import '../fees.css'
 
 export function FeePeriodDetailPage() {
@@ -45,7 +46,7 @@ export function FeePeriodDetailPage() {
   return <ListPageLayout className="period-detail-page">
     <nav className="period-breadcrumb" aria-label="Đường dẫn"><Link to={backUrl}>Đợt thu phí</Link><span>/</span><span aria-current="page">Chi tiết đợt thu</span></nav>
     <div className="period-detail-heading">
-      <PageHeader title={data?.period.name || 'Chi tiết đợt thu'} actions={data ? <RowActions>{editable && <><Tooltip label={startBlockedReason(data.period) || 'Phát hành hóa đơn và bắt đầu thu phí'} disabled={!!startBlockedReason(data.period)}><ActionButton action="startPeriod" disabled={!!startBlockedReason(data.period)} onClick={() => setStarting(data.period)}>Bắt đầu thu phí</ActionButton></Tooltip><ActionButton action="edit" onClick={() => setMetadata(true)}>Chỉnh sửa</ActionButton></>}{data.period.displayState === 'COLLECTING' && <ActionButton action="closePeriod" onClick={() => setClosing(true)}>Kết thúc đợt thu</ActionButton>}</RowActions> : undefined} />
+      <PageHeader title={data?.period.name || 'Chi tiết đợt thu'} actions={data ? <RowActions>{editable && <><Tooltip label={startBlockedReason(data.period) || 'Phát hành hóa đơn và bắt đầu thu phí'} disabled={!!startBlockedReason(data.period)}><ActionButton action="startPeriod" disabled={!!startBlockedReason(data.period)} onClick={() => setStarting(data.period)}>Bắt đầu thu phí</ActionButton></Tooltip><ActionButton action="edit" onClick={() => setMetadata(true)}>Chỉnh sửa</ActionButton></>}<PeriodPauseControl period={data.period} onChanged={() => setAttempt(value => value + 1)} />{['COLLECTING', 'PAUSED'].includes(data.period.displayState) && <ActionButton action="closePeriod" onClick={() => setClosing(true)}>Kết thúc đợt thu</ActionButton>}</RowActions> : undefined} />
       {data && <><div className="period-header-meta"><span>Tháng {data.period.displayName}</span><Badge tone={PERIOD_STATE_TONE[data.period.displayState]}>{PERIOD_STATE_LABEL[data.period.displayState]}</Badge><span>Ngày tạo: {formatDateTime(data.period.createdAt)}</span></div>{data.period.description && <p className="period-header-description">{data.period.description}</p>}</>}
     </div>
     {loading ? <PageState kind="loading" title="Đang tải đợt thu…" /> : error ? <PageState kind="error" title="Không tải được đợt thu" description={error} onRetry={() => setAttempt(value => value + 1)} /> : data && <>

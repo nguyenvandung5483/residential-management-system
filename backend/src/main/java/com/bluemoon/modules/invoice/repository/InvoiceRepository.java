@@ -13,6 +13,10 @@ import com.bluemoon.modules.invoice.entity.InvoiceStatus;
 import java.time.LocalDate;
 
 public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select i from Invoice i where i.id = :id")
+    Optional<Invoice> findLockedForSettlement(@Param("id") Long id);
+
     // Fetch only a to-one association here: collection fetching would corrupt pagination.
     @Query(value="""
         select i from Invoice i join fetch i.feePeriod p

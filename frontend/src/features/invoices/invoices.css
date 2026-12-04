@@ -21,3 +21,12 @@
 @media (max-width: 1200px) { .invoices-page .invoice-filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 768px) { .invoice-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .invoices-page .invoice-filter-fields, .invoice-summary { grid-template-columns: minmax(0, 1fr); } .invoice-total { justify-content: space-between; } }
+.invoice-cash-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+.invoice-cash-summary { display: grid; gap: 16px; margin: 0 0 22px; }
+.invoice-cash-summary > div { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr); gap: 16px; }
+.invoice-cash-summary dt { color: var(--color-text-secondary); }
+.invoice-cash-summary dd { margin: 0; overflow-wrap: anywhere; }
+.invoice-cash-amount { color: var(--color-primary); font-size: 22px; font-weight: 700; }
+.invoice-cash-confirm { display: flex; align-items: flex-start; gap: 10px; line-height: 1.6; cursor: pointer; }
+.invoice-cash-confirm input { flex: 0 0 auto; margin-top: 6px; accent-color: var(--color-primary); }
+.invoice-cash-success { overflow-wrap: anywhere; }

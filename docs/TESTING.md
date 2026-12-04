@@ -815,3 +815,64 @@ Kết quả kiểm thử icon:
 - Backend (`scripts/backend.ps1 -Task build` -> `mvn verify` trên MySQL 8.4 portable schema `bluemoon_test`): **130 tests run, 0 failure, 0 error, 1 skipped** (`ContactMigrationTest` có điều kiện biến môi trường), đóng gói JAR `B17__database.sql` thành công. Bao gồm **5 ca mới** trong `ResidenceLifecyclePhase8IntegrationTest`: đồng tồn tại `PERMANENT_RESIDENCE` + `TEMPORARY_ABSENCE`, cách ly dữ liệu hộ `RESIDENT` (403 khi truy vấn hộ khác hoặc tạo đăng ký), chặn ngày sai & trùng lặp thời gian, tiếp nhận khách tạm trú mới nguyên tử + kết thúc đăng ký (`END_REGISTRATION`), duyệt `REMOVE_RESIDENT` + `CHANGE_REPRESENTATIVE` (thu hồi phiên chủ hộ cũ, cấp tài khoản mới), duyệt `MOVE_OUT_HOUSEHOLD` (chặn ngày dự kiến tương lai cho đến ngày thực tế `T14`), `GET /api/residence-events`, và đua đồng thời 2 luồng `CyclicBarrier` (`201` + `409`).
 - Migration parity (`ContactMigrationTest` chạy độc lập trên hai schema tạm rỗng `bluemoon_mig_base_test` dựng từ `B17__database.sql` và `bluemoon_mig_up_test` nâng cấp từ `V1–V17`, sau đó đã dọn drop sạch): **1/1 PASS** — cấu trúc cột, ràng buộc và index khớp nhau hoàn toàn.
 - Dữ liệu ứng dụng `bluemoon` local đã sao lưu trước migration sang `database/backups/bluemoon-before-v17-20261202.sql` (không commit). Chưa chạy kiểm thử trình duyệt end-to-end mới trên các route `/residence-registrations`, `/residence-events` và modal Phase 8 của 3 role trong lượt này.
+## Task 12 — receipts/payment completion — 04/12/2026
+
+Chỉ backend compile và kiểm tra thiết yếu. MySQL 8.4.13, lần cuối dùng schema riêng `task12_receipts_final_service_test`, `task12_receipts_final_upgrade_test`, `task12_receipts_final_baseline_test`, có TestDatabaseGuard đối chiếu DB_URL. Không migrate/repair/ghi DB ứng dụng, không full test/verify/frontend hay chạy lại suite Task 01–11; SchemaResourceTest được cập nhật/chạy vì baseline mới.
+
+- `./mvnw.cmd -Dmaven.repo.local=../.cache/m2 -DskipTests compile`: PASS.
+- `-Dtest=PaymentCompletionEssentialTest,ReceiptMigrationTest,SchemaResourceTest test`: **lần cuối 9/9 PASS, 0 failure/error/skip** (7 service, 1 migration, 1 packaging). Lần đầu một ca lỗi fixture trigger thiếu SUPER khi bật binlog; thay bằng CHECK chỉ trên DB thử, không tăng quyền/đổi server. Sau bổ sung snapshot tên người xác nhận, chạy lại đúng ba lớp Task 12 trên schema mới và đều qua. Báo cáo tại backend/target/surefire-reports.
+- Migration: B25→V26 giữ nguyên invoice; retry migration không thay đổi; metadata cột/index/CHECK khớp tạo mới B26. FK số tiền, UNIQUE invoice/request/source transaction, hai DONATION cùng hộ/campaign khác identity, từ chối thiếu campaign, bảo vệ xóa invoice: PASS.
+- Service: CASH 960.000 và retry; giữ snapshot/người cũ dù inactive/chuyển đi/đợt CLOSED, giữ đơn giá lẻ 5.000,25 và tên người xác nhận sau đổi tên tài khoản; từ chối thiếu/thừa/lẻ VND; MANDATORY và quyền; rollback lỗi caller sau service và lỗi INSERT receipt: PASS.
+- QR fixture: cùng bank transaction khác delivery key replay; bank transaction thứ hai dùng cả requestId cũ vẫn lỗi. Hai transaction cùng đọc UNPAID trước tranh khóa: cùng giao dịch một receipt+một replay, khác giao dịch một thành công+một INVOICE_ALREADY_PAID: PASS. Không phải kiểm chứng callback/tiền thật.
+
+Chạy lại bằng ba schema mới riêng biệt kết thúc `_test`; hai schema migration/baseline phải rỗng. Gán TEST_DB_URL/TEST_DB_USERNAME/TEST_DB_PASSWORD, RECEIPT_MIGRATION_TEST_DB_URL, RECEIPT_BASELINE_TEST_DB_URL; DB_URL vẫn là địa chỉ ứng dụng để guard đối chiếu. Không clean/repair/reset DB ứng dụng.
+
+Checklist cho task tích hợp sau (Task 12 chưa có endpoint/UI):
+
+| Chuẩn bị/thao tác | Kết quả mong đợi |
+|---|---|
+| Invoice UNPAID 960.000, hai dòng tổng 960.000; thu đúng tiền | Một receipt và PAID cùng commit. |
+| Thu 959.999/960.001 hoặc VND lẻ | Lỗi, không receipt, vẫn UNPAID. |
+| Gửi lại cùng lần thu cash hoặc cùng bank transaction | Cùng receipt, replay=true, không đổi paidAt/snapshot. |
+| Đổi payerName/paidAt với cùng identity | PAYMENT_RETRY_CONFLICT, không ghi đè. |
+| Hai luồng thu khác nhau cho cùng invoice | Một thắng; luồng còn lại lỗi, tiền thực nhận thứ hai đối soát riêng. |
+| Lỗi sau ghi receipt hoặc sau service trước commit | Không receipt, invoice UNPAID. |
+| Chủ hộ đã đổi, tài khoản cũ inactive, đợt CLOSED | Vẫn thu invoice cũ; payer_user_id không chuyển sang người mới. |
+| QR pending/sai tiền/giao dịch thứ hai | Không tạo receipt thành công; lưu giao dịch/ngoại lệ riêng ở adapter. |
+| Hai đóng góp thật cùng hộ/campaign | Hai receipt DONATION khác identity (chờ Phase 13 kiểm tra nghiệp vụ). |
+
+Chưa kiểm chứng cash API/CSRF, QR provider/callback/đối soát, UI, campaign Phase 13 hay API/quyền/in Phase 14. Còn warning Flyway chưa công bố hỗ trợ MySQL 8.4 và JVM CDS; không làm thất bại các ca trên.
+
+## Task 13–14 — P12.02 thu tiền mặt — 04/12/2026
+
+- Backend `./mvnw.cmd -Dmaven.repo.local=../.cache/m2 -DskipTests compile`: PASS. Frontend `scripts/frontend.ps1 -Task build`: PASS TypeScript + Vite, 2309 modules; còn cảnh báo bundle lớn hơn 500 kB. Lần build đầu phát hiện hai lỗi TypeScript (nullable payment và userId number/string); đã sửa và build lại PASS.
+- Chỉ chạy `-Dtest=CashPaymentEssentialTest test`: **5 tests, 0 failures/errors/skipped** trên MySQL 8.4.13, schema mới riêng `task13_cash_20261204_test`. TestDatabaseGuard đối chiếu DB_URL ứng dụng, Flyway chỉ chạy trên schema test. Không dùng backend.ps1 -Task build vì lệnh đó chạy verify. Lần gọi test đầu bị PowerShell xử lý JVM warning stderr thành lỗi, dừng trước khi có kết quả; chạy lại với xử lý native stderr phù hợp, kết quả cuối PASS. Log `.local/task13-cash-essential.log`, báo cáo `backend/target/surefire-reports/TEST-com.bluemoon.CashPaymentEssentialTest.xml`.
+- Quyền/API: anonymous 401; RESIDENT 403; thiếu CSRF 403; thiếu xác nhận 400; hóa đơn không tồn tại 404; STAFF thu thành công và số tiền/tên giả trong payload không ghi đè dữ liệu server. Service cũng chặn RESIDENT và confirmed=false.
+- Hóa đơn fixture quá hạn (20/01/2026), đợt CLOSED, hộ cũ đã chuyển đi và người chịu trách nhiệm inactive: thu được, giữ responsible_user_id/payer_user_id cũ, lưu tên snapshot, confirmed_by và paidAt. Cùng key/cùng nhân viên trả cùng receipt/thời điểm; khác nhân viên cùng key bị PAYMENT_RETRY_CONFLICT, key mới bị INVOICE_ALREADY_PAID.
+- Rollback khi caller lỗi sau completion và khi INSERT receipt bị CHECK từ chối: không phiếu thu, invoice vẫn UNPAID. Hai transaction cùng load trạng thái cũ trước tranh khóa: cùng key có một lần thu+một replay; hai key/nhân viên khác nhau chỉ một thành công, một INVOICE_ALREADY_PAID, luôn đúng một receipt.
+- Không chạy full suite, Maven verify, browser test, migration/repair DB ứng dụng; không commit/push. Schema test được giữ để kiểm tra lại, không dùng làm dữ liệu ứng dụng. Task 12 đã có kiểm tra số tiền thiếu/thừa/lẻ; không chạy lại bộ QR/migration trong lượt này.
+
+Người dùng tự kiểm thử trình duyệt:
+
+| Thao tác | Mong đợi |
+|---|---|
+| ADMIN/STAFF mở chi tiết UNPAID thường hoặc quá hạn | Có nút Thu tiền mặt, phong cách BlueMoon Modern. |
+| Mở dialog | Chỉ bốn thông tin: mã hóa đơn, căn hộ, chủ hộ lịch sử, số tiền; không nhập số tiền/người nộp. |
+| Chưa tích checkbox / đã tích checkbox | Xác nhận bị khóa / được bật. Nội dung: “Tôi xác nhận đã nhận đủ số tiền trên và đã trả lại tiền thừa (nếu có)”. |
+| Bấm xác nhận nhiều lần khi mạng chậm | Một request đang xử lý; không đóng dialog trong khi gửi. |
+| API thành công | Trạng thái PAID, bỏ quá hạn, ẩn nút thu và hiển thị mã phiếu thu. |
+| API lỗi hoặc mất mạng, thử lại/reload cùng tab | Lỗi rõ ràng, không báo thành công giả; dùng lại requestId, không tạo phiếu thu thứ hai. |
+| Mở PAID hoặc truy cập bằng RESIDENT | Không có nút thu tiền mặt. |
+| Thu công nợ chủ hộ cũ | Vẫn hiện tên snapshot cũ, không chuyển trách nhiệm sang chủ hộ mới. |
+
+Dừng sau Task 14. Chưa nghiệm thu giao diện trên trình duyệt; tra cứu/in phiếu thu thuộc Phase 14 của thành viên khác.
+
+## Bổ sung tạm dừng / tiếp tục đợt thu — 04/12/2026
+
+- Backend compile PASS; frontend TypeScript + Vite build PASS, 2310 modules, còn cảnh báo chunk >500 kB. Không chạy kiểm thử trình duyệt theo yêu cầu người dùng tự kiểm thử.
+- Chỉ chạy `-Dtest=CashPaymentEssentialTest,SchemaResourceTest test`: **9/9 PASS, 0 failures/errors/skipped** (8 ca cash/pause, 1 packaging baseline B27). Log `.local/period-pause-essential.log`. Schema riêng `task13_cash_20261204_test` được nâng V26→V27 bằng Flyway; TestDatabaseGuard kiểm tra khác DB_URL ứng dụng. Không full suite/Maven verify.
+- Kiểm tra ADMIN/STAFF + CSRF cho pause/resume, service chặn RESIDENT/anonymous, chưa bắt đầu không pause, CLOSED không resume. Pause/resume lặp lại an toàn, không đổi thời điểm bắt đầu; PAUSED lọc/thống kê đúng. Lỗi caller rollback cờ pause.
+- Pause chặn cash mới và không tạo receipt/PAID. Resume cho phép thu; pause sau khi thu vẫn replay cùng receipt. Hai transaction: pause giữ khóa period, cash phải chờ; sau pause commit, cash bị FEE_PERIOD_PAUSED và không ghi dữ liệu. Bộ cash cũ tiếp tục phủ rollback, công nợ cũ, hai retry/cùng invoice đồng thời chỉ một receipt.
+- Lần test đầu một lỗi ở fixture dùng NOW(6) của phiên SQL khác múi giờ với Instant của JVM, gây vi phạm CHECK thời điểm kết thúc; đổi fixture sang mốc UTC cố định 01/12/2026 rồi chạy lại đúng hai lớp trên PASS. Không thay CHECK hay cấu hình giờ của ứng dụng/server.
+- UI: icon pause/resume trực tiếp tại cột Thao tác; dùng icon chung CirclePause/CirclePlay, tooltip tiếng Việt và dialog xác nhận chống gửi nhiều lần. Thêm thẻ thống kê/bộ lọc PAUSED. Giữ nút chỉnh thời gian khi PAUSED và cho phép kết thúc từ PAUSED (xóa cờ pause khi CLOSED để công nợ vẫn thu theo chính sách cũ).
+- Migration V27 và baseline B27 đã chuẩn bị; B26 giữ nguyên. **Chưa áp V27 lên database ứng dụng hoặc restart backend** vì yêu cầu không tự migrate/repair trước đó. Không commit/push. Khi được phép áp migration và khởi động lại, người dùng kiểm tra pause → badge Tạm dừng → thu cash bị chặn → resume → thu được, không sinh thêm hóa đơn/thông báo.

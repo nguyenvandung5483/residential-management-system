@@ -9,6 +9,7 @@ import { PageState } from '../../../components/ui/PageState'
 import { IconButton } from '../../../components/ui/ActionButton'
 import { Table } from '../../../components/ui/Table'
 import { InvoiceStatus } from '../components/InvoiceStatus'
+import { CashPaymentControl, type CashPaymentResult } from '../components/CashPaymentControl'
 import type { Invoice } from '../types'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import '../invoices.css'
@@ -19,6 +20,8 @@ export function MyInvoiceDetailPage() {
 }
 
 export function InvoiceDetailPage({ resident = false }: { resident?: boolean }) {
+  const { user } = useAuth()
+  const [payment, setPayment] = useState<CashPaymentResult | null>(null)
   const { id } = useParams(), [params] = useSearchParams()
   const back = `${resident ? '/my-invoices' : '/invoices'}${params.size ? `?${params}` : ''}`
   const [data, setData] = useState<Invoice | null>(null), [loading, setLoading] = useState(true), [error, setError] = useState(''), [attempt, setAttempt] = useState(0)
@@ -33,6 +36,7 @@ export function InvoiceDetailPage({ resident = false }: { resident?: boolean }) 
   return <ListPageLayout className="invoice-detail-page">
     <nav className="invoice-breadcrumb" aria-label="Đường dẫn"><Link to={back}>{resident ? 'Hóa đơn của tôi' : 'Hóa đơn'}</Link><span>/</span><span aria-current="page">Chi tiết hóa đơn</span></nav>
     <PageHeader title="Chi tiết hóa đơn" actions={<IconButton action="back" label="Quay lại" to={back} />} />
+    {!resident && payment && payment.invoiceId === id && <p className="panel invoice-cash-success" role="status">Đã thu tiền mặt. Mã phiếu thu: <strong>{payment.receiptCode}</strong></p>}
     {loading ? <PageState kind="loading" title="Đang tải hóa đơn…" /> : error ? <PageState kind="error" title="Không tải được hóa đơn" description={error} onRetry={() => setAttempt(n => n + 1)} /> : data && <>
       <section className="panel invoice-info" aria-label="Thông tin hóa đơn">
         <div className="invoice-info-heading"><h2 className="invoice-number">{data.invoiceNo}</h2><InvoiceStatus invoice={data} /></div>
@@ -53,6 +57,12 @@ export function InvoiceDetailPage({ resident = false }: { resident?: boolean }) 
           { key: 'amount', title: 'Thành tiền', align: 'right', render: item => <span className="invoice-money">{formatMoney(item.amount)}</span> },
         ]} />
         <div className="invoice-total"><span>{data.status === 'PAID' ? 'Tổng tiền hóa đơn' : 'Tổng tiền phải thanh toán'}</span><strong>{formatMoney(data.totalAmount)}</strong></div>
+        {!resident && user && ['ADMIN', 'STAFF'].includes(user.role) && <div className="invoice-cash-actions">
+          <CashPaymentControl key={`${user.id}:${data.id}`} invoice={data} userId={user.id} onPaid={result => {
+            setPayment(result)
+            setData(current => current?.id === result.invoiceId ? { ...current, status: result.status, overdue: false } : current)
+          }} />
+        </div>}
         {resident && data.status === 'UNPAID' && <div className="invoice-payment-slot">{/* Phase 12: mount real payment actions here once its API/workflow exists. */}</div>}
       </DataTableCard>
     </>}

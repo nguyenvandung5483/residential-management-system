@@ -19,6 +19,9 @@ final class FeePeriodRules {
     static void requireOpen(FeePeriod period) {
         if (period.getStatus() != FeePeriodStatus.OPEN) throw error(HttpStatus.CONFLICT, "FEE_PERIOD_CLOSED", "Đợt thu phí đã kết thúc");
     }
+    static void requireNotPaused(FeePeriod period) {
+        if(period.isCollectionPaused()) throw error(HttpStatus.CONFLICT,"FEE_PERIOD_PAUSED","Đợt thu đang tạm dừng. Hãy dùng thao tác Tiếp tục thu phí.");
+    }
     static void requireConfigurable(FeePeriod period) {
         requireOpen(period);
         if(period.getCollectionStartedAt()!=null) throw error(HttpStatus.CONFLICT,"FEE_PERIOD_STARTED","Đợt thu đã bắt đầu, không thể thay đổi khoản phí hoặc đơn giá");

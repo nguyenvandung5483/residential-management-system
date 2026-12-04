@@ -1,0 +1,1 @@
+ALTER TABLE fee_periods ADD COLUMN collection_paused BOOLEAN NOT NULL DEFAULT FALSE;
