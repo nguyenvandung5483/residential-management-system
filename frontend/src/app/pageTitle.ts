@@ -12,6 +12,7 @@ export function pageTitle(pathname: string, dev = false): string {
     '/fee-types': 'Danh mục khoản phí',
     '/fee-periods': 'Đợt thu phí',
     '/invoices': 'Hóa đơn & QR',
+    '/donations': 'Thống kê quyên góp',
     '/my-invoices': 'Hóa đơn của tôi',
     '/news': 'Tin tức & Sự kiện',
   }

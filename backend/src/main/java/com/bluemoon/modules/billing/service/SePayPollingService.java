@@ -13,10 +13,24 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class SePayPollingService {
     private static final Logger log = LoggerFactory.getLogger(SePayPollingService.class);
+    private static final Pattern DONATION_PATTERN = Pattern.compile("UNG\\s*HO\\s*(\\d+)", Pattern.CASE_INSENSITIVE);
+
+    public record DonationTransactionDto(
+            String id,
+            String campaignId,
+            BigDecimal amount,
+            String content,
+            String transactionDate,
+            String bankBrandName
+    ) {}
 
     private final BillingService billingService;
     private final EmailNotificationService emailNotificationService;
@@ -82,5 +96,52 @@ public class SePayPollingService {
         } catch (Exception ex) {
             log.debug("SePay polling error: {}", ex.getMessage());
         }
+    }
+
+    public List<DonationTransactionDto> fetchDonationTransactions() {
+        List<DonationTransactionDto> result = new ArrayList<>();
+        if (sepayApiToken == null || sepayApiToken.isBlank()) {
+            return result;
+        }
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("https://my.sepay.vn/userapi/transactions/list?limit=50"))
+                    .header("Authorization", "Bearer " + sepayApiToken.trim())
+                    .header("Accept", "application/json")
+                    .timeout(Duration.ofSeconds(8))
+                    .GET()
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                return result;
+            }
+            JsonNode root = objectMapper.readTree(response.body());
+            JsonNode transactions = root.path("transactions");
+            if (!transactions.isArray()) {
+                return result;
+            }
+            for (JsonNode tx : transactions) {
+                BigDecimal amountIn = new BigDecimal(tx.path("amount_in").asText("0"));
+                if (amountIn.compareTo(BigDecimal.ZERO) <= 0) {
+                    continue;
+                }
+                String content = tx.path("transaction_content").asText("");
+                Matcher matcher = DONATION_PATTERN.matcher(content);
+                if (matcher.find()) {
+                    result.add(new DonationTransactionDto(
+                            "SEPAY-" + tx.path("id").asText(),
+                            matcher.group(1),
+                            amountIn,
+                            content,
+                            tx.path("transaction_date").asText(""),
+                            tx.path("bank_brand_name").asText("MB")
+                    ));
+                }
+            }
+        } catch (Exception ex) {
+            log.debug("SePay fetch donations error: {}", ex.getMessage());
+        }
+        return result;
     }
 }

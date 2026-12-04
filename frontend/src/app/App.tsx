@@ -17,6 +17,7 @@ import { StatusPage, StatusRoute } from './StatusPage'
 import { UiPreviewPage } from '../features/dev/UiPreviewPage'
 import { ProfilePage } from '../features/profile/pages/ProfilePage'
 import { InvoicesPage } from '../features/billing/InvoicesPage'
+import { DonationsPage } from '../features/billing/DonationsPage'
 import { MyInvoicesPage } from '../features/billing/MyInvoicesPage'
 import { UsersPage } from '../features/users/pages/UsersPage'
 import { ApartmentsPage } from '../features/apartments/pages/ApartmentsPage'
@@ -79,6 +80,7 @@ export function App() {
           <Route path="/fee-periods" element={<Suspense fallback={<PageState kind="loading" title="Đang tải đợt thu phí…" />}><FeePeriodsPage /></Suspense>} />
           <Route path="/fee-periods/:id" element={<Suspense fallback={<PageState kind="loading" title="Đang tải đợt thu phí…" />}><FeePeriodDetailPage /></Suspense>} />
           <Route path="/invoices" element={<InvoicesPage />} />
+          <Route path="/donations" element={<DonationsPage />} />
           <Route path="/residents/:id" element={<ResidentDetailPage />} />
         </Route>
         <Route element={<ProtectedRoute roles={['ADMIN', 'STAFF']} />}>
