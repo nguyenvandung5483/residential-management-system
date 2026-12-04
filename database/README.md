@@ -2,13 +2,17 @@
 
 ## Một schema hiện tại
 
-### Phase 14 — Phiếu thu và chứng từ bất biến — V24/B24
+### Phase 13 — Đợt đóng góp tự nguyện — V25/B25
 
-Schema hiện hành sau Phase 14 là **V24**, Maven đóng gói [**database.sql**](database.sql) thành `B24__database.sql`. Snapshot lịch sử [**B23__database.sql**](../backend/src/main/resources/db/migration/B23__database.sql) được lưu nguyên bytes từ commit hợp nhất `b69c838` để database dựng từ B23 có thể nâng cấp tuần tự lên V24; toàn bộ `V1–V23` và `B10–B22` giữ nguyên tuyệt đối.
+Schema hiện hành là **V25/B25**. `V25__donation_campaigns.sql` thêm đợt đóng góp, kiểm tra khoảng ngày, trạng thái OPEN/CLOSED và FK RESTRICT từ phiếu DONATION đến đợt. `database.sql`/B25 là baseline cho database mới; migration V25 dùng để nâng cấp tuần tự. Không repair/reset database cũ.
+
+### Phase 14 — Phiếu thu và chứng từ bất biến — V24/B24 (lịch sử)
+
+V24 là migration lịch sử tạo bảng phiếu thu; V25 nối khóa ngoại tới đợt đóng góp. Snapshot lịch sử B23 và các migration trước đó không bị sửa.
 
 - **V24 (`V24__receipts.sql`):** bổ sung bảng `receipts` bất biến dùng chung cho cả hai luồng `INVOICE` (Phase 11–12) và `DONATION` (Phase 13):
   - `receipt_code` (`PT-YYYYMM-XXXXXX`) unique, `receipt_type` (`INVOICE`/`DONATION`), `payment_method` (`CASH`/`QR`), `invoice_id` nullable unique (`uk_receipts_invoice` chặn lập 2 phiếu cho cùng một hóa đơn), `donation_campaign_id` nullable (cho phép một hộ đóng góp nhiều lần cùng đợt), `household_id`, `apartment_id`, `payer_user_id` nullable, `payer_name_snapshot`, `apartment_code_snapshot`, `title_snapshot`, `items_snapshot` (`JSON`), `amount` (`> 0`), `confirmed_by` nullable (`payment_method = 'QR' OR confirmed_by IS NOT NULL`), `payment_channel`, `paid_at`, `note`, `created_at`.
-  - Không tạo trước bảng `invoices` (Phase 11) hoặc `donation_campaigns` (Phase 13) và chưa gắn FK tới hai bảng đó; toàn bộ FK tới `households`, `apartments`, `users` (`payer_user_id`, `confirmed_by`) đều dùng `ON DELETE RESTRICT ON UPDATE RESTRICT`.
+  - V24 không tạo bảng `invoices` hoặc `donation_campaigns`; V25 tạo campaign và gắn FK RESTRICT. Toàn bộ FK tới `households`, `apartments`, `users` (`payer_user_id`, `confirmed_by`) đều dùng `ON DELETE RESTRICT ON UPDATE RESTRICT`.
 
 ### Hợp nhất Phase 8 và billing — V23/B23
 
@@ -16,9 +20,9 @@ Schema hiện hành sau hợp nhất là **V23**, Maven đóng gói thành **B23
 
 **Không chạy nâng cấp tự động trên database đã áp V17 cư trú hoặc baseline B17 cư trú của nhánh Phase 8 cũ.** Hai nhánh có lịch sử V17 khác nhau; phải sao lưu, đối chiếu schema/Flyway history và lập phương án chuyển đổi riêng trước khi chạy bản hợp nhất. Không repair checksum, xóa history hoặc reset dữ liệu để bỏ qua xung đột. Database billing V22 có thể nâng bằng V23; database mới dùng B23. Việc merge mã không chuyển đổi database đang dùng.
 
-[**database.sql**](database.sql) là schema hiện tại sau **V23**, gồm đăng ký cư trú, danh mục/đợt thu, thời gian riêng và lịch sử điều chỉnh cùng các module trước đó. Không chứa dữ liệu cá nhân/mẫu. Các bảng lịch/Settings cũ chỉ giữ lưu trữ để bảo toàn lịch sử, không còn entity/API nghiệp vụ đọc ghi. Thiết kế v1.0 theo [spec](../BlueMoon_v1.0_Codex_Spec.md).
+[**database.sql**](database.sql) là schema hiện tại sau **V25**, gồm đợt đóng góp và phiếu thu cùng đăng ký cư trú, khoản thu phí và các module trước đó. Không chứa dữ liệu cá nhân/mẫu. Các bảng lịch/Settings cũ chỉ giữ lưu trữ để bảo toàn lịch sử, không còn entity/API nghiệp vụ đọc ghi. Thiết kế v1.0 theo [spec](../BlueMoon_v1.0_Codex_Spec.md).
 
-Maven sinh `B23__database.sql` nguyên bytes từ database.sql. Database mới dùng B23; database billing có history nâng bằng V23, giữ snapshot B22 và các migration billing đã áp dụng. Database Phase 8 cũ cần đối chiếu như cảnh báo trên. Không import schema tạo mới lên dữ liệu đang dùng.
+Maven sinh `B25__database.sql` nguyên bytes từ database.sql. Database mới dùng B25; database có lịch sử tiếp tục dùng migration tuần tự. Database Phase 8 cũ cần đối chiếu như cảnh báo trên. Không import schema tạo mới lên dữ liệu đang dùng.
 
 ### Thời gian độc lập (V22)
 
@@ -143,7 +147,7 @@ erDiagram
   }
 ```
 
-Tổng cộng trong [`database.sql`](database.sql) hiện có **17 bảng** (bao gồm `receipts` từ V24, các bảng cư trú/tài khoản `V1–V16` & `V23`, nhóm kỳ thu/đơn giá `V17–V22` và các bảng kỹ thuật/lưu trữ lịch sử `account_management_lock`, `legacy_contact_archive`, `billing_schedule_versions`, `billing_schedule_state`, `fee_period_schedules`; đã bỏ `household_code_sequence` ở V15 và `apartment_code_sequence` ở V12). Flyway tự quản lý bảng lịch sử của nó. Chưa có bảng `invoices` (Phase 11) hoặc `donation_campaigns` (Phase 13).
+Tổng cộng trong [`database.sql`](database.sql) hiện có **18 bảng**, bao gồm `receipts` (V24) và `donation_campaigns` (V25), cùng các bảng cư trú, tài khoản, kỳ thu và lưu trữ lịch sử. Flyway tự quản lý bảng lịch sử của nó. Chưa có bảng `invoices` (Phase 11).
 
 ## Database test có lịch sử của nhánh cũ
 

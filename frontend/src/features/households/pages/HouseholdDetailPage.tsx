@@ -83,6 +83,7 @@ export function HouseholdDetailPage() {
             <p className="description">
               Căn hộ <Link className="apartment-link" to={`/apartments/${data.apartment.id}`}>{data.apartment.code}</Link> · Tầng {data.apartment.floor} ({formatArea(data.apartment.area)})
             </p>
+            <p><Link className="apartment-link" to={`/receipts?receiptType=DONATION&householdId=${encodeURIComponent(data.id)}`}>Lịch sử đóng góp của hộ</Link></p>
           </div>
           {canManage && data.active && (
             <div className="apartment-row-actions">

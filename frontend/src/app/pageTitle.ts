@@ -12,6 +12,7 @@ export function pageTitle(pathname: string, dev = false): string {
     '/fee-types': 'Danh mục khoản phí',
     '/fee-periods': 'Đợt thu phí',
     '/receipts': 'Phiếu thu',
+    '/donation-campaigns': 'Đóng góp tự nguyện',
   }
   if (titles[path]) return titles[path]
   if (/^\/apartments\/[^/]+$/.test(path)) return 'Chi tiết căn hộ'

@@ -74,6 +74,8 @@ public class SecurityConfig {
                     requests.requestMatchers("/api/residents", "/api/residents/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers("/api/fee-types", "/api/fee-types/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers("/api/fee-periods", "/api/fee-periods/**").hasAnyRole("ADMIN", "STAFF");
+                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/donation-campaigns", "/api/donation-campaigns/**").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
+                    requests.requestMatchers("/api/donation-campaigns", "/api/donation-campaigns/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/receipts", "/api/receipts/**").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
                     if (environment.acceptsProfiles(Profiles.of("dev"))) {
                         requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/dev/overview").permitAll();

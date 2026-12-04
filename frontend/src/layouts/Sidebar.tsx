@@ -19,6 +19,7 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
     { title: 'QUẢN LÝ THU PHÍ', links: [
       ...(manage ? [{ to: '/fee-types', label: 'Danh mục khoản phí', icon: 'invoice' as const }, { to: '/fee-periods', label: 'Đợt thu phí', icon: 'calendar' as const }] : []),
       ...(manage || user?.role === 'RESIDENT' ? [{ to: '/receipts', label: manage ? 'Phiếu thu' : 'Phiếu thu của tôi', icon: 'wallet' as const }] : []),
+      ...(manage || user?.role === 'RESIDENT' ? [{ to: '/donation-campaigns', label: 'Đóng góp tự nguyện', icon: 'wallet' as const }] : []),
     ] },
     { title: 'TÀI KHOẢN & HỆ THỐNG', links: [...(manage ? [{ to: '/users', label: 'Quản lý tài khoản', icon: 'role' as const, end: true }] : []), { to: '/profile', label: 'Hồ sơ cá nhân', icon: 'profile', end: true }] },
   ]

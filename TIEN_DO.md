@@ -4,6 +4,8 @@ Cập nhật: **03/12/2026**. Đây là **file duy nhất theo dõi tiến độ
 
 ## 1. Hiện đang ở đâu?
 
+**Phase 13 — Đóng góp tự nguyện (04/12/2026): đã triển khai luồng V25.** Có campaign CRUD/đóng, cư dân xem danh sách, nhân viên ghi nhận tiền mặt thành phiếu DONATION bất biến, thống kê tổng thu/số hộ/số giao dịch và lịch sử phiếu từ hồ sơ hộ. Chặn thu ngoài khoảng ngày hoặc campaign CLOSED; cho phép thu nhiều lần/hộ; không tạo hóa đơn/công nợ và không bật QR. V25 nối FK RESTRICT campaign vào receipts, giữ nguyên V24 và snapshot B23. 5 test service/schema đã qua; frontend typecheck/build/lint đã qua. Full backend verify vẫn lỗi do Flyway V17/database fixture cũ đã ghi nhận; migration V25 chưa chạy trên schema MySQL test chuyên biệt, database ứng dụng chưa đụng tới.
+
 **Hợp nhất Phase 8 và billing (03/12/2026):** giữ cả đăng ký/biến động cư trú và danh mục/đợt thu phí, sidebar bốn nhóm có các chức năng của hai nhánh. Xử lý trùng V17: migration cư trú chuyển nguyên nội dung sang V23, billing V17–V22 giữ nguyên; schema chung B23 và snapshot billing B22. Database Phase 8 đã áp V17/B17 cũ cần đối chiếu riêng trước nâng cấp, không tự repair/reset. Xem database/README.md và kết quả kiểm thử hợp nhất ở docs/TESTING.md.
 
 **Phase 10 — đơn giản hóa theo đợt độc lập, V22 (03/12/2026): đã triển khai và kiểm chứng phạm vi.** Sidebar chia 4 nhóm theo quyền, giảm khoảng cách, giữ thu gọn/mobile. Bỏ Settings, chốt lịch, tính thử và các mốc kế hoạch/nhắc/đến thu/chờ khỏi frontend, API và nghiệp vụ backend. Bảng lịch/Settings cũ chỉ lưu trữ; không xóa lịch sử hoặc sửa migration đã áp dụng.
@@ -412,11 +414,11 @@ Xong khi: mỗi hóa đơn tối đa một phiếu thu hợp lệ, thu đủ m�
 
 ### Phase 13 — Đóng góp tự nguyện
 
-- [ ] **P13.01 — DB/BE:** Đợt đóng góp: mã/tên/mục đích, thời gian và OPEN/CLOSED.
-- [ ] **P13.02 — BE/FE:** Tạo/sửa/tra cứu/đóng đợt, hiển thị cho cư dân theo quyền.
-- [ ] **P13.03 — BE/FE:** Ghi nhận tiền mặt theo đợt/hộ với số tiền dương, dùng phiếu DONATION; một hộ được đóng nhiều lần, không tạo công nợ.
-- [ ] **P13.04 — BE/FE:** Lịch sử đóng góp của hộ và danh sách thực thu cho quản trị; không lộ hộ khác.
-- [ ] **P13.05 — QA:** Số tiền sai, đợt đóng/hết hạn, ghi trùng và đóng nhiều lần hợp lệ; QR đóng góp chỉ làm khi có xác nhận mở rộng phạm vi.
+- [x] **P13.01 — DB/BE:** V25/B25 đợt đóng góp, code sinh tự động, tên/mục đích, ngày và OPEN/CLOSED.
+- [x] **P13.02 — BE/FE:** Tạo/sửa trước ngày bắt đầu/tra cứu/đóng, cư dân xem đợt; API và UI phân quyền.
+- [x] **P13.03 — BE/FE:** Ghi nhận CASH dương qua phiếu DONATION; nhiều lần/hộ, không tạo công nợ.
+- [x] **P13.04 — BE/FE:** Phiếu được lọc theo hộ/đợt, link lịch sử ở hồ sơ hộ, thống kê thực thu quản trị; quyền phiếu RESIDENT giới hạn theo payer hiện tại.
+- [x] **P13.05 — QA (unit/schema resource):** số tiền 0, đợt đóng/hết hạn, đóng góp nhiều lần cùng hộ; schema B25 khớp database.sql. Chưa chạy migration V25 trên MySQL test hoặc UI/API end-to-end do database test opt-in không được cấu hình; không nâng database ứng dụng.
 
 Xong khi: đóng góp độc lập với hóa đơn, thống kê được tiền thực thu và không buộc hộ phải đóng.
 

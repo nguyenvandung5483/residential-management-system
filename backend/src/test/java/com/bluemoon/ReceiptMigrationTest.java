@@ -38,7 +38,8 @@ class ReceiptMigrationTest {
         Path cleanDir = Files.createDirectory(files.resolve("fresh"));
         copy("B23__database.sql", oldDir);
         copy("V24__receipts.sql", oldDir);
-        copy("B24__database.sql", cleanDir);
+        copy("B23__database.sql", cleanDir);
+        copy("V24__receipts.sql", cleanDir);
 
         flyway(upgrade, oldDir).target("23").load().migrate();
         try (var c = connect(upgrade); var sql = c.createStatement()) {

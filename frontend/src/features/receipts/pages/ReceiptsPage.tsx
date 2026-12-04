@@ -37,6 +37,7 @@ export function ReceiptsPage() {
   const fromDate = params.get('fromDate') || ''
   const toDate = params.get('toDate') || ''
   const receiptType = params.get('receiptType') || ''
+  const householdId = params.get('householdId') || ''
   const paymentMethod = params.get('paymentMethod') || ''
   const sort = params.get('sort') || 'paidAt,desc'
   const page = Math.max(0, Math.trunc(Number(params.get('page')) || 0))
@@ -68,6 +69,7 @@ export function ReceiptsPage() {
       fromDate,
       toDate,
       receiptType,
+      householdId,
       paymentMethod,
       sort,
       page: String(page),
@@ -95,7 +97,7 @@ export function ReceiptsPage() {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [q, fromDate, toDate, receiptType, paymentMethod, sort, page, size, attempt, setParams])
+  }, [q, fromDate, toDate, receiptType, householdId, paymentMethod, sort, page, size, attempt, setParams])
 
   function updateFilters(patch: Record<string, string>) {
     setParams(current => {
@@ -119,7 +121,7 @@ export function ReceiptsPage() {
     updateFilters({ q: queryInput.trim(), page: '0' })
   }
 
-  const hasFilters = Boolean(q || fromDate || toDate || receiptType || paymentMethod || sort !== 'paidAt,desc')
+  const hasFilters = Boolean(q || fromDate || toDate || receiptType || householdId || paymentMethod || sort !== 'paidAt,desc')
 
   return (
     <ListPageLayout className="receipts-list-page">
