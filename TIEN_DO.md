@@ -1,8 +1,10 @@
 # Tiến độ và phân chia công việc BlueMoon v1.0
 
-**Bổ sung tạm dừng / tiếp tục đợt thu (04/12/2026):** ADMIN/STAFF có icon Tạm dừng/Tiếp tục trực tiếp tại cột Thao tác và trang chi tiết. Thêm PAUSED cho hiển thị/lọc/thống kê, giữ trạng thái lưu OPEN/CLOSED và khóa cấu hình. Pause chặn thanh toán mới và phát hành thêm; resume giữ hóa đơn/ngày bắt đầu/đơn giá/hạn, không phát hành lại. Retry giao dịch đã thu vẫn trả phiếu cũ; khóa period trước invoice để đồng bộ với pause. V27 thêm collection_paused, baseline mới B27 và giữ nguyên B26. Chưa áp migration/restart backend ứng dụng; cần người dùng cho phép riêng theo giới hạn database trước đó. Kiểm tra tập trung và giới hạn xem docs/TESTING.md.
+**Bổ sung tạm dừng / tiếp tục đợt thu (04/12/2026):** ADMIN/STAFF có icon Tạm dừng/Tiếp tục trực tiếp tại cột Thao tác và trang chi tiết. Thêm PAUSED cho hiển thị/lọc/thống kê, giữ trạng thái lưu OPEN/CLOSED và khóa cấu hình. Pause chặn thanh toán mới và phát hành thêm; resume giữ hóa đơn/ngày bắt đầu/đơn giá/hạn, không phát hành lại. Retry giao dịch đã thu vẫn trả phiếu cũ; khóa period trước invoice để đồng bộ với pause. V27 thêm collection_paused; B28 hiện là baseline từ database.sql, giữ B26/B27 cũ. V27 đã áp ở schema test từ lượt trước; V28 chưa chạy MySQL migration, không áp migration/restart backend ứng dụng. Kiểm tra tập trung và giới hạn xem docs/TESTING.md.
 
 **Task 13–14 — P12.02 (04/12/2026):** Đã tích hợp API ADMIN/STAFF POST /api/invoices/{id}/cash-payment và nút Thu tiền mặt tại chi tiết hóa đơn quản trị. Server lấy đủ 100% tổng và tên chủ hộ từ snapshot hóa đơn, lưu nhân viên/thời điểm thu, tái sử dụng completion Task 12; khóa invoice + identity retry + UNIQUE chống trùng, receipt và PAID cùng transaction. Thu được UNPAID quá hạn và công nợ chủ hộ cũ, giữ nguyên người chịu trách nhiệm. Dialog bốn thông tin, checkbox bắt buộc, khóa khi gửi, giữ key qua retry/reload, cập nhật PAID/mã phiếu thu và lỗi API tiếng Việt. Backend compile, frontend build và CashPaymentEssentialTest 5/5 PASS trên schema task13_cash_20261204_test riêng. Chờ người dùng tự kiểm thử trình duyệt. Không full test/Maven verify, không migrate/repair DB ứng dụng, không commit/push; không triển khai QR, trang thu riêng hoặc tra cứu/in phiếu thu Phase 14. Dừng sau Task 14.
+
+**P12.03–P12.07 (04/12/2026):** V28 thêm payment_transactions/payment_events; PaymentCompletionService là writer dùng chung cho CASH và QR. QR mock chỉ bật trong profile dev; SVG được ghi rõ là mô phỏng, backend cấp số tiền/tham chiếu/hạn và frontend poll trạng thái. Callback HMAC kiểm tra chữ ký, VND/số tiền/hạn; callback lỗi được lưu riêng và có trang đối soát ADMIN/STAFF. Không có provider/tài khoản nhận thật nên chưa tích hợp thu tiền thật. 3 unit signature/schema resource PASS; backend compile và frontend build PASS (Node hiện cảnh báo cần phiên bản mới hơn), chưa chạy lint. Chưa thử migration MySQL V28, e2e/race/rollback; không nâng database ứng dụng.
 
 
 **Task 12 — P12.01 (04/12/2026):** Đã thêm V26/receipts cùng entity/package Phase 14, giữ B25 và sinh B26. Lưu INVOICE/DONATION, snapshot gồm tên người xác nhận, UNIQUE invoice/request/mã giao dịch nguồn, FK số tiền bằng tổng invoice. PaymentCompletionService MANDATORY khóa+refresh invoice, thu đúng 100% nguyên VND, receipt+PAID nguyên tử, giữ người chịu trách nhiệm cũ và phân biệt retry với thực thu khác. Backend compile PASS; lần kiểm tra cuối 9/9 ca thiết yếu PASS trên MySQL riêng (7 service, 1 migration, 1 packaging), sau sửa fixture thiếu quyền trigger thành CHECK và bổ sung snapshot tên người xác nhận. Không full test/verify, chưa cash API/QR callback/UI/Phase 14 read/print, không migrate/repair DB ứng dụng hoặc commit/push. Cần hòa giải add/add khi merge Phase 14 (V24 trùng, kiểu amount/đơn giá, snapshot người xác nhận và constructor identity); chưa campaign table/FK, Phase 13 cần xác thực trước ghi DONATION. Chưa kiểm chứng tiền thật/đối soát hoặc nghiệm thu toàn Phase 12. Hợp đồng và kết quả tại API.md/TESTING.md; [danh sách task thành viên 1](docs/TASKS_MEMBER_1.md). Dừng Task 12.
@@ -28,7 +30,7 @@ Cập nhật: **04/12/2026**. Đây là **file duy nhất theo dõi tiến độ
 
 ## 1. Hiện đang ở đâu?
 
-Hiện tại: đã triển khai phạm vi mã Task 01–09, rà soát Task 10 và bổ sung thống kê hóa đơn P15.02 ở Task 11; chưa nghiệm thu hoàn tất Phase 11 hoặc báo cáo P15.02 trên trình duyệt. Các điểm chặn bàn giao Phase 11 ở mục Task 10; giới hạn số liệu PAID/Phase 12 và kiểm tra Task 11 ở đầu file. Chưa triển khai nghiệp vụ Phase 12 thay thành viên 2.
+Hiện tại: đã triển khai phạm vi mã Task 01–09, rà soát Task 10, bổ sung thống kê hóa đơn P15.02 ở Task 11, hoàn thiện cash/P12.02 và QR mock/đối soát P12.03–P12.07. Chưa nghiệm thu trình duyệt, chưa có provider tiền thật và chưa hoàn tất QA migration/e2e/race/rollback của P12.08. Các điểm chặn Phase 11 ở mục Task 10; giới hạn PAID và kiểm tra P15.02 ở đầu file. Không áp V28 lên DB ứng dụng.
 
 ### Các mốc trước — lịch sử, không phải trạng thái hiện tại
 
@@ -433,14 +435,14 @@ Xong khi: hóa đơn đúng tiền, đúng người chịu trách nhiệm, bảo
 
 ### Phase 12 — Thu tiền mặt, QR và đối soát
 
-- [ ] **P12.01 — DB/BE:** Thiết kế receipts và service hoàn tất thanh toán dùng chung; khóa hóa đơn, unique invoice_id, số tiền đúng tổng và cập nhật PAID nguyên tử.
+- [x] **P12.01 — DB/BE:** V26 receipts dùng chung và PaymentCompletionService MANDATORY; khóa invoice, unique invoice_id/request/source transaction, đúng đủ tiền và ghi receipt + PAID nguyên tử.
 - [x] **P12.02 — BE/FE (Task 13–14):** Thu tiền mặt ngay chi tiết hóa đơn quản trị; xác nhận đã nhận đủ/đã trả lại tiền thừa, tạo phiếu thu INVOICE/CASH và PAID cùng transaction; không ghi thanh toán từng phần. Build và 5 ca backend thiết yếu PASS; chờ người dùng kiểm thử trình duyệt.
-- [ ] **P12.03 — DB/BE:** payment_transactions và payment_events khi cần; mã đối soát/idempotency, trạng thái chờ/hết hạn/sai tiền và bảo toàn từng khoản tiền thực nhận.
-- [ ] **P12.04 — BE/FE:** Adapter QR mock/sandbox có nhãn mô phỏng; backend lấy tiền từ hóa đơn, tạo QR và frontend hỏi trạng thái backend.
-- [ ] **P12.05 — BE:** Xác minh callback/chữ ký/tiền tệ/mã giao dịch/số tiền; chống replay, callback trùng và online/offline đồng thời.
-- [ ] **P12.06 — BE/FE:** Danh sách ngoại lệ đối soát: thiếu/thừa/trùng/mã sai/đến sau đã trả hoặc hết hạn; không cộng dồn tiền thiếu, không tự hoàn tiền.
-- [ ] **P12.07 — BE/QA:** Tích hợp provider thật khi được cung cấp và cho phép cấu hình; quản lý secret ngoài source. Chưa đủ điều kiện thì ghi rõ chỉ đạt mock/sandbox.
-- [ ] **P12.08 — QA:** Chữ ký giả, tiền sai, nhiều khoản thiếu, retry, hai khoản tiền thật cho cùng QR, rollback và đồng thời; kiểm tra bằng MySQL.
+- [x] **P12.03 — DB/BE:** V28 payment_transactions/payment_events, request/reference idempotency, pending/expired/mismatch/failed/duplicate/review; callback events giữ từng khoản tiền kể cả invoice đã PAID.
+- [x] **P12.04 — BE/FE:** Adapter QR mock dev-only, payload thành QR SVG có nhãn mô phỏng; tiền do backend lấy từ invoice, FE poll trạng thái backend.
+- [x] **P12.05 — BE:** HMAC callback, currency/amount/reference validation, event replay idempotency và settlement dùng completion chung.
+- [x] **P12.06 — BE/FE:** Trang đối soát cho mismatch/duplicate/unmatched/signature/review; không tạo receipt thứ hai, cộng thiếu hoặc hoàn tiền.
+- [x] **P12.07 — BE/QA (mock only):** Mode cấu hình; chưa có provider/tài khoản nhận/secret thật nên chưa tích hợp tiền thật; mock bị giới hạn profile dev.
+- [ ] **P12.08 — QA:** 3 unit signature/schema resource PASS; backend compile/frontend build PASS. Còn thiếu migration MySQL V27→V28 và e2e/race/rollback theo checklist. Chưa áp dụng V28 lên DB ứng dụng.
 
 Xong khi: mỗi hóa đơn tối đa một phiếu thu hợp lệ, thu đủ một lần; mọi khoản tiền online bất thường vẫn có dấu vết đối soát. QR thật và mô phỏng phải được báo riêng.
 

@@ -30,3 +30,10 @@
 .invoice-cash-confirm { display: flex; align-items: flex-start; gap: 10px; line-height: 1.6; cursor: pointer; }
 .invoice-cash-confirm input { flex: 0 0 auto; margin-top: 6px; accent-color: var(--color-primary); }
 .invoice-cash-success { overflow-wrap: anywhere; }
+.invoice-qr-panel { margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--border, #d9deea); border-radius: 14px; background: var(--surface-subtle, #f8f9fc); }
+.invoice-qr-panel h3 { margin: 0 0 .5rem; }
+.invoice-qr-panel dl { display: flex; flex-wrap: wrap; gap: .75rem 2rem; }
+.invoice-qr-panel dl div { display: grid; gap: .2rem; }
+.invoice-qr-panel dt { color: var(--text-muted, #667085); font-size: .85rem; }
+.invoice-qr-payload { display: block; overflow-wrap: anywhere; margin: .75rem 0; padding: .75rem; background: white; border-radius: 8px; }
+.invoice-mock-qr { width: fit-content; margin: 1rem auto; padding: .75rem; background: white; border-radius: 8px; }

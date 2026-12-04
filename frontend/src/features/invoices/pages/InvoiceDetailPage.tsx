@@ -10,6 +10,7 @@ import { IconButton } from '../../../components/ui/ActionButton'
 import { Table } from '../../../components/ui/Table'
 import { InvoiceStatus } from '../components/InvoiceStatus'
 import { CashPaymentControl, type CashPaymentResult } from '../components/CashPaymentControl'
+import { QrPaymentControl } from '../components/QrPaymentControl'
 import type { Invoice } from '../types'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import '../invoices.css'
@@ -63,7 +64,7 @@ export function InvoiceDetailPage({ resident = false }: { resident?: boolean }) 
             setData(current => current?.id === result.invoiceId ? { ...current, status: result.status, overdue: false } : current)
           }} />
         </div>}
-        {resident && data.status === 'UNPAID' && <div className="invoice-payment-slot">{/* Phase 12: mount real payment actions here once its API/workflow exists. */}</div>}
+        {data.status === 'UNPAID' && <QrPaymentControl invoiceId={data.id} onPaid={()=>setAttempt(n=>n+1)}/>}
       </DataTableCard>
     </>}
   </ListPageLayout>

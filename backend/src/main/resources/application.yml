@@ -37,6 +37,10 @@ server:
     include-message: never
     include-stacktrace: never
 app:
+  payment:
+    qr:
+      mode: ${QR_PAYMENT_MODE:mock}
+      callback-secret: ${QR_CALLBACK_SECRET:bluemoon-mock-only}
   bootstrap:
     enabled: ${DEV_SEED_ENABLED:false}
     admin-username: ${BOOTSTRAP_ADMIN_USERNAME:admin}

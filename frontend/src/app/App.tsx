@@ -33,6 +33,7 @@ const InvoiceDetailPage = lazy(() => import('../features/invoices/pages/InvoiceD
 const MyInvoicesPage = lazy(() => import('../features/invoices/pages/MyInvoicesPage').then(module => ({ default: module.MyInvoicesPage })))
 const MyInvoiceDetailPage = lazy(() => import('../features/invoices/pages/InvoiceDetailPage').then(module => ({ default: module.MyInvoiceDetailPage })))
 const InvoiceStatisticsPage = lazy(() => import('../features/invoice-statistics/InvoiceStatisticsPage').then(module => ({ default: module.InvoiceStatisticsPage })))
+const PaymentReconciliationPage = lazy(() => import('../features/invoice-statistics/PaymentReconciliationPage').then(module => ({ default: module.PaymentReconciliationPage })))
 
 type Health = {
   status: string
@@ -76,6 +77,7 @@ export function App() {
           <Route path="/residence-events" element={<ResidenceEventsPage />} />
           <Route path="/fee-types" element={<FeeTypesPage />} />
           <Route path="/invoice-statistics" element={<Suspense fallback={<PageState kind="loading" title="Đang tải thống kê…" />}><InvoiceStatisticsPage /></Suspense>} />
+          <Route path="/payment-reconciliation" element={<Suspense fallback={<PageState kind="loading" title="Đang tải đối soát…" />}><PaymentReconciliationPage /></Suspense>} />
           <Route path="/invoices" element={<Suspense fallback={<PageState kind="loading" title="Đang tải hóa đơn…" />}><InvoicesPage /></Suspense>} />
           <Route path="/invoices/:id" element={<Suspense fallback={<PageState kind="loading" title="Đang tải hóa đơn…" />}><InvoiceDetailPage /></Suspense>} />
           <Route path="/fee-periods" element={<Suspense fallback={<PageState kind="loading" title="Đang tải đợt thu phí…" />}><FeePeriodsPage /></Suspense>} />

@@ -13,6 +13,7 @@ export function pageTitle(pathname: string, dev = false): string {
     '/fee-periods': 'Đợt thu phí',
     '/invoices': 'Hóa đơn',
     '/invoice-statistics': 'Thống kê thu phí',
+    '/payment-reconciliation': 'Đối soát thanh toán',
     '/my-invoices': 'Hóa đơn của tôi',
   }
   if (titles[path]) return titles[path]

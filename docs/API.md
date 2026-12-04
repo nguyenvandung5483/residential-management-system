@@ -415,7 +415,7 @@ Lưu `collection_paused` riêng, không thay status OPEN/CLOSED, ngày bắt đ�
 
 Đợt tạm dừng từ chối thanh toán mới bằng 409 FEE_PERIOD_PAUSED và từ chối phát hành thêm hóa đơn. Retry khoản đã thanh toán vẫn trả phiếu thu cũ. Thứ tự khóa chung actor → period → invoice → receipt: nếu thanh toán lấy khóa trước thì được hoàn tất trước khi pause thành công; nếu pause lấy khóa trước thì thanh toán chờ và bị chặn sau commit. Resume không phát hành lại hóa đơn/thông báo. Kết thúc đợt vẫn được phép từ PAUSED, sau đó không resume; công nợ đợt đã kết thúc tiếp tục theo quy tắc thu công nợ hiện hành, không bị cờ pause cũ chặn.
 
-Schema V27 thêm một boolean mặc định false; baseline mới B27, B26 giữ nguyên để nâng cấp. Chưa áp migration lên database ứng dụng nếu chưa được người dùng cho phép riêng.
+Schema V27 thêm một boolean mặc định false; baseline mới khi đó là B27. B28 hiện được đóng gói từ `database/database.sql` và giữ nguyên migration cũ. V27 đã áp ở schema test từ lượt trước; V28 chưa thử migration MySQL và chưa áp vào database ứng dụng.
 
 `POST /api/invoices/{id}/cash-payment` — ADMIN/STAFF active, session đăng nhập và CSRF header lấy từ `GET /api/auth/csrf`.
 
@@ -438,5 +438,14 @@ Response 200 (ID và tiền là string):
 CashPaymentService mở transaction, khóa và refresh invoice, gọi PaymentCompletionService Task 12. Tạo INVOICE/CASH và đổi PAID cùng commit; lỗi rollback toàn bộ. Chỉ thu UNPAID, kể cả quá hạn/đợt CLOSED/chủ hộ cũ inactive hoặc đã chuyển đi; không đổi responsible_user_id. UNIQUE invoice/request và khóa invoice bảo vệ thao tác đồng thời. Cùng requestId, cùng nhân viên trả lại phiếu thu và paidAt cũ với replay=true; request khác cho invoice đã thu trả 409 INVOICE_ALREADY_PAID; đổi nhân viên cùng key trả 409 PAYMENT_RETRY_CONFLICT.
 
 Lỗi: 400 VALIDATION_ERROR (DTO)/CASH_CONFIRMATION_REQUIRED (service); 401 UNAUTHENTICATED; 403 FORBIDDEN/CSRF_INVALID; 404 INVOICE_NOT_FOUND; 409 PAYMENT_IDENTITY_CONFLICT, PAYMENT_RETRY_CONFLICT, INVOICE_ALREADY_PAID, PAYMENT_DATA_INCONSISTENT, INVOICE_ITEMS_INVALID, PAYMENT_INVALID hoặc DATA_CONFLICT khi constraint bị vi phạm. Lỗi khóa/kết nối DB có thể trả 503 DATABASE_UNAVAILABLE; retry giữ cùng requestId. Không suy luận đã thu thành công từ lỗi mạng.
+
+## P12.03–P12.08 — QR mock và đối soát (V28)
+
+- `POST /api/invoices/{id}/qr-payment` nhận `{requestId}`. Backend lấy tổng tiền/đơn vị tiền từ invoice, tạo phiên `PENDING` hết hạn sau 15 phút và trả transaction/reference/amount/currency/payload. Request lặp cùng key/hóa đơn trả cùng phiên; key dùng cho hóa đơn khác conflict. Chỉ hoạt động trong profile `dev` với `QR_PAYMENT_MODE=mock`.
+- `GET /api/payment-transactions/{id}` trả trạng thái từ backend; quyền được kiểm tra theo invoice. Trong dev, `POST /api/payment-transactions/{id}/simulate-success` đi qua cùng callback/signature/settlement pipeline. Payload trên UI là dữ liệu mô phỏng, không phải QR ngân hàng thật.
+- `POST /api/payments/qr/callback` không yêu cầu session/CSRF; kiểm tra HMAC-SHA256 header `X-Payment-Signature`. Chuỗi ký UTF-8 là `eventId\nproviderReference\nsourceTransactionId\namount\ncurrency\nstatus`; chữ ký hex. Callback event ID trùng idempotent. Callback lạ, chữ ký sai, sai tiền/tiền tệ, hết hạn, giao dịch thứ hai và settlement conflict được lưu trong `payment_events`; không cộng dồn thanh toán thiếu.
+- V28 thêm `payment_transactions` và `payment_events`; receipt V26 dùng chung cho CASH/QR. Chỉ SUCCESS hợp lệ, đủ tổng VND mới gọi `PaymentCompletionService`; receipt QR và invoice PAID cùng transaction. Sai lệch/giao dịch thứ hai không tạo receipt hợp lệ thứ hai.
+- `GET /api/payment-reconciliation?page=&size=` chỉ ADMIN/STAFF; liệt kê mismatch, giao dịch thứ hai, callback unmatched/chữ ký lỗi, tiền đến sau hạn và settlement cần rà soát. Không tự sửa, cộng tiền thiếu hoặc hoàn tiền.
+- Chưa có thông tin provider/tài khoản nhận nên chỉ cung cấp adapter mock trong dev; không bật mock ở production. Tích hợp provider thật cần adapter và secret riêng theo provider.
 
 UI chỉ đặt nút Thu tiền mặt tại chi tiết hóa đơn quản trị UNPAID, không chặn quá hạn. Dialog có bốn thông tin hóa đơn/căn hộ/chủ hộ/số tiền và checkbox xác nhận nhận đủ/trả tiền thừa; khóa submit/đóng trong khi xử lý. Key được giữ trong sessionStorage theo nhân viên+hóa đơn qua lỗi mạng/reload. Thành công cập nhật PAID, bỏ quá hạn, hiển thị mã phiếu thu. Tra cứu/in phiếu thu Phase 14, QR/callback/đối soát, hoàn/hủy, thu từng phần và trang thu tiền riêng nằm ngoài phạm vi.

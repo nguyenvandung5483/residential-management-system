@@ -867,6 +867,15 @@ Người dùng tự kiểm thử trình duyệt:
 
 Dừng sau Task 14. Chưa nghiệm thu giao diện trên trình duyệt; tra cứu/in phiếu thu thuộc Phase 14 của thành viên khác.
 
+## P12.03–P12.08 — QR mock và đối soát — 04/12/2026
+
+- Backend compile toàn bộ 158 source qua `mvnw compiler:compile`. Frontend TypeScript + Vite build PASS; Node 20.18 cảnh báo Vite cần 20.19+ hoặc 22.12+, bundle chính vẫn >500 kB.
+- `-Dtest=QrPaymentSignatureTest,SchemaResourceTest test`: **3 tests, 0 failures/errors/skipped**. Bao gồm chữ ký HMAC đúng/sai secret/sửa nội dung và baseline resource B28. Chưa chạy test service tích hợp callback/settlement.
+- Chưa chạy migration MySQL V27→V28, E2E/UI, concurrency hoặc rollback; V28 chưa áp vào DB ứng dụng. Không chạy full suite/Maven verify. `mvn clean` không chạy được vì máy không tải được Maven clean plugin qua mạng bị chặn; sau đó gọi trực tiếp `compiler:compile` thành công.
+- Demo QR chỉ tạo chuỗi tham chiếu BlueMoon mock và QR SVG để xem UI; không phải QR ngân hàng, không thu tiền thật. Chỉ bật khi profile `dev` và `QR_PAYMENT_MODE=mock`; callback HMAC kiểm tra qua pipeline và sự kiện ngoại lệ xuất hiện ở trang Đối soát thanh toán.
+
+P12.08 còn mở cho tới khi có schema MySQL test riêng để thử V27→V28, callback/settlement, hai giao dịch tranh cùng hóa đơn, ngoại lệ và rollback. Không dùng hoặc migration DB ứng dụng.
+
 ## Bổ sung tạm dừng / tiếp tục đợt thu — 04/12/2026
 
 - Backend compile PASS; frontend TypeScript + Vite build PASS, 2310 modules, còn cảnh báo chunk >500 kB. Không chạy kiểm thử trình duyệt theo yêu cầu người dùng tự kiểm thử.

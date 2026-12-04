@@ -1,5 +1,5 @@
--- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V26.
--- Backend dong goi file nay thanh Flyway baseline B27 khi build.
+-- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V28.
+-- Backend dong goi file nay thanh Flyway baseline B28 khi build.
 -- Dung cho database MOI. Database da co Flyway history tiep tuc dung migration nang cap.
 -- Khong import file nay len database dang co du lieu; khong chua seed tai khoan/du lieu ca nhan.
 -- Thiet ke muc tieu va cac module chua trien khai: BlueMoon_v1.0_Codex_Spec.md.
@@ -503,3 +503,45 @@ CREATE TABLE receipts (
 
 -- V27: pause/resume collection without reopening configuration.
 ALTER TABLE fee_periods ADD COLUMN collection_paused BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE TABLE payment_transactions (
+ id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+ invoice_id BIGINT NOT NULL,
+ payment_channel VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ request_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ provider_reference VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ expected_amount DECIMAL(18,0) NOT NULL,
+ received_amount DECIMAL(18,0) NULL,
+ currency CHAR(3) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'VND',
+ status ENUM('PENDING','SUCCESS','EXPIRED','MISMATCH','FAILED','DUPLICATE','REVIEW') NOT NULL,
+ expires_at DATETIME(6) NOT NULL,
+ created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+ CONSTRAINT uk_payment_tx_channel_request UNIQUE(payment_channel,request_id),
+ CONSTRAINT uk_payment_tx_reference UNIQUE(payment_channel,provider_reference),
+ CONSTRAINT fk_payment_tx_invoice FOREIGN KEY(invoice_id) REFERENCES invoices(id) ON DELETE RESTRICT,
+ CONSTRAINT chk_payment_tx_amount CHECK(expected_amount>0 AND (received_amount IS NULL OR received_amount>=0)),
+ INDEX idx_payment_tx_invoice_status(invoice_id,status),
+ INDEX idx_payment_tx_expiry(status,expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE payment_events (
+ id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+ payment_transaction_id BIGINT NULL,
+ payment_channel VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ provider_reference VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NULL,
+ source_transaction_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NULL,
+ event_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ amount DECIMAL(18,0) NULL,
+ currency CHAR(3) CHARACTER SET ascii COLLATE ascii_bin NULL,
+ provider_status VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL,
+ signature_valid BOOLEAN NOT NULL,
+ disposition ENUM('PENDING','SETTLED','EXPIRED','FAILED','MISMATCH','DUPLICATE','UNMATCHED','INVALID_SIGNATURE','REVIEW') NOT NULL,
+ payload JSON NOT NULL,
+ received_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ CONSTRAINT uk_payment_event_provider_event UNIQUE(payment_channel,event_id),
+ CONSTRAINT fk_payment_event_transaction FOREIGN KEY(payment_transaction_id) REFERENCES payment_transactions(id) ON DELETE RESTRICT,
+ CONSTRAINT chk_payment_event_amount CHECK(amount IS NULL OR amount>=0),
+ INDEX idx_payment_event_disposition_time(disposition,received_at),
+ INDEX idx_payment_event_source(payment_channel,source_transaction_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1,0 +1,16 @@
+import { useEffect, useState } from 'react'
+import { api } from '../../../lib/api'
+import { Button } from '../../../components/ui/Button'
+import { formatMoney } from '../../../lib/format'
+import { QRCodeSVG } from 'qrcode.react'
+
+type Session={transactionId:string;invoiceId:string;providerReference:string;amount:string;currency:string;status:string;qrPayload:string;expiresAt:string}
+export function QrPaymentControl({invoiceId,onPaid}:{invoiceId:string;onPaid:()=>void}){
+ const [payment,setPayment]=useState<Session|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('')
+ async function csrf(){return api<{headerName:string;token:string}>('/auth/csrf')}
+ async function start(){setBusy(true);setError('');try{const token=await csrf();const key=`bluemoon:qr:${invoiceId}`,requestId=sessionStorage.getItem(key)||crypto.randomUUID();sessionStorage.setItem(key,requestId);const result=await api<Session>(`/invoices/${invoiceId}/qr-payment`,{method:'POST',headers:{[token.headerName]:token.token},body:JSON.stringify({requestId})});setPayment(result)}catch(e){setError(e instanceof Error?e.message:'Không tạo được phiên QR.')}finally{setBusy(false)}}
+ useEffect(()=>{if(!payment||payment.status!=='PENDING')return;const timer=window.setInterval(()=>{api<Session>(`/payment-transactions/${payment.transactionId}`).then(s=>{setPayment(s);if(s.status==='SUCCESS')onPaid()}).catch(()=>{})},2500);return()=>window.clearInterval(timer)},[payment?.transactionId,payment?.status,onPaid])
+ async function simulate(){if(!payment)return;setBusy(true);setError('');try{const token=await csrf();const result=await api<Session>(`/payment-transactions/${payment.transactionId}/simulate-success`,{method:'POST',headers:{[token.headerName]:token.token},body:JSON.stringify({})});setPayment(result);if(result.status==='SUCCESS')onPaid()}catch(e){setError(e instanceof Error?e.message:'Mô phỏng thanh toán thất bại.')}finally{setBusy(false)}}
+ function newAttempt(){sessionStorage.removeItem(`bluemoon:qr:${invoiceId}`);setPayment(null)}
+ return <section className="invoice-qr-panel" aria-label="Thanh toán QR"><h3>Thanh toán QR mô phỏng</h3><p>Chỉ dùng để trình diễn; không chuyển tiền thật hoặc quét bằng ứng dụng ngân hàng.</p>{!payment?<Button variant="secondary" busy={busy} onClick={()=>void start()}>Tạo QR mô phỏng</Button>:<><div className="invoice-mock-qr"><QRCodeSVG value={payment.qrPayload} size={192} level="M" aria-label="Mã QR mô phỏng"/></div><dl><div><dt>Số tiền</dt><dd>{formatMoney(payment.amount)}</dd></div><div><dt>Trạng thái</dt><dd>{payment.status}</dd></div><div><dt>Mã tham chiếu mô phỏng</dt><dd>{payment.providerReference}</dd></div></dl><code className="invoice-qr-payload">{payment.qrPayload}</code>{payment.status==='PENDING'&&import.meta.env.DEV&&<Button busy={busy} onClick={()=>void simulate()}>Mô phỏng đã chuyển khoản</Button>}{['EXPIRED','FAILED'].includes(payment.status)&&<Button variant="secondary" onClick={newAttempt}>Tạo phiên mô phỏng mới</Button>}{payment.status==='MISMATCH'&&<p role="alert">Khoản tiền cần đối soát; hóa đơn chưa được thanh toán.</p>}{payment.status==='DUPLICATE'&&<p role="alert">Có giao dịch thứ hai; cần nhân viên đối soát.</p>}</>}{error&&<p role="alert">{error}</p>}</section>
+}

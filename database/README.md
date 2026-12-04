@@ -16,6 +16,10 @@ Bằng chứng cục bộ: `.local/application-migration-repair.json`, `.local/a
 
 ## Một schema hiện tại
 
+### Phase 12 — Giao dịch QR và đối soát — V28/B28
+
+V28 thêm `payment_transactions` để theo dõi phiên/ý định, số tiền yêu cầu và trạng thái; `payment_events` append-only ghi callback cả hợp lệ lẫn ngoại lệ, kể cả callback không khớp phiên. Baseline B28 được sinh từ `database.sql`. Adapter hiện chỉ mô phỏng trong profile dev; chưa áp migration vào database ứng dụng.
+
 ### Hóa đơn — P11.01, V24/B24
 
 Schema mới nhất là **V24**, đóng gói nguyên bytes từ database.sql thành **B24**; B23 được giữ làm snapshot. V24 chỉ thêm invoices/invoice_items rỗng và UNIQUE households(id,apartment_id) phục vụ FK ghép, không thay dữ liệu cũ hoặc sửa migration đã áp dụng. Các mô tả V23 trở xuống bên dưới là lịch sử từng bước.
@@ -163,4 +167,4 @@ Giới hạn: mô hình residents gắn một household chưa hỗ trợ đầy 
 Schema mới nhất V26, baseline build B26. V25 thêm kết quả bắt đầu thu/thông báo; V26 thêm receipts dùng chung Phase 14 và khóa chống trùng thanh toán. B25 giữ nguyên cho kiểm tra nâng cấp, không sửa migration cũ. Hợp đồng/khác biệt Phase 14 tại docs/API.md. Không import V24__receipts.sql của nhánh Phase 14 lên lịch sử hiện tại. Không tự migrate/repair DB ứng dụng; các mục V24/B24 bên dưới là lịch sử trước Task 12.
 # Tạm dừng / tiếp tục đợt thu (V27)
 
-V27 thêm `fee_periods.collection_paused BOOLEAN NOT NULL DEFAULT FALSE`. Baseline hiện tại B27 được đóng gói từ `database.sql`; bản B26 trước thay đổi được giữ nguyên trong resources để nâng cấp có lịch sử. Không sửa checksum migration cũ. Cần cho phép riêng trước khi áp V27 vào database ứng dụng; chỉ các schema test được nâng cấp trong lượt triển khai này.
+V27 thêm `fee_periods.collection_paused BOOLEAN NOT NULL DEFAULT FALSE`. Baseline hiện tại B28 được đóng gói từ `database.sql`; B26/B27 cũ được giữ nguyên trong resources để nâng cấp có lịch sử. Không sửa checksum migration cũ. V27 đã áp ở schema test từ lượt trước; V28 chưa được thử migration MySQL hoặc áp vào database ứng dụng.

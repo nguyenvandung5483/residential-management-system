@@ -46,7 +46,7 @@ public class SecurityConfig {
             UserRepository users, org.springframework.security.web.context.SecurityContextRepository contexts,
             org.springframework.security.web.csrf.CsrfTokenRepository tokens, SessionTerminator sessions) throws Exception {
         http.securityContext(context -> context.securityContextRepository(contexts))
-                .csrf(csrf -> csrf.csrfTokenRepository(tokens))
+                .csrf(csrf -> csrf.csrfTokenRepository(tokens).ignoringRequestMatchers("/api/payments/qr/callback"))
                 .addFilterAfter(new AccountSessionFilter(users, mapper, sessions), org.springframework.security.web.context.SecurityContextHolderFilter.class);
         http.formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -75,6 +75,11 @@ public class SecurityConfig {
                     requests.requestMatchers("/api/fee-types", "/api/fee-types/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers("/api/fee-periods", "/api/fee-periods/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/invoices/*/cash-payment").hasAnyRole("ADMIN", "STAFF");
+                    requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/payments/qr/callback").permitAll();
+                    requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/invoices/*/qr-payment").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
+                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/payment-transactions/*").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
+                    requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/payment-transactions/*/simulate-success").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
+                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/payment-reconciliation").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/invoices", "/api/invoices/**").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
                     requests.requestMatchers("/api/invoice-statistics", "/api/invoice-statistics/**").hasAnyRole("ADMIN", "STAFF");
                     if (environment.acceptsProfiles(Profiles.of("dev"))) {
