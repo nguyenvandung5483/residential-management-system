@@ -17,12 +17,15 @@ import { Pagination } from '../../../components/ui/Pagination'
 import { Toast } from '../../../components/ui/Toast'
 import { FeePeriodEditor } from '../components/FeePeriodEditor'
 import { PeriodTimingEditor } from '../components/PeriodTimingDetails'
-import type { FeePeriod, FeePeriodPage } from '../types'
+import type { FeePeriod, FeePeriodPage, StartFeePeriodResult } from '../types'
 import { PERIOD_STATE_LABEL, PERIOD_STATE_TONE } from '../types'
 import { formatRate } from '../pricing'
+import { canStartPeriod, startBlockedReason } from '../start'
+import { PeriodStartDialog, PeriodStartResult } from '../components/PeriodStartDialog'
+import { PeriodPauseControl } from '../components/PeriodPauseControl'
 import '../fees.css'
 
-type Stats = { total: number; notStarted: number; collecting: number; ended: number }
+type Stats = { total: number; notStarted: number; collecting: number; paused: number; ended: number }
 function rate(price: string | null, state: FeePeriod['serviceFeeState']) { return price ? <span className="period-unit-price"><strong>{formatRate(price)}</strong> <small>đ/m²</small></span> : <span className="ui-hint">{state === 'NOT_APPLICABLE' ? 'Không áp dụng' : 'Chưa thiết lập'}</span> }
 export function FeePeriodsPage() {
   const [params, setParams] = useSearchParams(), navigate = useNavigate()
@@ -32,6 +35,7 @@ export function FeePeriodsPage() {
   const [data, setData] = useState<FeePeriodPage | null>(null), [stats, setStats] = useState<Stats | null>(null), [statsError, setStatsError] = useState('')
   const [loading, setLoading] = useState(true), [error, setError] = useState(''), [attempt, setAttempt] = useState(0)
   const [editor, setEditor] = useState<{ period?: FeePeriod } | null>(null), [timingId, setTimingId] = useState<string | null>(null), [notice, setNotice] = useState('')
+  const [starting, setStarting] = useState<FeePeriod | null>(null), [startResult, setStartResult] = useState<StartFeePeriodResult | null>(null)
   useEffect(() => { setSearch(q); setYearInput(year) }, [q, year])
   function query(values: Record<string, string>) { setParams(current => { const next = new URLSearchParams(current); for (const [key, value] of Object.entries(values)) { if (value) next.set(key, value); else next.delete(key) }; return next }) }
   useEffect(() => {
@@ -56,6 +60,7 @@ export function FeePeriodsPage() {
       <StatCard label="Tổng đợt thu" value={stats ? stats.total.toLocaleString('vi-VN') : '—'} icon={<AppIcon name="calendar" />} onClick={() => query({ state: '', page: '0' })} selected={!state} />
       <StatCard label="Chưa bắt đầu" value={stats ? stats.notStarted.toLocaleString('vi-VN') : '—'} tone="neutral" icon={<AppIcon name="calendar" />} onClick={() => query({ state: 'NOT_STARTED', page: '0' })} selected={state === 'NOT_STARTED'} />
       <StatCard label="Đang thu phí" value={stats ? stats.collecting.toLocaleString('vi-VN') : '—'} icon={<AppIcon name="calendar" />} onClick={() => query({ state: 'COLLECTING', page: '0' })} selected={state === 'COLLECTING'} />
+      <StatCard label="Tạm dừng" value={stats ? (stats.paused ?? 0).toLocaleString('vi-VN') : '—'} tone="warning" icon={<AppIcon name="pause" />} onClick={() => query({ state: 'PAUSED', page: '0' })} selected={state === 'PAUSED'} />
       <StatCard label="Đã kết thúc" value={stats ? stats.ended.toLocaleString('vi-VN') : '—'} tone="success" icon={<AppIcon name="check" />} onClick={() => query({ state: 'ENDED', page: '0' })} selected={state === 'ENDED'} />
     </StatCardGroup>{statsError && <p role="alert" className="field-error">{statsError} <Button variant="secondary" onClick={() => setAttempt(value => value + 1)}>Thử lại</Button></p>}
     <DataTableCard title="Danh sách đợt thu phí" countLabel="đợt thu" count={!loading && !error && data ? data.totalElements : undefined} toolbar={<FilterBar onSubmit={filter} noValidate><div className="ui-filter-fields period-filter-fields">
@@ -72,12 +77,14 @@ export function FeePeriodsPage() {
         { key: 'start', title: 'Hạn thanh toán', render: p => formatDate(p.dueDate) },
         { key: 'end', title: 'Ngày kết thúc dự kiến', render: p => formatDate(p.expectedEndDate) },
         { key: 'state', title: 'Trạng thái', render: p => <Badge tone={PERIOD_STATE_TONE[p.displayState]}>{PERIOD_STATE_LABEL[p.displayState]}</Badge> },
-        { key: 'actions', title: 'Thao tác', render: p => <RowActions><IconButton action="view" label="Xem chi tiết" to={`/fee-periods/${p.id}${params.size ? `?${params}` : ''}`} />{p.displayState === 'NOT_STARTED' && <IconButton action="edit" label="Chỉnh sửa" onClick={() => setEditor({ period: p })} />}{p.displayState === 'COLLECTING' && <IconButton action="editTime" label="Chỉnh sửa thời gian" onClick={() => setTimingId(p.id)} />}</RowActions> },
+        { key: 'actions', title: 'Thao tác', render: p => <RowActions>{canStartPeriod(p) && <IconButton action="startPeriod" label="Bắt đầu thu phí" tooltipLabel={startBlockedReason(p)} disabled={!!startBlockedReason(p)} onClick={() => setStarting(p)} />}<IconButton action="view" label="Xem chi tiết" to={`/fee-periods/${p.id}${params.size ? `?${params}` : ''}`} />{p.displayState === 'NOT_STARTED' && <IconButton action="edit" label="Chỉnh sửa" onClick={() => setEditor({ period: p })} />}{['COLLECTING', 'PAUSED'].includes(p.displayState) && <IconButton action="editTime" label="Chỉnh sửa thời gian" onClick={() => setTimingId(p.id)} />}<PeriodPauseControl period={p} onChanged={() => { setAttempt(value => value + 1) }} /></RowActions> },
       ]} />
       {!loading && !error && !!data?.totalElements && <Pagination page={page + 1} pageSize={size} total={data.totalElements} onPageChange={next => query({ page: String(next - 1) })} sizeControl={<div className="ui-field"><label htmlFor="periods-size">Mỗi trang</label><SelectControl id="periods-size" value={size} onChange={event => query({ size: event.target.value, page: '0' })}>{[10, 20, 50].map(n => <option key={n} value={n}>{n} đợt thu</option>)}</SelectControl></div>} />}
     </DataTableCard>
     {editor && <FeePeriodEditor period={editor.period} onClose={() => setEditor(null)} onSaved={p => { setEditor(null); if (editor.period) { setNotice('Đã lưu đợt thu.'); setAttempt(value => value + 1) } else navigate(`/fee-periods/${p.id}`) }} />}
     {timingId && <PeriodTimingEditor periodId={timingId} onClose={() => setTimingId(null)} onSaved={() => { setTimingId(null); setNotice('Đã cập nhật thời gian.'); setAttempt(value => value + 1) }} />}
+    {starting && <PeriodStartDialog key={starting.id} period={starting} onClose={() => setStarting(null)} onRecheck={() => setAttempt(value => value + 1)} onStarted={result => { setStartResult(result); setAttempt(value => value + 1) }} />}
+    {startResult && <PeriodStartResult result={startResult} onClose={() => setStartResult(null)} />}
     {notice && <Toast message={notice} onClose={() => setNotice('')} />}
   </ListPageLayout>
 }

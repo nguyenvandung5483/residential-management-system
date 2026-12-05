@@ -1,6 +1,35 @@
 # Database BlueMoon
 
+## Task 05 — V25/B25
+
+Schema hiện tại bổ sung `fee_period_start_results` (kết quả lần bắt đầu đầu tiên, PK đợt, cutoff/count/tổng tiền bất biến) và `payment_notifications` (thông báo IN_APP, UNIQUE invoice_id, FK hóa đơn/tài khoản nhận, snapshot tên đợt/mã hóa đơn/tiền/hạn/nội dung). V25 chỉ thêm hai bảng rỗng, không tự bắt đầu, phát hành, gửi thông báo hoặc backfill đợt cũ.
+
+Maven đóng gói database.sql thành **B25**; giữ nguyên snapshot **B24** cho DB V24 và kiểm thử nâng cấp. DB V24 chuẩn nâng bằng V25; DB mới dùng B25. Các phần V24 trở xuống là lịch sử. Task 05 chỉ chạy migration trên schema MySQL kiểm thử riêng; không chạy hoặc repair DB ứng dụng, không sửa migration cũ.
+
+## Sửa DB local khi chạy ứng dụng — 04/12/2026
+
+Theo yêu cầu giữ dữ liệu, DB `bluemoon` đã được sao lưu vào `database/backups/bluemoon-before-v17-repair-20261204173017.sql` trước khi sửa. Nguyên nhân V17 thất bại: sáu bảng tài chính từ schema cũ đã tồn tại, không khớp schema migration. Đã xác nhận tất cả đều rỗng, giữ nguyên chúng bằng cách đổi tên sang `phase11_legacy_*`, repair bản ghi V17 thất bại và chạy nguyên bản V17–V24. Không thay checksum hoặc nội dung migration nguồn, không reset DB.
+
+Quy trình đã chạy thử trên bản sao trước khi áp dụng DB chính; hash dữ liệu của toàn bộ 20 bảng gốc được đối chiếu trước/sau (các bảng tài chính đối chiếu ở tên lưu trữ). DB chính giữ 6 tài khoản, 1 hộ, 2 cư dân, 2 yêu cầu cư trú; Flyway V24, không còn migration thất bại. Backend khởi động và kiểm tra đăng nhập/đăng xuất ADMIN/STAFF qua frontend đều qua.
+
+Bằng chứng cục bộ: `.local/application-migration-repair.json`, `.local/application-migration-rehearsal.log`, `.local/application-migration-repair.log`, `.local/RepairApplicationMigration.java`. Đây là sửa một lần cho DB local đã kiểm tra; launcher không tự repair hoặc đổi tên bảng khi khởi động.
+
 ## Một schema hiện tại
+
+### Phase 12 — Giao dịch QR và đối soát — V28/B28
+
+V28 thêm `payment_transactions` để theo dõi phiên/ý định, số tiền yêu cầu và trạng thái; `payment_events` append-only ghi callback cả hợp lệ lẫn ngoại lệ, kể cả callback không khớp phiên. Baseline B28 được sinh từ `database.sql`. Adapter hiện chỉ mô phỏng trong profile dev; chưa áp migration vào database ứng dụng.
+
+### Hóa đơn — P11.01, V24/B24
+
+Schema mới nhất là **V24**, đóng gói nguyên bytes từ database.sql thành **B24**; B23 được giữ làm snapshot. V24 chỉ thêm invoices/invoice_items rỗng và UNIQUE households(id,apartment_id) phục vụ FK ghép, không thay dữ liệu cũ hoặc sửa migration đã áp dụng. Các mô tả V23 trở xuống bên dưới là lịch sử từng bước.
+
+- invoices: số hóa đơn duy nhất, căn hộ/hộ lịch sử/đợt thu/tài khoản chịu trách nhiệm/người phát hành; snapshot mã/diện tích căn hộ và tên chủ hộ; total_amount DECIMAL(18,0), UNPAID mặc định hoặc PAID, issued_at bắt buộc. UNIQUE căn hộ/đợt chống trùng cả khi hai hộ lần lượt cư trú; UNIQUE(id,total_amount) chuẩn bị FK phiếu thu sau này.
+- invoice_items: FK hóa đơn/loại phí, UNIQUE(invoice_id,fee_type_id); snapshot tên phí/đơn vị/diện tích/đơn giá và thành tiền. Diện tích DECIMAL(10,2), giá DECIMAL(15,2), tiền DECIMAL(18,0); CHECK dương và amount=ROUND(area_snapshot*unit_price_snapshot,0), đơn vị VND/M2/MONTH. Không tính tiền tự động trong entity.
+- FK đều RESTRICT, không cascade xóa tài chính; FK ghép hộ/căn hộ không cho gắn hộ thuộc căn khác. responsible_user_id là tham chiếu lịch sử độc lập với chủ hộ hiện tại. Index kỳ/trạng thái, hộ/kỳ, tài khoản/hộ/thời điểm, issuer và loại phí; các UNIQUE cũng phục vụ truy vấn.
+- Entity/repository chỉ phục vụ lưu trữ, chưa có endpoint/service phát hành/thu tiền. Tối thiểu một dòng, tổng bằng tổng dòng, trạng thái đợt, hai khoản bắt buộc và lựa chọn hộ/người chịu phí cần service task sau; không có trigger hoặc ràng buộc liên bảng giả. Không tự chạy migrate trên DB ứng dụng, không repair lịch sử Phase 8 V17 cũ.
+
+**Rà soát trước commit P11.01:** metadata DB ứng dụng `bluemoon` cho thấy V1–V16 thành công, V17 `fee_types` có success=0; checksum V1–V17 khớp mã nguồn. DB đã có invoices/invoice_items nhưng không có history V24; invoices thiếu responsible_user_id, household_id nullable và còn snapshot điện thoại/địa chỉ/tên hộ cũ. Vì vậy **chưa an toàn để nâng DB này bằng bộ migration hiện tại**, dù V23 chuẩn → V24 và database mới đã được kiểm chứng. Cần sao lưu/đối chiếu nguồn gốc và dữ liệu các bảng trước khi lập migration chuyển đổi riêng; không repair, DROP, baseline cưỡng bức hoặc dùng IF NOT EXISTS để che sai khác. Lần rà soát chỉ SELECT metadata/history, không nâng hoặc sửa DB ứng dụng.
 
 ### Hợp nhất Phase 8 và billing — V23/B23
 
@@ -8,9 +37,9 @@ Schema hiện hành sau hợp nhất là **V23**, Maven đóng gói thành **B23
 
 **Không chạy nâng cấp tự động trên database đã áp V17 cư trú hoặc baseline B17 cư trú của nhánh Phase 8 cũ.** Hai nhánh có lịch sử V17 khác nhau; phải sao lưu, đối chiếu schema/Flyway history và lập phương án chuyển đổi riêng trước khi chạy bản hợp nhất. Không repair checksum, xóa history hoặc reset dữ liệu để bỏ qua xung đột. Database billing V22 có thể nâng bằng V23; database mới dùng B23. Việc merge mã không chuyển đổi database đang dùng.
 
-[**database.sql**](database.sql) là schema hiện tại sau **V23**, gồm đăng ký cư trú, danh mục/đợt thu, thời gian riêng và lịch sử điều chỉnh cùng các module trước đó. Không chứa dữ liệu cá nhân/mẫu. Các bảng lịch/Settings cũ chỉ giữ lưu trữ để bảo toàn lịch sử, không còn entity/API nghiệp vụ đọc ghi. Thiết kế v1.0 theo [spec](../BlueMoon_v1.0_Codex_Spec.md).
+[**database.sql**](database.sql) là schema hiện tại sau **V24**, gồm cấu trúc hóa đơn, đăng ký cư trú, danh mục/đợt thu, thời gian riêng và lịch sử điều chỉnh cùng các module trước đó. Không chứa dữ liệu cá nhân/mẫu. Các bảng lịch/Settings cũ chỉ giữ lưu trữ để bảo toàn lịch sử, không còn entity/API nghiệp vụ đọc ghi. Thiết kế v1.0 theo [spec](../BlueMoon_v1.0_Codex_Spec.md).
 
-Maven sinh `B23__database.sql` nguyên bytes từ database.sql. Database mới dùng B23; database billing có history nâng bằng V23, giữ snapshot B22 và các migration billing đã áp dụng. Database Phase 8 cũ cần đối chiếu như cảnh báo trên. Không import schema tạo mới lên dữ liệu đang dùng.
+Maven sinh `B24__database.sql` nguyên bytes từ database.sql. Database mới dùng B24; database hợp nhất V23 nâng bằng V24, giữ snapshot B23 và toàn bộ migration cũ. Database Phase 8 cũ cần đối chiếu như cảnh báo trên. Không import schema tạo mới lên dữ liệu đang dùng.
 
 ### Thời gian độc lập (V22)
 
@@ -133,3 +162,9 @@ Giao diện có bốn bước: cư trú, chủ hộ/tài khoản, thành viên, 
 V16 kiểm tra dữ liệu cũ trước ALTER; identity_number VARCHAR(12) NOT NULL, UNIQUE toàn hệ thống và CHECK đúng 12 chữ số; phone vẫn NULL. Không tạo định danh giả, không xóa hoặc ghi đè dữ liệu cũ. Chạy truy vấn rà soát NULL, sai định dạng và GROUP BY identity_number HAVING COUNT(*) > 1 trước triển khai; sửa bằng giấy tờ xác thực và sao lưu trước migration.
 
 Giới hạn: mô hình residents gắn một household chưa hỗ trợ đầy đủ tái tiếp nhận/chuyển hộ qua nhiều đợt. Khi định danh đã có trong lịch sử, từ chối tạo bản ghi trùng. Cần thiết kế luồng tái sử dụng nhân khẩu và liên kết các đợt cư trú, giữ events của hộ cũ, trước khi mở chức năng tái tiếp nhận.
+### Task 12 — V26/B26
+
+Schema mới nhất V26, baseline build B26. V25 thêm kết quả bắt đầu thu/thông báo; V26 thêm receipts dùng chung Phase 14 và khóa chống trùng thanh toán. B25 giữ nguyên cho kiểm tra nâng cấp, không sửa migration cũ. Hợp đồng/khác biệt Phase 14 tại docs/API.md. Không import V24__receipts.sql của nhánh Phase 14 lên lịch sử hiện tại. Không tự migrate/repair DB ứng dụng; các mục V24/B24 bên dưới là lịch sử trước Task 12.
+# Tạm dừng / tiếp tục đợt thu (V27)
+
+V27 thêm `fee_periods.collection_paused BOOLEAN NOT NULL DEFAULT FALSE`. Baseline hiện tại B28 được đóng gói từ `database.sql`; B26/B27 cũ được giữ nguyên trong resources để nâng cấp có lịch sử. Không sửa checksum migration cũ. V27 đã áp ở schema test từ lượt trước; V28 chưa được thử migration MySQL hoặc áp vào database ứng dụng.

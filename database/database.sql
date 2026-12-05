@@ -1,5 +1,5 @@
--- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V23.
--- Backend dong goi file nay thanh Flyway baseline B23 khi build.
+-- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V28.
+-- Backend dong goi file nay thanh Flyway baseline B28 khi build.
 -- Dung cho database MOI. Database da co Flyway history tiep tuc dung migration nang cap.
 -- Khong import file nay len database dang co du lieu; khong chua seed tai khoan/du lieu ca nhan.
 -- Thiet ke muc tieu va cac module chua trien khai: BlueMoon_v1.0_Codex_Spec.md.
@@ -362,4 +362,186 @@ CREATE TABLE residence_registrations (
     CONSTRAINT ck_reg_temp_end_date CHECK (registration_type = 'PERMANENT_RESIDENCE' OR end_date IS NOT NULL),
     INDEX ix_reg_household_type_status (household_id, registration_type, status),
     INDEX ix_reg_resident_type_status_dates (resident_id, registration_type, status, start_date, end_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- P11.01: persistence only. No invoice issuance, tariff calculation or payment data.
+-- The composite FK preserves the apartment of the historical household.
+ALTER TABLE households ADD CONSTRAINT uk_households_id_apartment UNIQUE (id, apartment_id);
+
+CREATE TABLE invoices (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    invoice_no VARCHAR(40) NOT NULL,
+    apartment_id BIGINT NOT NULL,
+    household_id BIGINT NOT NULL,
+    fee_period_id BIGINT NOT NULL,
+    responsible_user_id BIGINT NOT NULL,
+    apartment_code_snapshot VARCHAR(32) NOT NULL,
+    apartment_area_snapshot DECIMAL(10,2) NOT NULL,
+    payer_name_snapshot VARCHAR(120) NOT NULL,
+    total_amount DECIMAL(18,0) NOT NULL,
+    status ENUM('UNPAID','PAID') NOT NULL DEFAULT 'UNPAID',
+    issued_by BIGINT NOT NULL,
+    issued_at DATETIME(6) NOT NULL,
+    CONSTRAINT uk_invoices_no UNIQUE (invoice_no),
+    CONSTRAINT uk_invoices_apartment_period UNIQUE (apartment_id, fee_period_id),
+    CONSTRAINT uk_invoices_id_total UNIQUE (id, total_amount),
+    CONSTRAINT fk_invoices_apartment FOREIGN KEY (apartment_id) REFERENCES apartments(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_invoices_household_apartment FOREIGN KEY (household_id, apartment_id) REFERENCES households(id, apartment_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_invoices_period FOREIGN KEY (fee_period_id) REFERENCES fee_periods(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_invoices_responsible FOREIGN KEY (responsible_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_invoices_issuer FOREIGN KEY (issued_by) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_invoices_no CHECK (CHAR_LENGTH(TRIM(invoice_no)) > 0),
+    CONSTRAINT ck_invoices_code_snapshot CHECK (CHAR_LENGTH(TRIM(apartment_code_snapshot)) > 0),
+    CONSTRAINT ck_invoices_payer_snapshot CHECK (CHAR_LENGTH(TRIM(payer_name_snapshot)) > 0),
+    CONSTRAINT ck_invoices_area CHECK (apartment_area_snapshot > 0),
+    CONSTRAINT ck_invoices_total CHECK (total_amount > 0),
+    CONSTRAINT ck_invoices_status CHECK (status IN ('UNPAID','PAID')),
+    INDEX ix_invoices_period_status (fee_period_id, status),
+    INDEX ix_invoices_household_period (household_id, fee_period_id),
+    INDEX ix_invoices_household_apartment (household_id, apartment_id),
+    INDEX ix_invoices_responsible_household (responsible_user_id, household_id, issued_at),
+    INDEX ix_invoices_issuer (issued_by)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE invoice_items (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    invoice_id BIGINT NOT NULL,
+    fee_type_id BIGINT NOT NULL,
+    fee_name_snapshot VARCHAR(120) NOT NULL,
+    unit_snapshot VARCHAR(32) NOT NULL,
+    area_snapshot DECIMAL(10,2) NOT NULL,
+    unit_price_snapshot DECIMAL(15,2) NOT NULL,
+    amount DECIMAL(18,0) NOT NULL,
+    CONSTRAINT uk_invoice_items_invoice_type UNIQUE (invoice_id, fee_type_id),
+    CONSTRAINT fk_invoice_items_invoice FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_invoice_items_type FOREIGN KEY (fee_type_id) REFERENCES fee_types(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_invoice_items_name CHECK (CHAR_LENGTH(TRIM(fee_name_snapshot)) > 0),
+    CONSTRAINT ck_invoice_items_unit CHECK (unit_snapshot = 'VND/M2/MONTH'),
+    CONSTRAINT ck_invoice_items_area CHECK (area_snapshot > 0),
+    CONSTRAINT ck_invoice_items_price CHECK (unit_price_snapshot > 0),
+    CONSTRAINT ck_invoice_items_amount CHECK (amount > 0),
+    CONSTRAINT ck_invoice_items_amount_snapshot CHECK (amount = ROUND(area_snapshot * unit_price_snapshot, 0)),
+    INDEX ix_invoice_items_type (fee_type_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Immutable completion receipt makes start retries return the original batch result.
+CREATE TABLE fee_period_start_results (
+    fee_period_id BIGINT NOT NULL PRIMARY KEY,
+    collection_started_at DATETIME(6) NOT NULL,
+    invoice_count INT NOT NULL,
+    skipped_apartment_count BIGINT NOT NULL,
+    total_amount DECIMAL(25,0) NOT NULL,
+    CONSTRAINT fk_start_result_period FOREIGN KEY (fee_period_id) REFERENCES fee_periods(id) ON DELETE RESTRICT,
+    CONSTRAINT ck_start_result_counts CHECK (invoice_count >= 0 AND skipped_apartment_count >= 0),
+    CONSTRAINT ck_start_result_total CHECK (total_amount >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- IN_APP delivery is the committed database record; no email/network side effects.
+CREATE TABLE payment_notifications (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    invoice_id BIGINT NOT NULL,
+    recipient_user_id BIGINT NOT NULL,
+    channel VARCHAR(16) NOT NULL DEFAULT 'IN_APP',
+    period_name VARCHAR(150) NOT NULL,
+    invoice_no VARCHAR(40) NOT NULL,
+    amount DECIMAL(18,0) NOT NULL,
+    due_date DATE NOT NULL,
+    message TEXT NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    CONSTRAINT uk_payment_notification_invoice UNIQUE (invoice_id),
+    CONSTRAINT fk_payment_notification_invoice FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_payment_notification_recipient FOREIGN KEY (recipient_user_id) REFERENCES users(id) ON DELETE RESTRICT,
+    CONSTRAINT ck_payment_notification_channel CHECK (channel = 'IN_APP'),
+    CONSTRAINT ck_payment_notification_amount CHECK (amount > 0),
+    INDEX ix_payment_notification_recipient (recipient_user_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Canonical Phase 14 receipt model, extended for atomic settlement and real-transfer identity.
+-- V24 is already occupied on this branch; do not import Phase 14's V24__receipts.sql.
+CREATE TABLE receipts (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    receipt_code VARCHAR(32) NOT NULL,
+    receipt_type ENUM('INVOICE','DONATION') NOT NULL,
+    payment_method ENUM('CASH','QR') NOT NULL,
+    invoice_id BIGINT NULL,
+    donation_campaign_id BIGINT NULL,
+    household_id BIGINT NOT NULL,
+    apartment_id BIGINT NOT NULL,
+    payer_user_id BIGINT NULL,
+    payer_name_snapshot VARCHAR(120) NOT NULL,
+    apartment_code_snapshot VARCHAR(32) NOT NULL,
+    title_snapshot VARCHAR(200) NOT NULL,
+    items_snapshot JSON NOT NULL,
+    amount DECIMAL(18,0) NOT NULL,
+    confirmed_by BIGINT NULL,
+    confirmed_by_name_snapshot VARCHAR(120) NULL,
+    payment_channel VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    request_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    source_transaction_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    paid_at DATETIME(6) NOT NULL,
+    note VARCHAR(500) NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT uk_receipts_code UNIQUE(receipt_code),
+    CONSTRAINT uk_receipts_invoice UNIQUE(invoice_id),
+    CONSTRAINT uk_receipts_request UNIQUE(request_id),
+    CONSTRAINT uk_receipts_source_transaction UNIQUE(payment_channel, source_transaction_id),
+    CONSTRAINT fk_receipts_invoice_amount FOREIGN KEY(invoice_id,amount) REFERENCES invoices(id,total_amount) ON DELETE RESTRICT,
+    CONSTRAINT fk_receipts_household_apartment FOREIGN KEY(household_id,apartment_id) REFERENCES households(id,apartment_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_receipts_payer_user FOREIGN KEY(payer_user_id) REFERENCES users(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_receipts_confirmed_by FOREIGN KEY(confirmed_by) REFERENCES users(id) ON DELETE RESTRICT,
+    CONSTRAINT chk_receipts_amount CHECK(amount>0),
+    CONSTRAINT chk_receipts_identity CHECK(CHAR_LENGTH(TRIM(receipt_code))>0 AND CHAR_LENGTH(TRIM(request_id))>0 AND CHAR_LENGTH(TRIM(payment_channel))>0),
+    CONSTRAINT chk_receipts_snapshots CHECK(CHAR_LENGTH(TRIM(payer_name_snapshot))>0 AND CHAR_LENGTH(TRIM(apartment_code_snapshot))>0 AND CHAR_LENGTH(TRIM(title_snapshot))>0 AND JSON_TYPE(items_snapshot)='ARRAY' AND JSON_LENGTH(items_snapshot)>0),
+    CONSTRAINT chk_receipts_type CHECK((receipt_type='INVOICE' AND invoice_id IS NOT NULL AND donation_campaign_id IS NULL AND payer_user_id IS NOT NULL) OR (receipt_type='DONATION' AND invoice_id IS NULL AND donation_campaign_id IS NOT NULL AND donation_campaign_id>0)),
+    CONSTRAINT chk_receipts_confirmation CHECK((confirmed_by IS NULL AND confirmed_by_name_snapshot IS NULL OR confirmed_by IS NOT NULL AND confirmed_by_name_snapshot IS NOT NULL AND CHAR_LENGTH(TRIM(confirmed_by_name_snapshot))>0) AND ((payment_method='CASH' AND confirmed_by IS NOT NULL AND source_transaction_id IS NULL) OR (payment_method='QR' AND source_transaction_id IS NOT NULL AND CHAR_LENGTH(TRIM(source_transaction_id))>0))),
+    INDEX idx_receipts_paid_at(paid_at),
+    INDEX idx_receipts_type_paid_at(receipt_type,paid_at),
+    INDEX idx_receipts_household_paid_at(household_id,paid_at),
+    INDEX idx_receipts_payer_user_paid_at(payer_user_id,paid_at),
+    INDEX idx_receipts_campaign_paid_at(donation_campaign_id,paid_at)
+);
+
+-- V27: pause/resume collection without reopening configuration.
+ALTER TABLE fee_periods ADD COLUMN collection_paused BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE TABLE payment_transactions (
+ id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+ invoice_id BIGINT NOT NULL,
+ payment_channel VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ request_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ provider_reference VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ expected_amount DECIMAL(18,0) NOT NULL,
+ received_amount DECIMAL(18,0) NULL,
+ currency CHAR(3) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'VND',
+ status ENUM('PENDING','SUCCESS','EXPIRED','MISMATCH','FAILED','DUPLICATE','REVIEW') NOT NULL,
+ expires_at DATETIME(6) NOT NULL,
+ created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+ CONSTRAINT uk_payment_tx_channel_request UNIQUE(payment_channel,request_id),
+ CONSTRAINT uk_payment_tx_reference UNIQUE(payment_channel,provider_reference),
+ CONSTRAINT fk_payment_tx_invoice FOREIGN KEY(invoice_id) REFERENCES invoices(id) ON DELETE RESTRICT,
+ CONSTRAINT chk_payment_tx_amount CHECK(expected_amount>0 AND (received_amount IS NULL OR received_amount>=0)),
+ INDEX idx_payment_tx_invoice_status(invoice_id,status),
+ INDEX idx_payment_tx_expiry(status,expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE payment_events (
+ id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+ payment_transaction_id BIGINT NULL,
+ payment_channel VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ provider_reference VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NULL,
+ source_transaction_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NULL,
+ event_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ amount DECIMAL(18,0) NULL,
+ currency CHAR(3) CHARACTER SET ascii COLLATE ascii_bin NULL,
+ provider_status VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL,
+ signature_valid BOOLEAN NOT NULL,
+ disposition ENUM('PENDING','SETTLED','EXPIRED','FAILED','MISMATCH','DUPLICATE','UNMATCHED','INVALID_SIGNATURE','REVIEW') NOT NULL,
+ payload JSON NOT NULL,
+ received_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ CONSTRAINT uk_payment_event_provider_event UNIQUE(payment_channel,event_id),
+ CONSTRAINT fk_payment_event_transaction FOREIGN KEY(payment_transaction_id) REFERENCES payment_transactions(id) ON DELETE RESTRICT,
+ CONSTRAINT chk_payment_event_amount CHECK(amount IS NULL OR amount>=0),
+ INDEX idx_payment_event_disposition_time(disposition,received_at),
+ INDEX idx_payment_event_source(payment_channel,source_transaction_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

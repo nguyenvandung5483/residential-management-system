@@ -153,6 +153,7 @@ class FeePeriodIntegrationTest {
     }
 
     @Test void closingIsIdempotentAndBlocksConfigurationWithoutDeletingOrImplyingPayment() throws Exception {
+        long invoiceCount = jdbc.queryForObject("select count(*) from invoices", Long.class);
         String id = create(admin, 2026, 7);
         add(admin, id, serviceId, "12.00").andExpect(status().isCreated());
         add(admin,id,managementId,"5.00").andExpect(status().isCreated());
@@ -168,7 +169,8 @@ class FeePeriodIntegrationTest {
         mvc.perform(get(itemUrl(id, serviceId)).session(staff)).andExpect(status().isOk()).andExpect(jsonPath("$.unitPrice").value("12.00"));
         String empty = create(staff, 2026, 8);
         write(staff, post("/api/fee-periods/" + empty + "/close"), Map.of()).andExpect(status().isConflict());
-        assertThat(jdbc.queryForObject("select count(*) from information_schema.tables where table_schema=database() and table_name in ('invoices','payments','fee_settings')", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from invoices", Long.class)).isEqualTo(invoiceCount);
+        assertThat(jdbc.queryForObject("select count(*) from information_schema.tables where table_schema=database() and table_name in ('payments','fee_settings')", Integer.class)).isZero();
     }
 
     @Test void internalPricingLockKeepsOpenPeriodAndPreventsBothAddsAndEdits() throws Exception {

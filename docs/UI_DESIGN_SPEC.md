@@ -1,5 +1,19 @@
 # BlueMoon Modern — Đặc tả thiết kế UI/UX v1.0
 
+## Task 08 — hóa đơn quản lý
+
+ADMIN/STAFF có menu Hóa đơn trong nhóm Quản lý thu phí. `/invoices` dùng PageHeader, DataTableCard, FilterBar, SearchInput, SelectControl, Table và Pagination hiện có; không thêm thống kê hoặc thao tác ghi. Hàng gồm mã/căn/chủ hộ/đợt/tiền/hạn/badge/icon mắt có tooltip. UNPAID chưa quá hạn màu warning, PAID success, overdue danger; cờ quá hạn lấy từ API.
+
+`/invoices/:id` gồm breadcrumb, icon quay lại giữ query, card thông tin gọn và bảng khoản phí. Mã hóa đơn/trạng thái hiển thị một lần; thông tin căn/diện tích/chủ hộ/đợt/ngày phát hành/hạn nhóm thành lưới responsive. Bảng giữ snapshot tên phí, đơn giá và đơn vị, diện tích làm số lượng, thành tiền; tổng tiền nổi bật phía cuối. Không link sang hồ sơ cư dân hiện tại hoặc thay snapshot. Tiền VND giữ decimal string từ API; đơn giá có phần lẻ vẫn giữ chính xác. Bảng cuộn ngang trong vùng riêng khi màn hình hẹp, trạng thái tải/trống/lỗi dùng component chung. Chỉ build được kiểm tra ở Task 08; nghiệm thu thủ công theo docs/TESTING.md.
+
+## Task 06 — Bắt đầu thu phí
+
+Giữ bố cục đợt thu hiện có. Danh sách thêm icon CirclePlay với tooltip Bắt đầu thu phí; trang chi tiết có nút chữ cùng icon. Chỉ hiện cho đợt OPEN/chưa bắt đầu theo dữ liệu backend; thiếu SERVICE/MANAGEMENT hoặc ngày bắt buộc thì disable kèm tooltip. Route vẫn giới hạn ADMIN/STAFF.
+
+Dùng ConfirmDialog hiện tại: nêu rõ phát hành hóa đơn, gửi thông báo, khóa khoản phí/đơn giá/hạn thanh toán; vẫn sửa ngày kết thúc dự kiến khi OPEN. Khi xử lý, khóa confirm/hủy/đóng và ngăn gửi lặp. Thành công mở Modal kết quả gồm thời điểm bắt đầu, số hóa đơn, căn bỏ qua và tổng tiền từ API; tải lại dữ liệu quản lý. Lỗi hiển thị trong dialog, mất phản hồi không suy thành công hoặc tự gửi lại POST.
+
+Đợt đang thu/đã đóng có LockKeyhole, nút khóa disabled và tooltip lý do dùng được bằng hover/Tab; giữ đơn giá hiển thị, bỏ thao tác sửa/xóa/bổ sung. Thời điểm bắt đầu lấy từ backend; expectedEndDate vẫn chỉnh qua component thời gian khi OPEN. Không thêm trang hóa đơn/thanh toán/thông báo cư dân, tính thử hoặc Settings. Kiểm thử frontend và giới hạn tại docs/TESTING.md.
+
 ### Phase 10 — Đợt thu độc lập, giao diện gọn (V22)
 
 Sidebar 4 nhóm chữ in hoa 10px/màu xám: Tổng quan (Tổng quan); Quản lý cư dân (Căn hộ, Hộ gia đình, Nhân khẩu, Yêu cầu nhân khẩu); Quản lý thu phí (Danh mục khoản phí, Đợt thu phí); Tài khoản & hệ thống (Quản lý tài khoản, Hồ sơ cá nhân). Link cao tối thiểu 38px, khoảng cách 2px trong nhóm; giữ active/hover/tooltip, quyền từng link, route hộ/yêu cầu riêng của RESIDENT và thu gọn. Nhóm không có link được phép thì ẩn. Không có Cài đặt lịch thu phí.
@@ -51,7 +65,7 @@ Spacing theo bội số 4: 4/8/12/16/24/32. Card radius 12–16px; button/input 
 ## 3. Layout và nhận diện
 
 - Sidebar trắng khoảng 240px; logo trăng khuyết xanh + BlueMoon (SVG nội bộ nếu cần); menu nhóm theo nghiệp vụ hiện có. Active màu xanh; hỗ trợ thu gọn và tooltip. Mobile dùng drawer có thể đóng và điều hướng bàn phím.
-- Menu sidebar có chữ không hiện tooltip khi hover/focus, kể cả drawer mobile. Chỉ hiện tooltip tên chức năng khi thu gọn còn icon; giữ aria-label và không dùng HTML title. Quy tắc này áp dụng cả nút thu gọn/mở rộng.
+- Menu sidebar có chữ không hiện tooltip khi hover/focus, kể cả drawer mobile. Chỉ hiện tooltip tên chức năng khi thu gọn còn icon; giữ aria-label và không dùng HTML title. Chân sidebar không lặp lại thương hiệu; nút 36px dùng PanelLeftClose/PanelLeftOpen, không tooltip hoặc chữ nổi, giữ aria-label/aria-expanded và focus. Căn phải khi mở rộng, giữa khi thu gọn; drawer mobile ẩn chân sidebar.
 - Header cao khoảng 64px, trắng, breadcrumb hoặc tiêu đề, avatar chữ, menu hồ sơ/đổi mật khẩu/đăng xuất. Search/notification chỉ hiện nếu có chức năng thực tế.
 - Nội dung desktop tận dụng chiều rộng, padding 24–32px, bảng không bị bó trong container hẹp; form đọc dễ có thể giới hạn chiều rộng hợp lý. Mobile padding 16px; card grid tự xuống dòng.
 - Sidebar/header cố định trong app shell; một vùng cuộn dọc chính, chiều cao viewport động (`100dvh` với fallback); flex children `min-height:0`, `min-width:0`. Không nested scrollbar, không cuộn ngang toàn app, không cắt nội dung. Bảng rộng được cuộn ngang riêng. Sidebar dài có vùng cuộn riêng khi thực sự cần.

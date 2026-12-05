@@ -16,12 +16,12 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
       ...(manage ? [{ to: '/residence-registrations', label: 'Đăng ký cư trú', icon: 'registrations' as const }, { to: '/residence-events', label: 'Biến động cư trú', icon: 'history' as const }] : []),
       ...(user?.role === 'RESIDENT' ? [{ to: '/my-household', label: 'Hộ gia đình', icon: 'house' as const }, { to: '/my-requests', label: 'Yêu cầu của tôi', icon: 'requests' as const }] : []),
     ] },
-    { title: 'QUẢN LÝ THU PHÍ', links: manage ? [{ to: '/fee-types', label: 'Danh mục khoản phí', icon: 'invoice' }, { to: '/fee-periods', label: 'Đợt thu phí', icon: 'calendar' }, { to: '/invoices', label: 'Hóa đơn & QR', icon: 'invoice' }, { to: '/donations', label: 'Thống kê quyên góp', icon: 'invoice' }] : (user?.role === 'RESIDENT' ? [{ to: '/my-invoices', label: 'Hóa đơn của tôi', icon: 'invoice' }] : []) },
+    { title: manage ? 'QUẢN LÝ THU PHÍ' : 'HÓA ĐƠN', links: manage ? [{ to: '/fee-types', label: 'Danh mục khoản phí', icon: 'invoice' }, { to: '/fee-periods', label: 'Đợt thu phí', icon: 'calendar' }, { to: '/invoices', label: 'Hóa đơn', icon: 'invoice' }, { to: '/sepay-invoices', label: 'Hóa đơn & QR SePay', icon: 'invoice' }, { to: '/donations', label: 'Thống kê quyên góp', icon: 'invoice' }, { to: '/invoice-statistics', label: 'Thống kê thu phí', icon: 'statistics' }, { to: '/payment-reconciliation', label: 'Đối soát thanh toán', icon: 'history' }] : user?.role === 'RESIDENT' ? [{ to: '/my-sepay-invoices', label: 'Hóa đơn SePay', icon: 'invoice' }, { to: '/my-invoices', label: 'Hóa đơn của tôi', icon: 'invoice' }] : [] },
     { title: 'TÀI KHOẢN & HỆ THỐNG', links: [...(manage ? [{ to: '/users', label: 'Quản lý tài khoản', icon: 'role' as const, end: true }] : []), { to: '/profile', label: 'Hồ sơ cá nhân', icon: 'profile', end: true }] },
   ]
   const collapseButton = <button className="sidebar-collapse" type="button" onClick={onCollapse} aria-controls="app-sidebar"
     aria-expanded={!collapsed} aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}>
-    <AppIcon className="sidebar-collapse-icon" name={collapsed ? 'chevronRight' : 'chevronLeft'} /><span className="sidebar-label">Thu gọn</span>
+    <AppIcon className="sidebar-collapse-icon" name={collapsed ? 'sidebarExpand' : 'sidebarCollapse'} />
   </button>
   return (
     <aside id="app-sidebar" className="app-sidebar" aria-label="Thanh điều hướng">
@@ -45,8 +45,7 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
         </div>)}
       </nav>
       <div className="sidebar-bottom">
-        <p className="sidebar-label">BlueMoon<br /><span>Hệ thống quản lý nội bộ</span></p>
-        {collapsed ? <Tooltip label="Mở rộng">{collapseButton}</Tooltip> : collapseButton}
+        {collapseButton}
       </div>
     </aside>
   )

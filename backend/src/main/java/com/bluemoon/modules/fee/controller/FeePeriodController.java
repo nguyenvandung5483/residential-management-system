@@ -3,6 +3,7 @@ package com.bluemoon.modules.fee.controller;
 import com.bluemoon.common.dto.*;
 import com.bluemoon.modules.fee.dto.*;
 import com.bluemoon.modules.fee.service.FeePeriodService;
+import com.bluemoon.modules.fee.service.FeePeriodCollectionService;
 import com.bluemoon.security.SessionUser;
 import jakarta.validation.Valid;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -17,7 +18,23 @@ import java.util.Map;
 @RequestMapping("/api/fee-periods")
 public class FeePeriodController {
     private final FeePeriodService periods;
-    public FeePeriodController(FeePeriodService periods) { this.periods = periods; }
+    private final FeePeriodCollectionService collection;
+    public FeePeriodController(FeePeriodService periods, FeePeriodCollectionService collection) { this.periods = periods; this.collection=collection; }
+    @PostMapping("/{id}/start")
+    public StartFeePeriodResponse start(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id,
+            @RequestBody(required=false) EmptyFeePeriodActionRequest body) {
+        return collection.start(actor,id);
+    }
+    @PostMapping("/{id}/pause")
+    public FeePeriodResponse pause(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id,
+            @RequestBody(required=false) EmptyFeePeriodActionRequest body) {
+        return periods.changeCollectionPause(actor, id, true);
+    }
+    @PostMapping("/{id}/resume")
+    public FeePeriodResponse resume(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id,
+            @RequestBody(required=false) EmptyFeePeriodActionRequest body) {
+        return periods.changeCollectionPause(actor, id, false);
+    }
     @PostMapping
     public ResponseEntity<FeePeriodResponse> create(@AuthenticationPrincipal SessionUser actor, @Valid @RequestBody CreateFeePeriodRequest body) {
         var result = periods.create(actor, body);

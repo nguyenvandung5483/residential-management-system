@@ -11,10 +11,14 @@ export function pageTitle(pathname: string, dev = false): string {
     '/403': 'Không có quyền',
     '/fee-types': 'Danh mục khoản phí',
     '/fee-periods': 'Đợt thu phí',
-    '/invoices': 'Hóa đơn & QR',
-    '/donations': 'Thống kê quyên góp',
+    '/invoices': 'Hóa đơn',
+    '/invoice-statistics': 'Thống kê thu phí',
+    '/payment-reconciliation': 'Đối soát thanh toán',
     '/my-invoices': 'Hóa đơn của tôi',
+    '/donations': 'Thống kê quyên góp',
     '/news': 'Tin tức & Sự kiện',
+    '/sepay-invoices': 'Hóa đơn & QR SePay',
+    '/my-sepay-invoices': 'Hóa đơn SePay của tôi',
   }
   if (titles[path]) return titles[path]
   if (/^\/news\/[^/]+$/.test(path)) return 'Chi tiết tin tức'
@@ -22,6 +26,8 @@ export function pageTitle(pathname: string, dev = false): string {
   if (/^\/households\/[^/]+$/.test(path)) return 'Chi tiết hộ gia đình'
   if (/^\/residents\/[^/]+$/.test(path)) return 'Chi tiết nhân khẩu'
   if (/^\/fee-periods\/[^/]+$/.test(path)) return 'Chi tiết đợt thu'
+  if (/^\/invoices\/[^/]+$/.test(path)) return 'Chi tiết hóa đơn'
+  if (/^\/my-invoices\/[^/]+$/.test(path)) return 'Chi tiết hóa đơn'
   if (dev && path === '/dev/ui') return 'Mẫu giao diện'
   return 'Không tìm thấy trang'
 }

@@ -75,6 +75,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-all.ps1
 
 Script chờ MySQL riêng tại 127.0.0.1:3307 nhận được truy vấn, backend mặc định 8080, frontend mặc định 5173; cổng ứng dụng bận thì chọn cổng khác và in URL thực tế. Thêm `-NoBrowser` để không mở trình duyệt. Log ở `.local/start-*.log`.
 
+`Chay-BlueMoon.bat -CheckOnly` kiểm tra công cụ/kết nối và phiên bản database, không khởi động backend/frontend hoặc áp migration. Khi DB thiếu migration, launcher dừng và báo rõ. Nếu đã đồng ý nâng cấp, chạy `Chay-BlueMoon.bat -AllowMigrations`: script sao lưu tại `.local/mysql/backups/` trước, rồi mới cho Flyway áp migration khi backend khởi động. Sao lưu thất bại thì dừng; không tự repair, baseline hoặc xóa dữ liệu. Khi schema đã khớp code, lần sau chỉ cần nhấp đúp file BAT bình thường.
+
 Chạy riêng từng dịch vụ trong hai terminal:
 
 ```powershell
