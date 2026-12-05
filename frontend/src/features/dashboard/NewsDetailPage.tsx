@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router';
 import { api } from '../../lib/api';
 import { loadAnnouncements } from './CommunityEventsSection';
+import { ArticleBody } from './ArticleBody';
 
 interface DonationTx {
   id: string;
@@ -45,42 +46,7 @@ export function NewsDetailPage() {
         </Link>
       </div>
       <article className="surface-card" style={{ padding: '28px', backgroundColor: '#fff', borderRadius: '16px', border: '1px solid #e2e8f0', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-        <span
-          style={{
-            padding: '4px 12px',
-            borderRadius: '999px',
-            fontSize: '12px',
-            fontWeight: 600,
-            backgroundColor: article.category === 'Sự kiện' ? '#dbeafe' : article.category === 'Bảo trì' ? '#fef3c7' : '#fee2e2',
-            color: article.category === 'Sự kiện' ? '#1d4ed8' : article.category === 'Bảo trì' ? '#b45309' : '#b91c1c',
-          }}
-        >
-          {article.category}
-        </span>
-        <span style={{ fontSize: '13px', color: '#64748b' }}>Ngày đăng: {article.date}</span>
-      </div>
-
-      <h1 style={{ margin: '0 0 16px', fontSize: '28px', fontWeight: 700, color: '#0f172a', lineHeight: 1.3 }}>
-        {article.title}
-      </h1>
-
-      {article.imageUrl && (
-        <img
-          src={article.imageUrl}
-          alt={article.title}
-          style={{ width: '100%', maxHeight: '420px', objectFit: 'cover', borderRadius: '12px', marginBottom: '20px' }}
-        />
-      )}
-
-      <p style={{ fontSize: '16px', fontWeight: 500, color: '#334155', lineHeight: 1.6, marginBottom: '16px' }}>
-        {article.summary}
-      </p>
-
-      <div
-        style={{ fontSize: '15px', color: '#1e293b', lineHeight: 1.75, borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}
-        dangerouslySetInnerHTML={{ __html: article.content }}
-      />
+      <ArticleBody article={article} />
 
       {article.category === 'Quyên góp' && (
         <div style={{ marginTop: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
