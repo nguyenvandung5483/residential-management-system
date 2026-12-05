@@ -181,6 +181,25 @@ class InvoiceIssuanceIntegrationTest {
         code("INVOICE_CUTOFF_TIME_AMBIGUOUS",()->tx(()->issuance.issueApartment(admin,periodId,apartmentId)));
         assertThat(count("invoices")).isZero();assertThat(count("invoice_items")).isZero();
     }
+    @Test void retryCannotIssueIntoClosedPeriodEvenWhenInvoiceAlreadyExists() {
+        started();
+        var original=tx(()->issuance.issueApartment(admin,periodId,apartmentId).orElseThrow());
+        var before=jdbc.queryForMap("SELECT * FROM invoices WHERE id=?",original.getId());
+        jdbc.update("UPDATE fee_periods SET status='CLOSED',closed_at=NOW(6) WHERE id=?",periodId);
+        assertThatThrownBy(()->tx(()->issuance.issueApartment(admin,periodId,apartmentId))).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(()->tx(()->issuance.issuePeriod(admin,periodId))).isInstanceOf(BusinessException.class);
+        assertThat(jdbc.queryForMap("SELECT * FROM invoices WHERE id=?",original.getId())).isEqualTo(before);
+        assertThat(count("invoice_items")).isEqualTo(2);
+    }
+    @Test void eitherMandatoryFeeMissingPreventsSingleIssuanceBeforeAnyWrite() {
+        for(Long missingFee:List.of(serviceFeeId,managementFeeId)) {
+            jdbc.update("UPDATE period_fee_items SET applicable=(fee_type_id<>?) WHERE fee_period_id=?",missingFee,periodId);
+            code("FEE_PERIOD_PRICING_INCOMPLETE",()->tx(()->issuance.issueApartment(admin,periodId,apartmentId)));
+            assertThat(count("invoices")).isZero();assertThat(count("invoice_items")).isZero();
+            var timestamps=jdbc.queryForMap("SELECT pricing_locked_at,collection_started_at FROM fee_periods WHERE id=?",periodId);
+            assertThat(timestamps.values()).containsOnlyNulls();
+        }
+    }
     @Test void concurrentSingleAndBulkRequestsReturnOneInvoicePerApartment() throws Exception {
         started();
         var staff=SessionUser.from(users.findByUsername("test_staff").orElseThrow());

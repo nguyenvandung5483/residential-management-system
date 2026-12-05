@@ -53,7 +53,8 @@ public class InvoiceIssuanceService {
 
     private Optional<Invoice> issue(SessionUser actor,Long periodId,Long apartmentId,Instant cutoff,Instant issuedAt) {
         // Current locking read, even if the outer MySQL transaction already has a read snapshot.
-        // The shared period lock acquired by contexts serializes both single and bulk issuance.
+        // The exclusive period-row lock acquired by contexts serializes single and bulk issuance
+        // with the existing pricing/configuration/close workflows until the caller commits.
         var existing=invoices.findExistingForIssuance(apartmentId,periodId);
         if(existing.isPresent()) return existing;
         var calculated=calculator.calculateForIssuance(actor,periodId,apartmentId,cutoff);
