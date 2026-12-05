@@ -11,6 +11,13 @@ import java.nio.charset.StandardCharsets;
 
 @Service
 public class VietQrService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.bluemoon.config.IntegrationSettings settings;
+
+    private String config(String name, String fallback) {
+        return settings == null ? fallback : settings.value(name);
+    }
+
     @Value("${bluemoon.payment.vietqr.bank-id:MB}")
     private String bankId;
 
@@ -24,6 +31,10 @@ public class VietQrService {
     private String template;
 
     public PaymentQrResponse buildQrResponse(Invoice invoice) {
+        String bankId = config("bankId", this.bankId);
+        String accountNo = config("accountNo", this.accountNo);
+        String accountName = config("accountName", this.accountName);
+        String template = config("template", this.template);
         BigDecimal remaining = invoice.getTotalAmount().subtract(invoice.getPaidAmount());
         if (remaining.compareTo(BigDecimal.ZERO) < 0) {
             remaining = BigDecimal.ZERO;
@@ -43,6 +54,10 @@ public class VietQrService {
     }
 
     public String buildQrImageUrl(long amountVnd, String paymentCode) {
+        String bankId = config("bankId", this.bankId);
+        String accountNo = config("accountNo", this.accountNo);
+        String accountName = config("accountName", this.accountName);
+        String template = config("template", this.template);
         String encodedInfo = URLEncoder.encode(paymentCode, StandardCharsets.UTF_8);
         String encodedName = URLEncoder.encode(accountName, StandardCharsets.UTF_8);
         return String.format(
@@ -52,6 +67,10 @@ public class VietQrService {
     }
 
     public PaymentQrResponse buildQrResponse(com.bluemoon.modules.billing.dto.InvoiceResponse invoice) {
+        String bankId = config("bankId", this.bankId);
+        String accountNo = config("accountNo", this.accountNo);
+        String accountName = config("accountName", this.accountName);
+        String template = config("template", this.template);
         BigDecimal remaining = invoice.totalAmount().subtract(invoice.paidAmount()).max(BigDecimal.ZERO);
         return new PaymentQrResponse(invoice.id(), invoice.paymentCode(), remaining, invoice.status(),
                 bankId, accountNo, accountName, buildQrImageUrl(remaining.longValueExact(), invoice.paymentCode()));

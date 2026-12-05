@@ -1,3 +1,4 @@
+import { IntegrationSettingsPage } from '../features/settings/IntegrationSettingsPage'
 import { AppIcon } from '../components/ui/AppIcon'
 import { pageTitle } from './pageTitle'
 import { StatisticsLayout, StatisticsRedirect } from '../features/invoice-statistics/StatisticsLayout'
@@ -106,6 +107,7 @@ export function App() {
           <Route path="/users/*" element={<StatusPage code={404} />} />
         </Route>
         <Route element={<ProtectedRoute roles={['ADMIN']} />}>
+          <Route path="/settings/integrations" element={<IntegrationSettingsPage />} />
           {import.meta.env.DEV && <Route path="/dev/ui" element={<UiPreviewPage />} />}
 
         </Route>

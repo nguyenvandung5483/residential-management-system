@@ -24,6 +24,7 @@ spring:
       accept-float-as-int: false
       fail-on-numbers-for-enums: true
   mail:
+    default-encoding: UTF-8
     host: ${MAIL_HOST:smtp.gmail.com}
     port: ${MAIL_PORT:587}
     username: ${MAIL_USERNAME:}
@@ -32,6 +33,9 @@ spring:
       mail:
         smtp:
           auth: true
+          connectiontimeout: 5000
+          timeout: 10000
+          writetimeout: 10000
           starttls:
             enable: true
             required: true
@@ -42,7 +46,7 @@ bluemoon:
       account-no: ${VIETQR_ACCOUNT_NO:0855208098}
       account-name: ${VIETQR_ACCOUNT_NAME:VU NGOC DUONG}
       template: ${VIETQR_TEMPLATE:compact2}
-    webhook-secret: ${PAYMENT_WEBHOOK_SECRET:bluemoon-dev-webhook-secret}
+    webhook-secret: ${PAYMENT_WEBHOOK_SECRET:}
     sepay-api-token: ${SEPAY_API_TOKEN:}
   mail:
     enabled: ${MAIL_ENABLED:false}

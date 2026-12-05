@@ -1,0 +1,10 @@
+.integration-settings { max-width: 1080px; margin: 0 auto; padding: 24px; }
+.integration-settings h1 { font-size: 24px; margin: 0 0 8px; }
+.integration-settings header p, .integration-settings fieldset > p { color: var(--color-text-secondary); line-height: 1.6; }
+.integration-settings form { display: grid; gap: 24px; margin-top: 24px; }
+.integration-settings fieldset { min-width: 0; padding: 24px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface, #fff); }
+.integration-settings legend { font-size: 18px; font-weight: 600; padding: 0 8px; }
+.integration-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.integration-settings-toggle { display: flex; gap: 10px; align-items: center; margin-bottom: 24px; }
+.integration-settings form > button { justify-self: start; }
+@media (max-width: 700px) { .integration-settings { padding: 16px; } .integration-settings-grid { grid-template-columns: 1fr; } .integration-settings fieldset { padding: 16px; } }

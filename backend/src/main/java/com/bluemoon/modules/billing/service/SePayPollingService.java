@@ -42,6 +42,8 @@ public class SePayPollingService {
 
     @Value("${bluemoon.payment.sepay-api-token:}")
     private String sepayApiToken;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.bluemoon.config.IntegrationSettings settings;
 
     public SePayPollingService(BillingService billingService,
                                EmailNotificationService emailNotificationService,
@@ -53,6 +55,7 @@ public class SePayPollingService {
 
     @Scheduled(fixedDelay = 10000)
     public void pollRecentTransactions() {
+        String sepayApiToken = settings == null ? this.sepayApiToken : settings.value("sepayApiToken");
         if (sepayApiToken == null || sepayApiToken.isBlank()) {
             return;
         }
@@ -99,6 +102,7 @@ public class SePayPollingService {
     }
 
     public List<DonationTransactionDto> fetchDonationTransactions() {
+        String sepayApiToken = settings == null ? this.sepayApiToken : settings.value("sepayApiToken");
         List<DonationTransactionDto> result = new ArrayList<>();
         if (sepayApiToken == null || sepayApiToken.isBlank()) {
             return result;

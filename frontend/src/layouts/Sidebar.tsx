@@ -21,7 +21,7 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
       ...(manage || user?.role === 'RESIDENT' ? [{ to: '/receipts', label: manage ? 'Phiếu thu' : 'Phiếu thu của tôi', icon: 'wallet' as const }] : []),
       ...(manage || user?.role === 'RESIDENT' ? [{ to: '/donation-campaigns', label: 'Đóng góp tự nguyện', icon: 'wallet' as const }] : []),
     ] },
-    { title: 'TÀI KHOẢN & HỆ THỐNG', links: [...(manage ? [{ to: '/users', label: 'Quản lý tài khoản', icon: 'role' as const, end: true }] : []), { to: '/profile', label: 'Hồ sơ cá nhân', icon: 'profile', end: true }] },
+    { title: 'TÀI KHOẢN & HỆ THỐNG', links: [...(user?.role === 'ADMIN' ? [{ to: '/settings/integrations', label: 'Cấu hình thanh toán & Gmail', icon: 'settings' as const }] : []), ...(manage ? [{ to: '/users', label: 'Quản lý tài khoản', icon: 'role' as const, end: true }] : []), { to: '/profile', label: 'Hồ sơ cá nhân', icon: 'profile', end: true }] },
   ]
   const collapseButton = <button className="sidebar-collapse" type="button" onClick={onCollapse} aria-controls="app-sidebar"
     aria-expanded={!collapsed} aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}>

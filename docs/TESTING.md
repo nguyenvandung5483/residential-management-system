@@ -1,5 +1,11 @@
 # Kiểm thử BlueMoon
 
+## Cấu hình tích hợp Admin (05/12/2026)
+
+Đã chạy `scripts/backend.ps1 -Task test -TestClass IntegrationSettingsTest,IntegrationSettingsSecurityTest,CollectionPaymentEmailTest`: **9/9 PASS**, không bỏ qua. Kiểm tra lưu/đọc lại cấu hình mã hóa, response không chứa bí mật, để trống giữ secret cũ, từ chối dữ liệu sai, SMTP dùng credential mới, VietQR dùng tài khoản mới không restart; endpoint trả 401 với anonymous, 403 với STAFF/RESIDENT và ADMIN thiếu CSRF; ADMIN đọc/lưu được. Các kiểm tra email cũ về after-commit/rollback, nội dung và log vẫn qua. Không cần database trong nhóm test này.
+
+Frontend TypeScript/Vite build và ESLint đã qua; Vite còn cảnh báo bundle chính >500 kB. Chưa kiểm thử trình duyệt, chưa gửi email Gmail hay gọi SePay thật, chưa chạy full suite/Maven verify. Không restart backend hoặc sửa database ứng dụng.
+
 ## Task 11 — thống kê hóa đơn P15.02 (04/12/2026)
 
 **Đã chạy:** backend compile (không verify) và frontend TypeScript + Vite build qua; log `.local/task11-backend-build.log`, `.local/task11-frontend-build.log`. Frontend còn warning bundle chính >500 kB. Chỉ chạy `-Dtest=InvoiceStatisticsEssentialTest test`: **3/3 qua, 0 skip**, `.local/task11-essential.log`, schema riêng `bluemoon_issuance_20261204184306_test`, có TestDatabaseGuard và transaction rollback fixture.

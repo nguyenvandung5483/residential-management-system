@@ -33,6 +33,8 @@ public class EmailNotificationService {
 
     @Value("${bluemoon.mail.enabled:false}")
     private boolean mailEnabled;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.bluemoon.config.IntegrationSettings settings;
 
     @Value("${spring.mail.username:}")
     private String fromEmail;
@@ -138,7 +140,7 @@ public class EmailNotificationService {
                   </table>
                 </div>
                 """, txId, formatVnd(amount), content);
-        sendAndLog(null, fromEmail, NotificationType.PAYMENT_SUCCESS, subject, html);
+        sendAndLog(null, settings == null ? fromEmail : settings.value("mailUsername"), NotificationType.PAYMENT_SUCCESS, subject, html);
     }
 
     @Async
@@ -161,6 +163,10 @@ public class EmailNotificationService {
     }
 
     private void sendAndLog(Invoice invoice, String recipientEmail, NotificationType type, String subject, String htmlContent) {
+        JavaMailSender sender = settings == null ? mailSender : settings.mailSender();
+        String fromEmail = settings == null ? this.fromEmail : sender instanceof org.springframework.mail.javamail.JavaMailSenderImpl smtp ? smtp.getUsername() : this.fromEmail;
+        String fromName = settings == null ? this.fromName : settings.value("mailFromName");
+        boolean mailEnabled = settings == null ? this.mailEnabled : Boolean.parseBoolean(settings.value("mailEnabled"));
         NotificationLog entry = new NotificationLog();
         entry.setInvoice(invoice);
         entry.setRecipientEmail(recipientEmail != null ? recipientEmail : "");
@@ -181,13 +187,13 @@ public class EmailNotificationService {
         }
 
         try {
-            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessage message = sender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setFrom(fromEmail, fromName);
             helper.setTo(recipientEmail);
             helper.setSubject(subject);
             helper.setText(htmlContent, true);
-            mailSender.send(message);
+            sender.send(message);
             entry.setStatus(NotificationStatus.SENT);
         } catch (Exception ex) {
             log.warn("Failed to send email to {}: {}", recipientEmail, ex.getMessage());

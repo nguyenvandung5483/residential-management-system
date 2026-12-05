@@ -59,6 +59,7 @@ public class SecurityConfig {
                     requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/auth/login", "/api/auth/forgot-password", "/api/auth/reset-password").permitAll();
                     // Own profile is available to all roles; STAFF management is scoped in the service.
                     requests.requestMatchers("/api/users/me").authenticated();
+                    requests.requestMatchers("/api/admin/integration-settings", "/api/admin/integration-settings/**").hasRole("ADMIN");
                     requests.requestMatchers("/api/household-contacts", "/api/household-contacts/**").hasRole("RESIDENT");
                     requests.requestMatchers("/api/household-intake", "/api/household-intake/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers("/api/residence-requests", "/api/residence-requests/**").hasAnyRole("ADMIN", "STAFF", "RESIDENT");

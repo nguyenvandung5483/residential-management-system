@@ -1,5 +1,15 @@
 # API hiện tại của BlueMoon
 
+## Cấu hình thanh toán và Gmail (05/12/2026)
+
+`GET /api/admin/integration-settings` và `PUT /api/admin/integration-settings`: chỉ ADMIN, session hợp lệ; PUT bắt buộc CSRF. STAFF/RESIDENT trả 403, chưa đăng nhập trả 401.
+
+Các trường thường: `bankId`, `accountNo`, `accountName`, `template` (compact/compact2/qr_only/print), `mailEnabled` (boolean), `mailUsername`, `mailFromName`. PUT nhận thêm `sepayApiToken`, `webhookSecret` (ít nhất 32 ký tự nếu có), `mailPassword`. Không trả bí mật; GET/PUT trả các cờ `sepayApiTokenConfigured`, `webhookSecretConfigured`, `mailPasswordConfigured`. Để trống hoặc bỏ qua trường bí mật khi PUT sẽ giữ giá trị hiện tại. Dữ liệu không hợp lệ trả 400 `INVALID_INTEGRATION_SETTINGS`; lỗi lưu trả 500 `SETTINGS_SAVE_FAILED`.
+
+Áp dụng cấu hình cho lần tạo VietQR, polling SePay, xác thực webhook và gửi Gmail tiếp theo. Đây là cấu hình tích hợp VietQR/SePay hiện có; không cung cấp đổi sang nhà cung cấp tùy ý. Webhook hiện tại là hợp đồng bộ chuyển tiếp: POST `/api/payments/webhook`, header `X-Webhook-Secret`, không phải payload webhook SePay gốc. Gmail dùng SMTP Gmail cổng 587/STARTTLS; `mailPassword` là mật khẩu ứng dụng.
+
+Cấu hình lưu trong `.local/integrations/settings.enc` tương đối với thư mục chạy backend, mã hóa AES-256-GCM; khóa nằm trong `settings.key` cùng thư mục. Cần hạn chế quyền truy cập thư mục bằng tài khoản hệ điều hành và sao lưu cả hai file cùng nhau. Có thể đổi thư mục bằng `bluemoon.integrations.directory`; khi triển khai cần gắn ổ lưu bền vững và dùng một backend ghi cấu hình. Chưa có file lưu thì dùng biến môi trường hiện tại; sau khi lưu, cấu hình Admin được ưu tiên. Không cần migration database.
+
 ## Task 11 — Thống kê hóa đơn P15.02
 
 `GET /api/invoice-statistics?feePeriodId={id}` — chỉ ADMIN/STAFF có session hợp lệ. Không truyền feePeriodId để tổng hợp tất cả đợt; ID phải dương, không tồn tại trả 404 FEE_PERIOD_NOT_FOUND, không hợp lệ trả 400. RESIDENT trả 403, thiếu/hết phiên trả 401. API chỉ đọc, không yêu cầu CSRF, không tạo bảng hoặc ghi số liệu thống kê.

@@ -33,6 +33,8 @@ public class BillingService {
     private final VietQrService qr;
     private final EntityManager em;
     @Value("$"+"{bluemoon.payment.webhook-secret:}") private String webhookSecret;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.bluemoon.config.IntegrationSettings settings;
     public BillingService(InvoiceQueryService queries, FeePeriodCollectionService collection,
             PaymentCompletionService payments, NotificationLogRepository logs, EmailNotificationService emails,
             VietQrService qr, EntityManager em) {
@@ -72,6 +74,7 @@ public class BillingService {
         return getInvoice(id,actor);
     }
     public InvoiceResponse handleBankWebhook(String secret,PaymentWebhookRequest request) {
+        String webhookSecret = settings == null ? this.webhookSecret : settings.value("webhookSecret");
         if(webhookSecret==null || webhookSecret.isBlank() || !webhookSecret.equals(secret))
             throw new BusinessException(HttpStatus.UNAUTHORIZED,"INVALID_WEBHOOK_SECRET","Webhook secret không hợp lệ",Map.of());
         if(request==null)throw error("INVALID_WEBHOOK_PAYLOAD","Thiếu giao dịch");

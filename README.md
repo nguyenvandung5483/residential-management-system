@@ -90,6 +90,8 @@ Dừng dịch vụ chạy foreground bằng Ctrl+C. Dừng MySQL sau khi dừng 
 
 ## Cấu hình và tài khoản
 
+Admin có thể mở **Tài khoản & hệ thống → Cấu hình thanh toán & Gmail** (hoặc từ Hồ sơ cá nhân) để đổi tài khoản nhận VietQR, API token SePay và Gmail gửi thông báo. Nhập mật khẩu ứng dụng Gmail, bật gửi email rồi lưu; trường bí mật để trống sẽ giữ nguyên. Cấu hình có hiệu lực cho thao tác tiếp theo, không cần khởi động lại. File cấu hình và khóa được lưu tại `.local/integrations/` tương đối với thư mục chạy backend; cần giữ thư mục này khi triển khai và sao lưu cả hai file. Chi tiết trong [API.md](docs/API.md).
+
 - Mẫu cấu hình: [backend/.env.example](backend/.env.example), [frontend/.env.example](frontend/.env.example).
 - Setup tạo `backend/.env.local` với mật khẩu ngẫu nhiên và không ghi đè file đã có. Script local hỗ trợ tên schema test khác kết thúc `_test` tại 127.0.0.1:3307 theo TEST_DB_URL; giữ nguyên schema cũ nếu chuyển cấu hình sang tên test mới. Script backend nạp biến từ file này; khi chạy bằng IDE phải nạp biến tương đương.
 - ADMIN/STAFF dev được initializer tạo khi profile dev và `DEV_SEED_ENABLED=true`. Xem username/password trong cấu hình local; không commit hoặc chia sẻ file bí mật. Chạy lại không reset mật khẩu.

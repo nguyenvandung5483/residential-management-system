@@ -104,6 +104,7 @@ export function ProfilePage() {
           </dl>
           {success && <p className="profile-success" role="status">{success}</p>}
           <div className="profile-actions">
+            {profile.role === 'ADMIN' && <Link className="ui-button ui-button--secondary" to="/settings/integrations"><AppIcon name="settings" />Cấu hình thanh toán & Gmail</Link>}
             <Button variant="secondary" onClick={() => setPasswordOpen(true)}><AppIcon name="key" />Đổi mật khẩu</Button>
             <Button ref={editButton} onClick={() => { setDraft(draftOf(profile)); setFields({}); setSaveError(''); setSuccess(''); setEditing(true) }}><AppIcon name="pencil" />Cập nhật thông tin</Button>
           </div>
