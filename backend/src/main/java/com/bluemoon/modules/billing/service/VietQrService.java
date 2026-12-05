@@ -50,4 +50,10 @@ public class VietQrService {
                 bankId, accountNo, template, amountVnd, encodedInfo, encodedName
         );
     }
+
+    public PaymentQrResponse buildQrResponse(com.bluemoon.modules.billing.dto.InvoiceResponse invoice) {
+        BigDecimal remaining = invoice.totalAmount().subtract(invoice.paidAmount()).max(BigDecimal.ZERO);
+        return new PaymentQrResponse(invoice.id(), invoice.paymentCode(), remaining, invoice.status(),
+                bankId, accountNo, accountName, buildQrImageUrl(remaining.longValueExact(), invoice.paymentCode()));
+    }
 }

@@ -26,6 +26,43 @@ import static org.assertj.core.api.Assertions.*;
 @ActiveProfiles({"dev","test"})
 @ContextConfiguration(initializers=TestDatabaseGuard.class)
 class FeePeriodCollectionIntegrationTest {
+    @Autowired com.bluemoon.modules.billing.service.BillingService billing;
+    @Autowired com.bluemoon.modules.donation.service.DonationCampaignService campaigns;
+    @Test @Transactional
+    void residentCanSeeStartedPeriodInvoiceAndSepayQrWithoutAccessToManagementList() throws Exception {
+        collection.start(admin, periodId);
+        var resident = login(users.findById(residentUserId).orElseThrow().getUsername(), "Test-Only-2026");
+        var response = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .get("/api/billing/invoices/my").session(resident))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andReturn();
+        var rows = mapper.readTree(response.getResponse().getContentAsString());
+        com.fasterxml.jackson.databind.JsonNode own = null;
+        for (var row : rows) if (row.get("feePeriodId").asLong() == periodId) own = row;
+        assertThat(own).isNotNull();
+        assertThat(own.get("apartmentId").asLong()).isEqualTo(apartmentId);
+        assertThat(own.get("paymentCode").asText()).isEqualTo("BM" + periodId + "H" + fixtureHousehold.id());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .get("/api/billing/invoices/" + own.get("id").asText() + "/qr").session(resident))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.paymentCode").value(own.get("paymentCode").asText()));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .get("/api/billing/invoices").session(resident))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+        String bankReference = "integration-" + UUID.randomUUID();
+        billing.processIncomingTransfer(bankReference, own.get("paymentCode").asText(), new BigDecimal(own.get("totalAmount").asText()));
+        billing.processIncomingTransfer(bankReference, own.get("paymentCode").asText(), new BigDecimal(own.get("totalAmount").asText()));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .get("/api/receipts").param("invoiceId", own.get("id").asText()).session(resident))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.totalElements").value(1));
+        var today = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        var campaign = campaigns.create(admin, new com.bluemoon.modules.donation.dto.CampaignRequest(
+                "Integration donation", "Verify merged donation receipts", today, today.plusDays(2)));
+        var donation = campaigns.donate(admin, Long.valueOf(campaign.id()),
+                new com.bluemoon.modules.donation.dto.DonationRequest(Long.valueOf(fixtureHousehold.id()), 100000L, null));
+        assertThat(donation.receiptType()).isEqualTo("DONATION");
+        assertThat(donation.amount()).isEqualTo(100000L);
+    }
     private static final AtomicLong IDS=new AtomicLong(920000000000L);
     private final List<Long> fixtureApartments=new ArrayList<>(), fixturePeriods=new ArrayList<>(), fixtureUsers=new ArrayList<>(), fixtureFees=new ArrayList<>();
     @Autowired com.bluemoon.modules.invoice.service.InvoiceIssuanceService issuance;

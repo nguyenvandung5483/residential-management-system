@@ -53,7 +53,7 @@ export function DonationsPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: '#0f172a' }}>Thống kê quyên góp</h1>
+          <h2 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: '#0f172a' }}>Thống kê quyên góp</h2>
           <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#64748b' }}>
             Theo dõi tổng số tiền và chi tiết từng giao dịch chuyển khoản ủng hộ qua VietQR / SePay.
           </p>

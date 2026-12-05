@@ -16,8 +16,8 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
       ...(manage ? [{ to: '/residence-registrations', label: 'Đăng ký cư trú', icon: 'registrations' as const }, { to: '/residence-events', label: 'Biến động cư trú', icon: 'history' as const }] : []),
       ...(user?.role === 'RESIDENT' ? [{ to: '/my-household', label: 'Hộ gia đình', icon: 'house' as const }, { to: '/my-requests', label: 'Yêu cầu của tôi', icon: 'requests' as const }] : []),
     ] },
-    { title: manage ? 'QUẢN LÝ THU PHÍ' : 'HÓA ĐƠN', links: manage ? [{ to: '/fee-types', label: 'Danh mục khoản phí', icon: 'invoice' }, { to: '/fee-periods', label: 'Đợt thu phí', icon: 'calendar' }, { to: '/invoices', label: 'Hóa đơn', icon: 'invoice' }, { to: '/sepay-invoices', label: 'Hóa đơn & QR SePay', icon: 'invoice' }, { to: '/donations', label: 'Thống kê quyên góp', icon: 'invoice' }, { to: '/invoice-statistics', label: 'Thống kê thu phí', icon: 'statistics' }, { to: '/payment-reconciliation', label: 'Đối soát thanh toán', icon: 'history' }] : user?.role === 'RESIDENT' ? [{ to: '/my-sepay-invoices', label: 'Hóa đơn SePay', icon: 'invoice' }, { to: '/my-invoices', label: 'Hóa đơn của tôi', icon: 'invoice' }] : [] },
-    { title: 'QUẢN LÝ THU PHÍ', links: [
+    { title: manage ? 'QUẢN LÝ THU PHÍ' : 'HÓA ĐƠN', links: manage ? [{ to: '/fee-types', label: 'Danh mục khoản phí', icon: 'invoice' }, { to: '/fee-periods', label: 'Đợt thu phí', icon: 'calendar' }, { to: '/invoices', label: 'Hóa đơn', icon: 'invoice' }, { to: '/statistics', label: 'Thống kê', icon: 'statistics' }, { to: '/payment-reconciliation', label: 'Đối soát thanh toán', icon: 'history' }] : user?.role === 'RESIDENT' ? [{ to: '/my-invoices', label: 'Hóa đơn của tôi', icon: 'invoice' }] : [] },
+    { title: 'PHIẾU THU & ĐÓNG GÓP', links: [
       ...(manage || user?.role === 'RESIDENT' ? [{ to: '/receipts', label: manage ? 'Phiếu thu' : 'Phiếu thu của tôi', icon: 'wallet' as const }] : []),
       ...(manage || user?.role === 'RESIDENT' ? [{ to: '/donation-campaigns', label: 'Đóng góp tự nguyện', icon: 'wallet' as const }] : []),
     ] },

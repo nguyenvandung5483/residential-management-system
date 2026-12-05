@@ -4,7 +4,6 @@ import com.bluemoon.modules.fee.entity.FeeType;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 
-@Entity
 @Table(name = "invoice_items")
 public class InvoiceItem {
     @Id

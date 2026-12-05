@@ -76,6 +76,9 @@ public class SecurityConfig {
                     requests.requestMatchers("/api/fee-types", "/api/fee-types/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers("/api/fee-periods", "/api/fee-periods/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/payments/webhook").permitAll();
+                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/billing/invoices").hasAnyRole("ADMIN", "STAFF");
+                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/billing/invoices/**").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
+                    requests.requestMatchers("/api/billing/invoices/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/invoices/*/cash-payment").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/payments/qr/callback").permitAll();
                     requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/invoices/*/qr-payment").hasAnyRole("ADMIN", "STAFF", "RESIDENT");

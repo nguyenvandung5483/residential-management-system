@@ -45,7 +45,7 @@ export function MyInvoicesPage() {
         <div className="surface-card" style={{ padding: '32px', textAlign: 'center', color: '#64748b', backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
           Đang tải danh sách hóa đơn...
         </div>
-      ) : invoices.length === 0 ? (
+      ) : error ? null : invoices.length === 0 ? (
         <div className="surface-card" style={{ padding: '32px', textAlign: 'center', color: '#64748b', backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
           Hiện tại hộ gia đình chưa có hóa đơn nào.
         </div>

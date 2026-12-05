@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 
+@org.springframework.data.repository.NoRepositoryBean
 public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     @EntityGraph(attributePaths = {"feePeriod", "household", "household.user", "apartment"})
     Optional<Invoice> findWithDetailsById(Long id);
@@ -21,11 +22,13 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     boolean existsByFeePeriodIdAndHouseholdId(Long feePeriodId, Long householdId);
 
     @EntityGraph(attributePaths = {"feePeriod", "household", "household.user", "apartment"})
-    @Query("SELECT i FROM Invoice i WHERE (:periodId IS NULL OR i.feePeriod.id = :periodId) " +
+    @Query("SELECT i FROM Invoice i LEFT JOIN i.household.user u WHERE (:periodId IS NULL OR i.feePeriod.id = :periodId) " +
            "AND (:status IS NULL OR i.status = :status) " +
+           "AND (:q = '' OR LOCATE(:q, LOWER(i.paymentCode)) > 0 OR LOCATE(:q, LOWER(i.apartment.code)) > 0 OR LOCATE(:q, LOWER(u.fullName)) > 0) " +
            "ORDER BY i.issuedAt DESC, i.id DESC")
     Page<Invoice> searchInvoices(@Param("periodId") Long periodId,
                                  @Param("status") InvoiceStatus status,
+                                 @Param("q") String q,
                                  Pageable pageable);
 
     @EntityGraph(attributePaths = {"feePeriod", "household", "household.user", "apartment"})

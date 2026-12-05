@@ -1,341 +1,127 @@
 package com.bluemoon.modules.billing.service;
-
 import com.bluemoon.common.dto.PageResponse;
 import com.bluemoon.common.exception.BusinessException;
-import com.bluemoon.modules.apartment.entity.Apartment;
 import com.bluemoon.modules.billing.dto.*;
-import com.bluemoon.modules.billing.entity.*;
-import com.bluemoon.modules.billing.repository.InvoiceRepository;
+import com.bluemoon.modules.billing.entity.InvoiceStatus;
 import com.bluemoon.modules.billing.repository.NotificationLogRepository;
-import com.bluemoon.modules.billing.repository.PaymentRepository;
-import com.bluemoon.modules.fee.entity.CalculationMethod;
-import com.bluemoon.modules.fee.entity.FeePeriod;
-import com.bluemoon.modules.fee.entity.PeriodFeeItem;
-import com.bluemoon.modules.fee.repository.FeePeriodRepository;
-import com.bluemoon.modules.fee.repository.PeriodFeeItemRepository;
-import com.bluemoon.modules.fee.service.FeePeriodPricingService;
-import com.bluemoon.modules.household.entity.Household;
-import com.bluemoon.modules.household.repository.HouseholdRepository;
-import com.bluemoon.modules.user.entity.UserAccount;
+import com.bluemoon.modules.fee.service.FeePeriodCollectionService;
+import com.bluemoon.modules.invoice.service.InvoiceQueryService;
+import com.bluemoon.modules.invoice.service.InvoicePaymentEmail;
+import com.bluemoon.modules.receipt.service.PaymentCompletionService;
+import com.bluemoon.modules.receipt.dto.CompleteInvoicePaymentCommand;
+import com.bluemoon.modules.receipt.entity.PaymentMethod;
 import com.bluemoon.security.SessionUser;
+import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.time.Instant;
-import java.util.List;
-import java.util.regex.Matcher;
+import java.time.*;
+import java.util.*;
 import java.util.regex.Pattern;
 
+/** SePay uses the same invoices and receipts as the fee-period start workflow. */
 @Service
+@Transactional
 public class BillingService {
-    private static final Pattern PAYMENT_CODE_PATTERN = Pattern.compile("BM\\d+H\\d+");
-
-    private final InvoiceRepository invoiceRepository;
-    private final PaymentRepository paymentRepository;
-    private final NotificationLogRepository notificationLogRepository;
-    private final FeePeriodRepository feePeriodRepository;
-    private final PeriodFeeItemRepository periodFeeItemRepository;
-    private final FeePeriodPricingService feePeriodPricingService;
-    private final HouseholdRepository householdRepository;
-    private final VietQrService vietQrService;
-    private final EmailNotificationService emailNotificationService;
-
-    @Value("${bluemoon.payment.webhook-secret:bluemoon-dev-webhook-secret}")
-    private String webhookSecret;
-
-    public BillingService(InvoiceRepository invoiceRepository,
-                          PaymentRepository paymentRepository,
-                          NotificationLogRepository notificationLogRepository,
-                          FeePeriodRepository feePeriodRepository,
-                          PeriodFeeItemRepository periodFeeItemRepository,
-                          FeePeriodPricingService feePeriodPricingService,
-                          HouseholdRepository householdRepository,
-                          VietQrService vietQrService,
-                          EmailNotificationService emailNotificationService) {
-        this.invoiceRepository = invoiceRepository;
-        this.paymentRepository = paymentRepository;
-        this.notificationLogRepository = notificationLogRepository;
-        this.feePeriodRepository = feePeriodRepository;
-        this.periodFeeItemRepository = periodFeeItemRepository;
-        this.feePeriodPricingService = feePeriodPricingService;
-        this.householdRepository = householdRepository;
-        this.vietQrService = vietQrService;
-        this.emailNotificationService = emailNotificationService;
+    private final InvoiceQueryService queries;
+    private final FeePeriodCollectionService collection;
+    private final PaymentCompletionService payments;
+    private final NotificationLogRepository logs;
+    private final EmailNotificationService emails;
+    private final VietQrService qr;
+    private final EntityManager em;
+    @Value("$"+"{bluemoon.payment.webhook-secret:}") private String webhookSecret;
+    public BillingService(InvoiceQueryService queries, FeePeriodCollectionService collection,
+            PaymentCompletionService payments, NotificationLogRepository logs, EmailNotificationService emails,
+            VietQrService qr, EntityManager em) {
+        this.queries=queries; this.collection=collection; this.payments=payments;
+        this.logs=logs; this.emails=emails; this.qr=qr; this.em=em;
     }
-
-    @Transactional
-    public IssueInvoicesResponse issueInvoicesForPeriod(Long feePeriodId, SessionUser sessionUser) {
-        FeePeriod period = feePeriodRepository.findById(feePeriodId)
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "FEE_PERIOD_NOT_FOUND", "Không tìm thấy đợt thu phí", java.util.Map.of()));
-
-        List<PeriodFeeItem> feeItems = periodFeeItemRepository.findItems(feePeriodId);
-        if (feeItems.isEmpty()) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "NO_FEE_ITEMS", "Đợt thu chưa có khoản phí nào được áp dụng", java.util.Map.of());
-        }
-
-        feePeriodPricingService.lockForIssuance(sessionUser, feePeriodId);
-
-        List<Household> activeHouseholds = householdRepository.findAll().stream()
-                .filter(h -> h.getMoveOutDate() == null)
-                .toList();
-
-        int created = 0;
-        int skipped = 0;
-        int emailsQueued = 0;
-
-        for (Household household : activeHouseholds) {
-            if (invoiceRepository.existsByFeePeriodIdAndHouseholdId(feePeriodId, household.getId())) {
-                skipped++;
-                continue;
-            }
-            Apartment apartment = household.getApartment();
-            Invoice invoice = new Invoice();
-            invoice.setFeePeriod(period);
-            invoice.setHousehold(household);
-            invoice.setApartment(apartment);
-            invoice.setPaymentCode("BM" + feePeriodId + "H" + household.getId());
-            invoice.setDueDate(period.getDueDate());
-            invoice.setStatus(InvoiceStatus.UNPAID);
-
-            BigDecimal total = BigDecimal.ZERO;
-            for (PeriodFeeItem pfi : feeItems) {
-                BigDecimal qty = pfi.getFeeType().getCalculationMethod() == CalculationMethod.BY_AREA
-                        ? apartment.getArea()
-                        : BigDecimal.ONE;
-                BigDecimal amount = pfi.getUnitPrice().multiply(qty).setScale(2, RoundingMode.HALF_UP);
-
-                InvoiceItem item = new InvoiceItem();
-                item.setFeeType(pfi.getFeeType());
-                item.setFeeName(pfi.getFeeType().getName());
-                item.setCalculationMethod(pfi.getFeeType().getCalculationMethod().name());
-                item.setUnitPrice(pfi.getUnitPrice());
-                item.setQuantity(qty);
-                item.setAmount(amount);
-                invoice.addItem(item);
-
-                total = total.add(amount);
-            }
-            invoice.setTotalAmount(total);
-            Invoice saved = invoiceRepository.save(invoice);
-            created++;
-
-            UserAccount user = household.getUser();
-            if (user != null) {
-                emailNotificationService.sendInvoiceIssuedEmail(
-                        saved,
-                        user.getEmail(),
-                        user.getFullName(),
-                        apartment.getCode(),
-                        period.getName()
-                );
-                emailsQueued++;
-            }
-        }
-
-        return new IssueInvoicesResponse(feePeriodId, created, skipped, emailsQueued);
+    public IssueInvoicesResponse issueInvoicesForPeriod(Long periodId,SessionUser actor) {
+        var r=collection.start(actor,periodId);
+        return new IssueInvoicesResponse(periodId,r.invoiceCount(),Math.toIntExact(r.skippedApartmentCount()),r.invoiceCount());
     }
-
-    @Transactional(readOnly = true)
-    public PageResponse<InvoiceResponse> listInvoices(Long periodId, InvoiceStatus status, int page, int size) {
-        Page<Invoice> result = invoiceRepository.searchInvoices(periodId, status, PageRequest.of(page, size));
-        List<InvoiceResponse> items = result.getContent().stream().map(this::toResponse).toList();
-        return new PageResponse<>(items, result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
+    @Transactional(readOnly=true)
+    public PageResponse<InvoiceResponse> listInvoices(Long periodId,InvoiceStatus status,String q,int page,int size,SessionUser actor) {
+        var r=queries.list(actor,q,periodId,null,null,status==InvoiceStatus.OVERDUE?"UNPAID":status==null?"":status.name(),
+                status==InvoiceStatus.OVERDUE?true:null,page,size,"issuedAt,desc");
+        return new PageResponse<>(r.items().stream().map(this::response).toList(),r.page(),r.size(),r.totalElements(),r.totalPages());
     }
-
-    @Transactional(readOnly = true)
-    public List<InvoiceResponse> listMyInvoices(SessionUser sessionUser) {
-        Household household = householdRepository.findByUserId(sessionUser.id())
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "HOUSEHOLD_NOT_FOUND", "Không tìm thấy hộ gia đình của tài khoản", java.util.Map.of()));
-        return invoiceRepository.findByHouseholdIdOrderByIssuedAtDescIdDesc(household.getId())
-                .stream().map(this::toResponse).toList();
+    @Transactional(readOnly=true)
+    public List<InvoiceResponse> listMyInvoices(SessionUser actor) {
+        var result=new ArrayList<InvoiceResponse>();
+        for(int page=0;;page++) {
+            var batch=queries.list(actor,"",null,null,null,"",null,page,100,"issuedAt,desc");
+            batch.items().stream().map(this::response).forEach(result::add);
+            if(page+1>=batch.totalPages())return result;
+        }
     }
-
-    @Transactional(readOnly = true)
-    public InvoiceResponse getInvoice(Long id, SessionUser sessionUser) {
-        Invoice invoice = invoiceRepository.findWithDetailsById(id)
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn", java.util.Map.of()));
-        if ("RESIDENT".equals(sessionUser.role())) {
-            Household household = householdRepository.findByUserId(sessionUser.id())
-                    .orElseThrow(() -> new BusinessException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Không có quyền truy cập", java.util.Map.of()));
-            if (!invoice.getHousehold().getId().equals(household.getId())) {
-                throw new BusinessException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Không có quyền truy cập hóa đơn này", java.util.Map.of());
-            }
-        }
-        return toResponse(invoice);
+    @Transactional(readOnly=true)
+    public InvoiceResponse getInvoice(Long id,SessionUser actor) { return response(queries.detail(actor,id)); }
+    @Transactional(readOnly=true)
+    public PaymentQrResponse getPaymentQr(Long id,SessionUser actor) { return qr.buildQrResponse(getInvoice(id,actor)); }
+    public InvoiceResponse confirmPaymentManual(Long id,ConfirmPaymentRequest request,SessionUser actor) {
+        if(request==null || request.method()!=com.bluemoon.modules.billing.entity.PaymentMethod.CASH)
+            throw error("BANK_CONFIRMATION_REQUIRED","Chuyển khoản phải được xác nhận qua SePay");
+        var visible=queries.detail(actor,id);
+        payments.complete(new CompleteInvoicePaymentCommand(id,new BigDecimal(visible.totalAmount()),PaymentMethod.CASH,
+                request.transactionRef()==null?"cash-"+UUID.randomUUID():request.transactionRef(),"CASH",null,
+                visible.payerNameSnapshot(),Instant.now(),null),actor);
+        return getInvoice(id,actor);
     }
-
-    @Transactional(readOnly = true)
-    public PaymentQrResponse getPaymentQr(Long invoiceId, SessionUser sessionUser) {
-        Invoice invoice = invoiceRepository.findWithDetailsById(invoiceId)
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn", java.util.Map.of()));
-        if ("RESIDENT".equals(sessionUser.role())) {
-            Household household = householdRepository.findByUserId(sessionUser.id())
-                    .orElseThrow(() -> new BusinessException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Không có quyền truy cập", java.util.Map.of()));
-            if (!invoice.getHousehold().getId().equals(household.getId())) {
-                throw new BusinessException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Không có quyền truy cập hóa đơn này", java.util.Map.of());
-            }
-        }
-        return vietQrService.buildQrResponse(invoice);
+    public InvoiceResponse handleBankWebhook(String secret,PaymentWebhookRequest request) {
+        if(webhookSecret==null || webhookSecret.isBlank() || !webhookSecret.equals(secret))
+            throw new BusinessException(HttpStatus.UNAUTHORIZED,"INVALID_WEBHOOK_SECRET","Webhook secret không hợp lệ",Map.of());
+        if(request==null)throw error("INVALID_WEBHOOK_PAYLOAD","Thiếu giao dịch");
+        return processIncomingTransfer(request.transactionRef(),request.content(),request.transferAmount());
     }
-
-    @Transactional
-    public InvoiceResponse confirmPaymentManual(Long invoiceId, ConfirmPaymentRequest request) {
-        Invoice invoice = invoiceRepository.findWithDetailsById(invoiceId)
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn", java.util.Map.of()));
-        if (invoice.getStatus() == InvoiceStatus.PAID) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "ALREADY_PAID", "Hóa đơn đã được thanh toán", java.util.Map.of());
+    public InvoiceResponse processIncomingTransfer(String reference,String content,BigDecimal amount) {
+        if(reference==null || !reference.matches("[A-Za-z0-9_.:/-]{1,90}") || content==null || amount==null)
+            throw error("INVALID_WEBHOOK_PAYLOAD","Thiếu mã giao dịch, nội dung hoặc số tiền");
+        var matcher=Pattern.compile("(?i)BM(\\d+)H(\\d+)").matcher(content);
+        if(!matcher.find())throw error("PAYMENT_CODE_NOT_FOUND","Không tìm thấy mã thanh toán");
+        var matches=em.createQuery("select i from Invoice i where i.feePeriod.id=:period and i.household.id=:household",com.bluemoon.modules.invoice.entity.Invoice.class)
+                .setParameter("period",Long.valueOf(matcher.group(1))).setParameter("household",Long.valueOf(matcher.group(2))).getResultList();
+        if(matches.size()!=1)throw error("INVOICE_NOT_FOUND","Không tìm thấy hóa đơn");
+        var invoice=matches.get(0);
+        var prior=em.createQuery("select r from Receipt r where r.paymentChannel='SEPAY' and r.sourceTransactionId=:reference",com.bluemoon.modules.receipt.entity.Receipt.class)
+                .setParameter("reference",reference).getResultList();
+        if(!prior.isEmpty()) {
+            var r=prior.get(0);
+            if(!Objects.equals(r.getInvoiceId(),invoice.getId()) || BigDecimal.valueOf(r.getAmount()).compareTo(amount)!=0)
+                throw error("PAYMENT_IDENTITY_CONFLICT","Giao dịch đã thuộc khoản thanh toán khác");
+            return responseForId(invoice.getId());
         }
-        BigDecimal remaining = invoice.getTotalAmount().subtract(invoice.getPaidAmount());
-        PaymentMethod method = request != null && request.method() != null ? request.method() : PaymentMethod.BANK_QR;
-        String txRef = request != null && request.transactionRef() != null && !request.transactionRef().isBlank()
-                ? request.transactionRef()
-                : "MANUAL-" + System.currentTimeMillis();
-
-        return recordSuccessPayment(invoice, remaining, method, txRef, null);
+        payments.complete(new CompleteInvoicePaymentCommand(invoice.getId(),amount,PaymentMethod.QR,"sepay-"+reference,
+                "SEPAY",reference,invoice.getPayerNameSnapshot(),Instant.now(),null),null);
+        return responseForId(invoice.getId());
     }
-
-    @Transactional
-    public InvoiceResponse handleBankWebhook(String secretHeader, PaymentWebhookRequest request) {
-        if (webhookSecret != null && !webhookSecret.isBlank() && !webhookSecret.equals(secretHeader)) {
-            throw new BusinessException(HttpStatus.UNAUTHORIZED, "INVALID_WEBHOOK_SECRET", "Webhook secret không hợp lệ", java.util.Map.of());
-        }
-        return processIncomingTransfer(request != null ? request.transactionRef() : null,
-                request != null ? request.content() : null,
-                request != null ? request.transferAmount() : null);
+    public void sendReminder(Long id,SessionUser actor) {
+        var i=getInvoice(id,actor);
+        if(i.status()==InvoiceStatus.PAID)throw error("ALREADY_PAID","Hóa đơn đã thanh toán");
+        emails.sendPaymentRequestEmail(new InvoicePaymentEmail(i.recipientEmail(),i.recipientName(),i.apartmentCode(),i.feePeriodName(),i.paymentCode(),i.totalAmount(),i.dueDate()));
     }
-
-    @Transactional
-    public InvoiceResponse processIncomingTransfer(String transactionRef, String content, BigDecimal transferAmount) {
-        if (content == null || transferAmount == null) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_WEBHOOK_PAYLOAD", "Thiếu thông tin giao dịch", java.util.Map.of());
-        }
-        if (transactionRef != null && !transactionRef.isBlank()
-                && paymentRepository.existsByTransactionRefAndStatus(transactionRef, PaymentStatus.SUCCESS)) {
-            return null;
-        }
-
-        Matcher matcher = PAYMENT_CODE_PATTERN.matcher(content.toUpperCase());
-        if (!matcher.find()) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "PAYMENT_CODE_NOT_FOUND", "Không tìm thấy mã thanh toán trong nội dung chuyển khoản", java.util.Map.of());
-        }
-        String paymentCode = matcher.group();
-        Invoice invoice = invoiceRepository.findByPaymentCode(paymentCode)
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn với mã " + paymentCode, java.util.Map.of()));
-
-        if (invoice.getStatus() == InvoiceStatus.PAID) {
-            return toResponse(invoice);
-        }
-        if (transferAmount.compareTo(invoice.getTotalAmount().subtract(invoice.getPaidAmount())) < 0) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "INSUFFICIENT_AMOUNT", "Số tiền chuyển khoản chưa đủ", java.util.Map.of());
-        }
-
-        return recordSuccessPayment(invoice, transferAmount, PaymentMethod.BANK_QR, transactionRef, content);
-    }
-
-    @Transactional(readOnly = true)
-    public void sendReminder(Long invoiceId) {
-        Invoice invoice = invoiceRepository.findWithDetailsById(invoiceId)
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn", java.util.Map.of()));
-        if (invoice.getStatus() == InvoiceStatus.PAID) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "ALREADY_PAID", "Hóa đơn đã thanh toán", java.util.Map.of());
-        }
-        UserAccount user = invoice.getHousehold().getUser();
-        if (user == null) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "NO_EMAIL", "Hộ gia đình chưa có tài khoản email", java.util.Map.of());
-        }
-        emailNotificationService.sendPaymentReminderEmail(
-                invoice,
-                user.getEmail(),
-                user.getFullName(),
-                invoice.getApartment().getCode(),
-                invoice.getFeePeriod().getName()
-        );
-    }
-
-    @Transactional(readOnly = true)
+    @Transactional(readOnly=true)
     public List<NotificationLogResponse> listRecentNotifications() {
-        return notificationLogRepository.findTop50ByOrderBySentAtDesc().stream()
-                .map(n -> new NotificationLogResponse(
-                        n.getId(),
-                        n.getInvoice() != null ? n.getInvoice().getId() : null,
-                        n.getRecipientEmail(),
-                        n.getNotificationType(),
-                        n.getSubject(),
-                        n.getStatus(),
-                        n.getErrorMessage(),
-                        n.getSentAt()
-                ))
-                .toList();
+        return logs.findTop50ByOrderBySentAtDesc().stream().map(n->new NotificationLogResponse(n.getId(),n.getInvoiceId(),
+                n.getRecipientEmail(),n.getNotificationType(),n.getSubject(),n.getStatus(),n.getErrorMessage(),n.getSentAt())).toList();
     }
-
-    private InvoiceResponse recordSuccessPayment(Invoice invoice, BigDecimal amount, PaymentMethod method, String txRef, String rawPayload) {
-        Payment payment = new Payment();
-        payment.setInvoice(invoice);
-        payment.setAmount(amount);
-        payment.setMethod(method);
-        payment.setStatus(PaymentStatus.SUCCESS);
-        payment.setTransactionRef(txRef);
-        payment.setRawPayload(rawPayload);
-        payment.setPaidAt(Instant.now());
-        paymentRepository.save(payment);
-
-        invoice.setPaidAmount(invoice.getPaidAmount().add(amount));
-        if (invoice.getPaidAmount().compareTo(invoice.getTotalAmount()) >= 0) {
-            invoice.setStatus(InvoiceStatus.PAID);
-            invoice.setPaidAt(Instant.now());
-        }
-        Invoice saved = invoiceRepository.save(invoice);
-
-        UserAccount user = saved.getHousehold().getUser();
-        if (user != null) {
-            emailNotificationService.sendPaymentSuccessEmail(
-                    saved,
-                    user.getEmail(),
-                    user.getFullName(),
-                    saved.getApartment().getCode(),
-                    saved.getFeePeriod().getName()
-            );
-        }
-        return toResponse(saved);
+    private InvoiceResponse responseForId(Long id) {
+        var i=em.find(com.bluemoon.modules.invoice.entity.Invoice.class,id);
+        var lines=em.createQuery("select i from InvoiceItem i where i.invoice.id=:id order by i.id",com.bluemoon.modules.invoice.entity.InvoiceItem.class).setParameter("id",id).getResultList();
+        return response(com.bluemoon.modules.invoice.dto.InvoiceResponse.from(i,lines,LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))));
     }
-
-    private InvoiceResponse toResponse(Invoice inv) {
-        UserAccount user = inv.getHousehold().getUser();
-        List<InvoiceItemResponse> itemResponses = inv.getItems().stream()
-                .map(it -> new InvoiceItemResponse(
-                        it.getId(),
-                        it.getFeeType().getId(),
-                        it.getFeeName(),
-                        it.getCalculationMethod(),
-                        it.getUnitPrice(),
-                        it.getQuantity(),
-                        it.getAmount()
-                ))
-                .toList();
-        return new InvoiceResponse(
-                inv.getId(),
-                inv.getFeePeriod().getId(),
-                inv.getFeePeriod().getName(),
-                inv.getFeePeriod().getMonth(),
-                inv.getFeePeriod().getYear(),
-                inv.getHousehold().getId(),
-                inv.getApartment().getId(),
-                inv.getApartment().getCode(),
-                user != null ? user.getFullName() : "",
-                user != null ? user.getEmail() : "",
-                inv.getPaymentCode(),
-                inv.getTotalAmount(),
-                inv.getPaidAmount(),
-                inv.getStatus(),
-                inv.getDueDate(),
-                inv.getIssuedAt(),
-                inv.getPaidAt(),
-                itemResponses
-        );
+    private InvoiceResponse response(com.bluemoon.modules.invoice.dto.InvoiceResponse v) {
+        var i=em.find(com.bluemoon.modules.invoice.entity.Invoice.class,Long.valueOf(v.id()));
+        var total=new BigDecimal(v.totalAmount()); var state=InvoiceStatus.valueOf(v.status().name());
+        return new InvoiceResponse(i.getId(),i.getFeePeriod().getId(),v.feePeriodName(),i.getFeePeriod().getMonth(),i.getFeePeriod().getYear(),
+                i.getHousehold().getId(),i.getApartment().getId(),v.apartmentCodeSnapshot(),v.payerNameSnapshot(),i.getResponsibleUser().getEmail(),
+                "BM"+v.feePeriodId()+"H"+v.householdId(),total,state==InvoiceStatus.PAID?total:BigDecimal.ZERO,
+                v.overdue()?InvoiceStatus.OVERDUE:state,v.dueDate(),v.issuedAt(),null,
+                v.items().stream().map(x->new InvoiceItemResponse(Long.valueOf(x.id()),Long.valueOf(x.feeTypeId()),x.feeNameSnapshot(),x.unitSnapshot(),
+                        new BigDecimal(x.unitPriceSnapshot()),new BigDecimal(x.areaSnapshot()),new BigDecimal(x.amount()))).toList());
     }
+    private BusinessException error(String code,String message) { return new BusinessException(HttpStatus.CONFLICT,code,message,Map.of()); }
 }

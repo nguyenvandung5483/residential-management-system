@@ -1,5 +1,6 @@
 import { AppIcon } from '../components/ui/AppIcon'
 import { pageTitle } from './pageTitle'
+import { StatisticsLayout, StatisticsRedirect } from '../features/invoice-statistics/StatisticsLayout'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { LoginPage } from '../features/auth/pages/LoginPage'
@@ -16,7 +17,7 @@ import { GuestRoute, ProtectedRoute } from './ProtectedRoute'
 import { StatusPage, StatusRoute } from './StatusPage'
 import { UiPreviewPage } from '../features/dev/UiPreviewPage'
 import { ProfilePage } from '../features/profile/pages/ProfilePage'
-import { InvoicesPage as SepayInvoicesPage } from '../features/billing/InvoicesPage'
+import { UnifiedInvoicesPage, UnifiedInvoiceDetailPage } from '../features/billing/UnifiedInvoicesPage'
 import { DonationsPage } from '../features/billing/DonationsPage'
 import { MyInvoicesPage as MySepayInvoicesPage } from '../features/billing/MyInvoicesPage'
 import { UsersPage } from '../features/users/pages/UsersPage'
@@ -34,10 +35,6 @@ import { ResidenceEventsPage } from '../features/residents/pages/ResidenceEvents
 
 const FeePeriodsPage = lazy(() => import('../features/fees/pages/FeePeriodsPage').then(module => ({ default: module.FeePeriodsPage })))
 const FeePeriodDetailPage = lazy(() => import('../features/fees/pages/FeePeriodDetailPage').then(module => ({ default: module.FeePeriodDetailPage })))
-const InvoicesPage = lazy(() => import('../features/invoices/pages/InvoicesPage').then(module => ({ default: module.InvoicesPage })))
-const InvoiceDetailPage = lazy(() => import('../features/invoices/pages/InvoiceDetailPage').then(module => ({ default: module.InvoiceDetailPage })))
-const MyInvoicesPage = lazy(() => import('../features/invoices/pages/MyInvoicesPage').then(module => ({ default: module.MyInvoicesPage })))
-const MyInvoiceDetailPage = lazy(() => import('../features/invoices/pages/InvoiceDetailPage').then(module => ({ default: module.MyInvoiceDetailPage })))
 const InvoiceStatisticsPage = lazy(() => import('../features/invoice-statistics/InvoiceStatisticsPage').then(module => ({ default: module.InvoiceStatisticsPage })))
 const PaymentReconciliationPage = lazy(() => import('../features/invoice-statistics/PaymentReconciliationPage').then(module => ({ default: module.PaymentReconciliationPage })))
 const ReceiptsPage = lazy(() => import('../features/receipts/pages/ReceiptsPage').then(module => ({ default: module.ReceiptsPage })))
@@ -78,9 +75,9 @@ export function App() {
         <Route element={<ProtectedRoute roles={['RESIDENT']} />}>
           <Route path="/my-household" element={<OwnHouseholdPage />} />
           <Route path="/my-requests" element={<MyRequestsPage />} />
-          <Route path="/my-sepay-invoices" element={<MySepayInvoicesPage />} />
-          <Route path="/my-invoices" element={<Suspense fallback={<PageState kind="loading" title="Đang tải hóa đơn…" />}><MyInvoicesPage /></Suspense>} />
-          <Route path="/my-invoices/:id" element={<Suspense fallback={<PageState kind="loading" title="Đang tải hóa đơn…" />}><MyInvoiceDetailPage /></Suspense>} />
+          <Route path="/my-sepay-invoices" element={<Navigate replace to="/my-invoices" />} />
+          <Route path="/my-invoices" element={<MySepayInvoicesPage />} />
+          <Route path="/my-invoices/:id" element={<Navigate replace to="/my-invoices" />} />
         </Route>
         <Route element={<ProtectedRoute roles={['ADMIN', 'STAFF']} />}>
           <Route path="/households" element={<HouseholdsPage />} />
@@ -89,14 +86,19 @@ export function App() {
           <Route path="/residence-registrations" element={<ResidenceRegistrationsPage />} />
           <Route path="/residence-events" element={<ResidenceEventsPage />} />
           <Route path="/fee-types" element={<FeeTypesPage />} />
-          <Route path="/invoice-statistics" element={<Suspense fallback={<PageState kind="loading" title="Đang tải thống kê…" />}><InvoiceStatisticsPage /></Suspense>} />
+          <Route path="/statistics" element={<StatisticsLayout />}>
+            <Route index element={<StatisticsRedirect section="donations" />} />
+            <Route path="donations" element={<DonationsPage />} />
+            <Route path="fees" element={<InvoiceStatisticsPage />} />
+          </Route>
+          <Route path="/invoice-statistics" element={<StatisticsRedirect section="fees" />} />
           <Route path="/payment-reconciliation" element={<Suspense fallback={<PageState kind="loading" title="Đang tải đối soát…" />}><PaymentReconciliationPage /></Suspense>} />
-          <Route path="/invoices" element={<Suspense fallback={<PageState kind="loading" title="Đang tải hóa đơn…" />}><InvoicesPage /></Suspense>} />
-          <Route path="/invoices/:id" element={<Suspense fallback={<PageState kind="loading" title="Đang tải hóa đơn…" />}><InvoiceDetailPage /></Suspense>} />
+          <Route path="/invoices" element={<UnifiedInvoicesPage />} />
+          <Route path="/invoices/:id" element={<UnifiedInvoiceDetailPage />} />
           <Route path="/fee-periods" element={<Suspense fallback={<PageState kind="loading" title="Đang tải đợt thu phí…" />}><FeePeriodsPage /></Suspense>} />
           <Route path="/fee-periods/:id" element={<Suspense fallback={<PageState kind="loading" title="Đang tải đợt thu phí…" />}><FeePeriodDetailPage /></Suspense>} />
-          <Route path="/sepay-invoices" element={<SepayInvoicesPage />} />
-          <Route path="/donations" element={<DonationsPage />} />
+          <Route path="/sepay-invoices" element={<InvoiceRedirect />} />
+          <Route path="/donations" element={<StatisticsRedirect section="donations" />} />
           <Route path="/residents/:id" element={<ResidentDetailPage />} />
         </Route>
         <Route element={<ProtectedRoute roles={['ADMIN', 'STAFF']} />}>
@@ -178,4 +180,9 @@ function FoundationPage() {
       <footer>BlueMoon</footer>
     </main>
   )
+}
+
+function InvoiceRedirect() {
+  const { search, hash } = useLocation()
+  return <Navigate replace to={`/invoices${search}${hash}`} />
 }

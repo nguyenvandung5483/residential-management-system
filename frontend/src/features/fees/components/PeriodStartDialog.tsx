@@ -10,7 +10,7 @@ export function PeriodStartDialog({ period, onClose, onStarted, onRecheck }: { p
   const mounted = useRef(false)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   return <ConfirmDialog open title="Bắt đầu thu phí" confirmLabel="Bắt đầu thu phí" onClose={() => { if (mounted.current) onClose() }}
-    description="Sau khi bắt đầu, hệ thống sẽ phát hành hóa đơn cho các căn hộ có hộ chịu trách nhiệm tại thời điểm chốt, gửi thông báo thanh toán và khóa khoản phí, đơn giá cùng hạn thanh toán. Bạn vẫn có thể chỉnh ngày kết thúc dự kiến khi đợt đang mở."
+    description="Sau khi bắt đầu, hệ thống sẽ phát hành hóa đơn cho các căn hộ có hộ chịu trách nhiệm tại thời điểm chốt, gửi email thanh toán đến địa chỉ email của tài khoản hộ gia đình và khóa khoản phí, đơn giá cùng hạn thanh toán. Bạn vẫn có thể chỉnh ngày kết thúc dự kiến khi đợt đang mở."
     onConfirm={async () => {
       try { const result = await startFeePeriod(period.id); if (mounted.current) onStarted(result) }
       catch (cause) {
@@ -32,6 +32,7 @@ export function PeriodStartResult({ result, onClose }: { result: StartFeePeriodR
       <div><dt>Căn hộ bỏ qua</dt><dd>{result.skippedApartmentCount.toLocaleString('vi-VN')}</dd></div>
       <div><dt>Tổng tiền phải thu</dt><dd>{formatMoney(result.totalAmount)}</dd></div>
     </dl>
+    <p className="ui-hint">Email thanh toán được gửi sau khi bắt đầu thành công nếu hệ thống đã cấu hình gửi email và tài khoản hộ gia đình có địa chỉ email. Bắt đầu lại hoặc tiếp tục thu phí không gửi lại email.</p>
     <div className="ui-modal-actions"><Button onClick={onClose}>Đã hiểu</Button></div>
   </Modal>
 }

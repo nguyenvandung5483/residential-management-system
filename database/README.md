@@ -1,5 +1,11 @@
 # Database BlueMoon
 
+## Bản tích hợp bốn nhánh — V30/B30
+
+Nguồn hóa đơn duy nhất là module `invoice`: bắt đầu đợt thu tạo hóa đơn có snapshot người chịu trách nhiệm. API SePay `/api/billing/invoices/**` đọc cùng các hóa đơn này; xác nhận giao dịch đi qua `PaymentCompletionService` để tạo phiếu thu và chống ghi nhận trùng. Không dùng bộ bảng hóa đơn/thanh toán riêng từ nhánh SePay cũ.
+
+V29 bổ sung chiến dịch đóng góp tự nguyện và liên kết phiếu thu; V30 bổ sung lịch sử email. Maven đóng gói schema hiện tại thành B30 cho database mới. Database đang ở V28 nâng bằng V29 rồi V30; các migration đã áp dụng V1–V28 được giữ nguyên. Các baseline và phần mô tả bên dưới là lịch sử. Sao lưu trước khi nâng database có dữ liệu.
+
 ## Task 05 — V25/B25
 
 Schema hiện tại bổ sung `fee_period_start_results` (kết quả lần bắt đầu đầu tiên, PK đợt, cutoff/count/tổng tiền bất biến) và `payment_notifications` (thông báo IN_APP, UNIQUE invoice_id, FK hóa đơn/tài khoản nhận, snapshot tên đợt/mã hóa đơn/tiền/hạn/nội dung). V25 chỉ thêm hai bảng rỗng, không tự bắt đầu, phát hành, gửi thông báo hoặc backfill đợt cũ.

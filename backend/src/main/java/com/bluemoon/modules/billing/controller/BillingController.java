@@ -31,38 +31,39 @@ public class BillingController {
         return billingService.issueInvoicesForPeriod(periodId, user);
     }
 
-    @GetMapping("/invoices")
+    @GetMapping("/billing/invoices")
     public PageResponse<InvoiceResponse> listInvoices(
             @RequestParam(required = false) Long periodId,
             @RequestParam(required = false) InvoiceStatus status,
+            @RequestParam(defaultValue = "") String q,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return billingService.listInvoices(periodId, status, page, size);
+            @RequestParam(defaultValue = "20") int size, @AuthenticationPrincipal SessionUser user) {
+        return billingService.listInvoices(periodId, status, q, page, size, user);
     }
 
-    @GetMapping("/invoices/my")
+    @GetMapping("/billing/invoices/my")
     public List<InvoiceResponse> listMyInvoices(@AuthenticationPrincipal SessionUser user) {
         return billingService.listMyInvoices(user);
     }
 
-    @GetMapping("/invoices/{id}")
+    @GetMapping("/billing/invoices/{id}")
     public InvoiceResponse getInvoice(@PathVariable Long id, @AuthenticationPrincipal SessionUser user) {
         return billingService.getInvoice(id, user);
     }
 
-    @GetMapping("/invoices/{id}/qr")
+    @GetMapping("/billing/invoices/{id}/qr")
     public PaymentQrResponse getPaymentQr(@PathVariable Long id, @AuthenticationPrincipal SessionUser user) {
         return billingService.getPaymentQr(id, user);
     }
 
-    @PostMapping("/invoices/{id}/confirm-payment")
-    public InvoiceResponse confirmPayment(@PathVariable Long id, @RequestBody(required = false) ConfirmPaymentRequest request) {
-        return billingService.confirmPaymentManual(id, request);
+    @PostMapping("/billing/invoices/{id}/confirm-payment")
+    public InvoiceResponse confirmPayment(@PathVariable Long id, @RequestBody(required = false) ConfirmPaymentRequest request, @AuthenticationPrincipal SessionUser user) {
+        return billingService.confirmPaymentManual(id, request, user);
     }
 
-    @PostMapping("/invoices/{id}/remind")
-    public java.util.Map<String, Boolean> sendReminder(@PathVariable Long id) {
-        billingService.sendReminder(id);
+    @PostMapping("/billing/invoices/{id}/remind")
+    public java.util.Map<String, Boolean> sendReminder(@PathVariable Long id, @AuthenticationPrincipal SessionUser user) {
+        billingService.sendReminder(id, user);
         return java.util.Map.of("ok", true);
     }
 

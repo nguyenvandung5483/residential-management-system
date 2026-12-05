@@ -1,5 +1,5 @@
--- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V29.
--- Backend dong goi file nay thanh Flyway baseline B29 khi build.
+-- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V30.
+-- Backend dong goi file nay thanh Flyway baseline B30 khi build.
 -- Dung cho database MOI. Database da co Flyway history tiep tuc dung migration nang cap.
 -- Khong import file nay len database dang co du lieu; khong chua seed tai khoan/du lieu ca nhan.
 -- Thiet ke muc tieu va cac module chua trien khai: BlueMoon_v1.0_Codex_Spec.md.
@@ -573,3 +573,17 @@ CREATE TABLE donation_campaigns (
 ALTER TABLE receipts
     ADD CONSTRAINT fk_receipts_donation_campaign FOREIGN KEY (donation_campaign_id)
         REFERENCES donation_campaigns(id) ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+CREATE TABLE notification_logs (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    invoice_id BIGINT NULL,
+    recipient_email VARCHAR(255) NOT NULL,
+    notification_type VARCHAR(40) NOT NULL,
+    subject VARCHAR(255) NOT NULL,
+    status VARCHAR(20) NOT NULL,
+    error_message TEXT NULL,
+    sent_at DATETIME(6) NOT NULL,
+    CONSTRAINT fk_notification_logs_invoice FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE RESTRICT,
+    INDEX ix_notification_logs_sent (sent_at),
+    INDEX ix_notification_logs_invoice (invoice_id)
+);

@@ -13,6 +13,10 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import com.bluemoon.modules.invoice.service.InvoicePaymentEmail;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.web.util.HtmlUtils;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.format.DateTimeFormatter;
@@ -45,6 +49,27 @@ public class EmailNotificationService {
         this.mailSender = mailSender;
         this.logRepository = logRepository;
         this.vietQrService = vietQrService;
+    }
+
+    /** Send only after the start transaction commits; failed/rolled-back starts send no email. */
+    @Async
+    public void sendPaymentRequestEmail(InvoicePaymentEmail email) {
+        sendCollectionStartedEmail(email);
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void sendCollectionStartedEmail(InvoicePaymentEmail email) {
+        String subject = String.format("[BlueMoon] Thông báo thanh toán %s - Căn hộ %s - %s",
+                email.periodName(), email.apartmentCode(), email.invoiceNo());
+        String html = buildInvoiceHtml("Thông báo bắt đầu thu phí chung cư",
+                HtmlUtils.htmlEscape(email.recipientName()), HtmlUtils.htmlEscape(email.apartmentCode()),
+                HtmlUtils.htmlEscape(email.periodName()), email.amount(), email.dueDate().format(DATE_FMT),
+                HtmlUtils.htmlEscape(email.invoiceNo()),
+                "Đợt thu phí đã bắt đầu. Vui lòng đăng nhập BlueMoon, mở Hóa đơn của tôi để xem chi tiết và thanh toán trước hạn.");
+        // Phase 12 invoices belong to a different model than the legacy billing log FK.
+        // Keep the invoice number in the subject instead of attaching a legacy Invoice entity.
+        sendAndLog(null, email.recipientEmail(), NotificationType.INVOICE_ISSUED, subject, html);
     }
 
     @Async

@@ -76,25 +76,26 @@ async function getCsrfHeaders(): Promise<Record<string, string>> {
 }
 
 export const billingApi = {
-  listInvoices(params: { periodId?: number; status?: InvoiceStatus | ''; page?: number; size?: number }) {
+  listInvoices(params: { periodId?: number; status?: InvoiceStatus | ''; q?: string; page?: number; size?: number }) {
     const query = new URLSearchParams();
     if (params.periodId) query.set('periodId', String(params.periodId));
     if (params.status) query.set('status', params.status);
+    if (params.q) query.set('q', params.q);
     query.set('page', String(params.page ?? 0));
     query.set('size', String(params.size ?? 20));
-    return api<PageResponse<InvoiceDto>>(`/invoices?${query.toString()}`);
+    return api<PageResponse<InvoiceDto>>(`/billing/invoices?${query.toString()}`);
   },
 
   listMyInvoices() {
-    return api<InvoiceDto[]>('/invoices/my');
+    return api<InvoiceDto[]>('/billing/invoices/my');
   },
 
   getInvoice(id: number) {
-    return api<InvoiceDto>(`/invoices/${id}`);
+    return api<InvoiceDto>(`/billing/invoices/${id}`);
   },
 
   getPaymentQr(id: number) {
-    return api<PaymentQrDto>(`/invoices/${id}/qr`);
+    return api<PaymentQrDto>(`/billing/invoices/${id}/qr`);
   },
 
   async issueInvoices(periodId: number) {
@@ -107,7 +108,7 @@ export const billingApi = {
 
   async confirmPayment(id: number, method: 'BANK_QR' | 'CASH' = 'BANK_QR') {
     const headers = await getCsrfHeaders();
-    return api<InvoiceDto>(`/invoices/${id}/confirm-payment`, {
+    return api<InvoiceDto>(`/billing/invoices/${id}/confirm-payment`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ method }),
@@ -116,7 +117,7 @@ export const billingApi = {
 
   async sendReminder(id: number) {
     const headers = await getCsrfHeaders();
-    return api<void>(`/invoices/${id}/remind`, {
+    return api<void>(`/billing/invoices/${id}/remind`, {
       method: 'POST',
       headers,
     });

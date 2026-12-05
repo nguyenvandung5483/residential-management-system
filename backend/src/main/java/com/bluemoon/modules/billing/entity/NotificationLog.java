@@ -10,9 +10,8 @@ public class NotificationLog {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "invoice_id")
-    private Invoice invoice;
+    @Column(name = "invoice_id")
+    private Long invoiceId;
 
     @Column(name = "recipient_email", nullable = false, length = 255)
     private String recipientEmail;
@@ -40,8 +39,8 @@ public class NotificationLog {
     }
 
     public Long getId() { return id; }
-    public Invoice getInvoice() { return invoice; }
-    public void setInvoice(Invoice invoice) { this.invoice = invoice; }
+    public Long getInvoiceId() { return invoiceId; }
+    public void setInvoice(Invoice invoice) { this.invoiceId = invoice == null ? null : invoice.getId(); }
     public String getRecipientEmail() { return recipientEmail; }
     public void setRecipientEmail(String recipientEmail) { this.recipientEmail = recipientEmail; }
     public NotificationType getNotificationType() { return notificationType; }

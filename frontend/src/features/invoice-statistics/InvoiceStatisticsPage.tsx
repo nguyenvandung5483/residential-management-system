@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../lib/api'
 import { formatDate, formatMoney } from '../../lib/format'
 import { ListPageLayout, DataTableCard } from '../../components/ui/ListPageLayout'
-import { PageHeader } from '../../components/ui/PageHeader'
 import { PageState } from '../../components/ui/PageState'
 import { IconButton } from '../../components/ui/ActionButton'
 import { Table } from '../../components/ui/Table'
@@ -35,7 +34,7 @@ export function InvoiceStatisticsPage() {
   }
   const amount = (value: string, count: number) => <><strong className="invoice-statistics-money">{formatMoney(value)}</strong><div className="ui-hint">{count.toLocaleString('vi-VN')} hóa đơn</div></>
   return <ListPageLayout className="invoice-statistics-page">
-    <PageHeader title="Thống kê thu phí" description="Công nợ theo đợt hóa đơn, tổng hợp từ số tiền đã phát hành." />
+    <header><h2 className="statistics-section-heading">Thống kê chi phí</h2><p className="ui-hint">Công nợ theo đợt hóa đơn, tổng hợp từ số tiền đã phát hành.</p></header>
     <section className="panel invoice-statistics-filter" aria-label="Lọc thống kê"><InvoicePeriodFilter value={periodId} onChange={value => setParams(value ? { feePeriodId: value } : {})} />
       <p className="ui-hint">Đã thu dựa trên hóa đơn PAID, không phải dòng tiền theo ngày thanh toán; không cộng giao dịch chờ hoặc đối soát chưa xác nhận.</p>
     </section>

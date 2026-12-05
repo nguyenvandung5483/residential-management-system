@@ -4,6 +4,7 @@ import com.bluemoon.modules.fee.entity.FeePeriod;
 import com.bluemoon.modules.invoice.entity.Invoice;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.*;
 import java.time.*;
 
@@ -11,7 +12,10 @@ import java.time.*;
 @Service
 public class PaymentNotificationService {
     private final JdbcTemplate jdbc;
-    public PaymentNotificationService(JdbcTemplate jdbc) { this.jdbc=jdbc; }
+    private final ApplicationEventPublisher events;
+    public PaymentNotificationService(JdbcTemplate jdbc, ApplicationEventPublisher events) {
+        this.jdbc=jdbc; this.events=events;
+    }
 
     @Transactional(propagation=Propagation.MANDATORY)
     public void record(Invoice invoice, FeePeriod period) {
@@ -22,5 +26,8 @@ public class PaymentNotificationService {
         jdbc.update("INSERT INTO payment_notifications(invoice_id,recipient_user_id,period_name,invoice_no,amount,due_date,message,created_at) VALUES(?,?,?,?,?,?,?,?)",
                 invoice.getId(),invoice.getResponsibleUser().getId(),period.getName(),invoice.getInvoiceNo(),
                 invoice.getTotalAmount(),period.getDueDate(),message,LocalDateTime.ofInstant(Instant.now(),ZoneOffset.UTC));
+        events.publishEvent(new InvoicePaymentEmail(invoice.getResponsibleUser().getEmail(),
+                invoice.getPayerNameSnapshot(), invoice.getApartmentCodeSnapshot(), period.getName(),
+                invoice.getInvoiceNo(), invoice.getTotalAmount(), period.getDueDate()));
     }
 }
