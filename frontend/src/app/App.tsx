@@ -40,6 +40,8 @@ const MyInvoicesPage = lazy(() => import('../features/invoices/pages/MyInvoicesP
 const MyInvoiceDetailPage = lazy(() => import('../features/invoices/pages/InvoiceDetailPage').then(module => ({ default: module.MyInvoiceDetailPage })))
 const InvoiceStatisticsPage = lazy(() => import('../features/invoice-statistics/InvoiceStatisticsPage').then(module => ({ default: module.InvoiceStatisticsPage })))
 const PaymentReconciliationPage = lazy(() => import('../features/invoice-statistics/PaymentReconciliationPage').then(module => ({ default: module.PaymentReconciliationPage })))
+const ReceiptsPage = lazy(() => import('../features/receipts/pages/ReceiptsPage').then(module => ({ default: module.ReceiptsPage })))
+const DonationCampaignsPage = lazy(() => import('../features/donations/DonationCampaignsPage').then(module => ({ default: module.DonationCampaignsPage })))
 
 type Health = {
   status: string
@@ -70,6 +72,8 @@ export function App() {
           <Route path="/apartments" element={<ApartmentsPage />} />
           <Route path="/apartments/:id" element={<ApartmentDetailPage />} />
           <Route path="/residence-requests" element={<ResidenceRequestsRoute />} />
+          <Route path="/receipts" element={<Suspense fallback={<PageState kind="loading" title="Đang tải phiếu thu…" />}><ReceiptsPage /></Suspense>} />
+          <Route path="/donation-campaigns" element={<Suspense fallback={<PageState kind="loading" title="Đang tải đợt đóng góp…" />}><DonationCampaignsPage /></Suspense>} />
         </Route>
         <Route element={<ProtectedRoute roles={['RESIDENT']} />}>
           <Route path="/my-household" element={<OwnHouseholdPage />} />

@@ -17,6 +17,10 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
       ...(user?.role === 'RESIDENT' ? [{ to: '/my-household', label: 'Hộ gia đình', icon: 'house' as const }, { to: '/my-requests', label: 'Yêu cầu của tôi', icon: 'requests' as const }] : []),
     ] },
     { title: manage ? 'QUẢN LÝ THU PHÍ' : 'HÓA ĐƠN', links: manage ? [{ to: '/fee-types', label: 'Danh mục khoản phí', icon: 'invoice' }, { to: '/fee-periods', label: 'Đợt thu phí', icon: 'calendar' }, { to: '/invoices', label: 'Hóa đơn', icon: 'invoice' }, { to: '/sepay-invoices', label: 'Hóa đơn & QR SePay', icon: 'invoice' }, { to: '/donations', label: 'Thống kê quyên góp', icon: 'invoice' }, { to: '/invoice-statistics', label: 'Thống kê thu phí', icon: 'statistics' }, { to: '/payment-reconciliation', label: 'Đối soát thanh toán', icon: 'history' }] : user?.role === 'RESIDENT' ? [{ to: '/my-sepay-invoices', label: 'Hóa đơn SePay', icon: 'invoice' }, { to: '/my-invoices', label: 'Hóa đơn của tôi', icon: 'invoice' }] : [] },
+    { title: 'QUẢN LÝ THU PHÍ', links: [
+      ...(manage || user?.role === 'RESIDENT' ? [{ to: '/receipts', label: manage ? 'Phiếu thu' : 'Phiếu thu của tôi', icon: 'wallet' as const }] : []),
+      ...(manage || user?.role === 'RESIDENT' ? [{ to: '/donation-campaigns', label: 'Đóng góp tự nguyện', icon: 'wallet' as const }] : []),
+    ] },
     { title: 'TÀI KHOẢN & HỆ THỐNG', links: [...(manage ? [{ to: '/users', label: 'Quản lý tài khoản', icon: 'role' as const, end: true }] : []), { to: '/profile', label: 'Hồ sơ cá nhân', icon: 'profile', end: true }] },
   ]
   const collapseButton = <button className="sidebar-collapse" type="button" onClick={onCollapse} aria-controls="app-sidebar"

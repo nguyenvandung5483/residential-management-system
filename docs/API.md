@@ -368,6 +368,36 @@ Loại biến động hỗ trợ trong schema `residence_events`: `MOVE_IN`, `MO
 - `FeePeriodBillingContextService.forIssuance` là boundary MANDATORY trả timing độc lập và pricing; đòi OPEN, hai ngày hợp lệ, đủ hai loại phí. Task 05 đã kết nối qua API bắt đầu thu và service phát hành Task 04; hóa đơn/thông báo/kết quả cùng transaction, thất bại rollback cả giá khóa và bắt đầu thực tế. Không có scheduler, lịch nhắc/ngày đến thu/chờ trong hợp đồng này.
 - V22 copy hạn có thật từ snapshot cũ, không sửa expected_end_date/start/close/giá hoặc audit cũ. Legacy thiếu hạn: pending được nhập rõ ràng, active cần đối chiếu; không tự gia hạn khi chưa có nghiệp vụ đồng bộ hóa đơn. Ngày kết thúc chỉ là mốc quản lý, không tự CLOSED. Công nợ/hóa đơn cũ vẫn được thanh toán sau kết thúc theo Phase 11/12.
 
+# Phiếu thu và chứng từ (Phase 14 — V24)
+
+## Endpoints HTTP chỉ đọc (Immutable Receipts)
+
+Phiếu thu là chứng từ kế toán bất biến: **không có** endpoint `POST`/`PUT`/`PATCH`/`DELETE` trên `/api/receipts` hoặc `/api/receipts/{id}` (gửi các method này trả `405 METHOD_NOT_ALLOWED`).
+
+| Method & Path | Quyền | Mô tả & Tham số |
+| --- | --- | --- |
+| `GET /api/receipts` | `ADMIN`, `STAFF`, `RESIDENT` | Danh sách phiếu thu phân trang (`page`, `size`, `sort` thuộc `{paidAt, amount, receiptCode, createdAt}`, mặc định `paidAt,desc`). Hỗ trợ lọc `fromDate`, `toDate` (`YYYY-MM-DD`, quy đổi theo ranh giới ngày giờ Việt Nam `Asia/Ho_Chi_Minh`, bắt buộc `fromDate <= toDate`), `receiptType` (`INVOICE`/`DONATION`), `paymentMethod` (`CASH`/`QR`), `householdId`, `donationCampaignId`, `invoiceId`, `q` (tìm theo mã phiếu, căn hộ, người nộp, tiêu đề). Với `RESIDENT`: chỉ trả phiếu có `payer_user_id == currentUser.id`; truyền `householdId` của hộ khác trả `403 FORBIDDEN`. |
+| `GET /api/receipts/me` | `ADMIN`, `STAFF`, `RESIDENT` | Alias danh sách chứng từ của tài khoản đang đăng nhập (`fromDate`, `toDate`, `receiptType`, `paymentMethod`, `q`, `page`, `size`, `sort`), luôn giới hạn `payer_user_id == currentUser.id` đối với `RESIDENT`. |
+| `GET /api/receipts/{id}` | `ADMIN`, `STAFF`, `RESIDENT` | Chi tiết một phiếu thu kèm `items` snapshot, `payerUserId`, `payerName`, `confirmedById`, `confirmedByName`, `paymentChannel`, `paidAt`, `note`. Với `RESIDENT`: chỉ xem được khi `payer_user_id == currentUser.id`, trả `403 FORBIDDEN` nếu chứng từ thuộc tài khoản khác — bao gồm chứng từ của chủ hộ cũ trên cùng hộ/căn hộ sau khi đổi chủ hộ (`T27`) hoặc chuyển đến mới. |
+
+## Hợp đồng nội bộ cho Phase 11–12 & Phase 13 (`ReceiptService`)
+
+- `ReceiptService.createInvoiceReceipt(CreateInvoiceReceiptCommand)` (`@Transactional` tham gia giao dịch thanh toán hóa đơn ở Phase 11–12): khóa hàng hộ gia đình trước khi kiểm tra trùng `invoiceId`, từ chối kênh chứa `PENDING`/`MISMATCH`/`FAILED`, bắt buộc `payerUserId` (`RESIDENT`) và `confirmedByUserId` (`ADMIN`/`STAFF` khi `CASH`), trùng `invoiceId` trả `409 RECEIPT_ALREADY_EXISTS`.
+- `ReceiptService.createDonationReceipt(CreateDonationReceiptCommand)` (`@Transactional` tham gia giao dịch thu đóng góp ở Phase 13): chỉ nhận `PaymentMethod.CASH` có `confirmedByUserId` (`ADMIN`/`STAFF`), cho phép một hộ đóng góp nhiều lần trong cùng `donationCampaignId`, tự gắn `payerUserId` theo tài khoản chủ hộ nếu hộ đang cư trú (`null` nếu hộ đã chuyển đi) và giữ nguyên snapshot tên chủ hộ/căn hộ tại thời điểm thu.
+
+## Phase 13 — Đóng góp tự nguyện (V25)
+
+| Method | Endpoint | Quyền | Mô tả |
+| --- | --- | --- | --- |
+| GET | `/donation-campaigns` | `ADMIN`, `STAFF`, `RESIDENT` | Danh sách phân trang, lọc `status=OPEN/CLOSED`, tìm `q`; cư dân chỉ đọc thông tin đợt. |
+| POST | `/donation-campaigns` | `ADMIN`, `STAFF` | Tạo đợt với `name`, `purpose`, `startsOn`, `endsOn`; mã được sinh tự động. |
+| PUT | `/donation-campaigns/{id}` | `ADMIN`, `STAFF` | Sửa khi đợt còn OPEN và trước ngày bắt đầu. |
+| POST | `/donation-campaigns/{id}/close` | `ADMIN`, `STAFF` | Đóng đợt; không mở lại. |
+| POST | `/donation-campaigns/{id}/donations` | `ADMIN`, `STAFF` | `{householdId, amount, note?}`; tiền mặt VND số nguyên dương, chỉ trong thời gian OPEN; phát hành phiếu DONATION và cho phép nhiều lần/hộ. Không tạo công nợ. |
+| GET | `/donation-campaigns/{id}/statistics` | `ADMIN`, `STAFF` | Tổng tiền thực thu, số hộ DISTINCT và số giao dịch từ phiếu DONATION. |
+
+Lịch sử hộ tra qua `GET /receipts?receiptType=DONATION&householdId={id}`; RESIDENT vẫn bị giới hạn theo `payer_user_id` hiện tại và không kế thừa phiếu của chủ hộ cũ. CSRF bắt buộc cho thao tác ghi. QR đóng góp chưa hỗ trợ.
+
 # Quy tắc mật khẩu
 
 Quản lý tài khoản chỉ cho tạo/gán `ADMIN`, `STAFF` hoặc `RESIDENT`. Tạo tài khoản, cấp tài khoản chủ hộ khi tiếp nhận/đổi chủ hộ và đổi mật khẩu: tối thiểu **6 ký tự**, tối đa **72 byte UTF-8**, không chỉ gồm khoảng trắng và không tự trim mật khẩu.

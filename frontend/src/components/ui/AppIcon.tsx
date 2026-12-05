@@ -2,7 +2,7 @@ import { Eye, Pencil, ShieldCheck, LockKeyhole, LockKeyholeOpen, KeyRound, UserR
   Trash2, CircleCheck, CircleX, History, Search, ListFilter, FilterX, RefreshCw, LogOut, Settings, CalendarDays, CalendarCog, CircleMinus,
   QrCode, Banknote, Receipt, Building2, Plus, Ellipsis, ArrowLeft, X, LayoutDashboard, House,
   UsersRound, ClipboardList, ContactRound, UserRound, Wallet, HandHeart, ChartNoAxesColumn,
-  ArrowRight, DoorOpen, ChevronDown, ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Menu, Check, EyeOff, Save, CirclePause, CirclePlay } from 'lucide-react'
+  ArrowRight, DoorOpen, ChevronDown, ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Menu, Check, EyeOff, Save, CirclePause, CirclePlay, Printer } from 'lucide-react'
 import type { LucideProps } from 'lucide-react'
 import './icons.css'
 
@@ -20,7 +20,7 @@ const icons = {
   sidebarCollapse: PanelLeftClose, sidebarExpand: PanelLeftOpen,
   check: Check, passwordShow: Eye, passwordHide: EyeOff, save: Save,
   pause: CirclePause, play: CirclePlay,
-  calendar: CalendarDays, calendarCog: CalendarCog, minusCircle: CircleMinus,
+  calendar: CalendarDays, calendarCog: CalendarCog, minusCircle: CircleMinus, print: Printer,
 } as const
 export type IconName = keyof typeof icons
 

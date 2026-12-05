@@ -19,6 +19,8 @@ export function pageTitle(pathname: string, dev = false): string {
     '/news': 'Tin tức & Sự kiện',
     '/sepay-invoices': 'Hóa đơn & QR SePay',
     '/my-sepay-invoices': 'Hóa đơn SePay của tôi',
+    '/receipts': 'Phiếu thu',
+    '/donation-campaigns': 'Đóng góp tự nguyện',
   }
   if (titles[path]) return titles[path]
   if (/^\/news\/[^/]+$/.test(path)) return 'Chi tiết tin tức'
