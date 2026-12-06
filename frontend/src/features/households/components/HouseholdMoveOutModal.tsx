@@ -89,7 +89,7 @@ export function HouseholdMoveOutModal({ household, onClose, onSaved }: Props) {
           <Input id="household-moveout-date" label="Ngày chuyển đi thực tế" type="date" required
             min={household.moveInDate || undefined} max={todayIsoVietnam()} value={moveOutDate} disabled={busy}
             error={fields.moveOutDate}
-            hint="Chỉ xác nhận khi hộ đã thực sự chuyển đi; ngày tương lai bị chặn."
+            hint="Chỉ xác nhận khi hộ đã thực sự chuyển đi. Chọn hôm nay: có hiệu lực khi lưu; nhập lùi ngày cần đối chiếu giờ nếu trùng ngày chốt phí."
             onChange={event => { setMoveOutDate(event.target.value); setFields(c => ({ ...c, moveOutDate: undefined })); setError('') }} />
 
           <div className="ui-field">

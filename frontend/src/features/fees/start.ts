@@ -12,7 +12,7 @@ export function startBlockedReason(period: FeePeriod) {
   return undefined
 }
 
-export async function startFeePeriod(periodId: string): Promise<StartFeePeriodResult> {
+export async function startFeePeriod(periodId: string, payerChoices: { apartmentId: string; optionKey: string }[] = []): Promise<StartFeePeriodResult> {
   const csrf = await api<{ headerName: string; token: string }>('/auth/csrf')
-  return api<StartFeePeriodResult>(`/fee-periods/${periodId}/start`, { method: 'POST', headers: { [csrf.headerName]: csrf.token }, body: '{}' })
+  return api<StartFeePeriodResult>(`/fee-periods/${periodId}/start`, { method: 'POST', headers: { [csrf.headerName]: csrf.token }, body: JSON.stringify({ payerChoices }) })
 }

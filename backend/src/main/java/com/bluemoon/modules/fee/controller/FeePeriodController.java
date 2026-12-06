@@ -22,8 +22,8 @@ public class FeePeriodController {
     public FeePeriodController(FeePeriodService periods, FeePeriodCollectionService collection) { this.periods = periods; this.collection=collection; }
     @PostMapping("/{id}/start")
     public StartFeePeriodResponse start(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id,
-            @RequestBody(required=false) EmptyFeePeriodActionRequest body) {
-        return collection.start(actor,id);
+            @Valid @RequestBody(required=false) StartFeePeriodRequest body) {
+        return collection.start(actor,id,body==null?null:body.payerChoices());
     }
     @PostMapping("/{id}/pause")
     public FeePeriodResponse pause(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id,

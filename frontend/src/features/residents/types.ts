@@ -47,6 +47,7 @@ export type ResidenceEvent = {
   apartmentCode: string | null
   eventType: ResidenceEventType
   effectiveDate: string
+  effectiveAt?: string | null
   reason: string
   beforeSnapshot: string | null
   afterSnapshot: string | null

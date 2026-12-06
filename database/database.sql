@@ -1,5 +1,5 @@
--- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V30.
--- Backend dong goi file nay thanh Flyway baseline B30 khi build.
+-- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V32.
+-- Backend dong goi file nay thanh Flyway baseline B32 khi build.
 -- Dung cho database MOI. Database da co Flyway history tiep tuc dung migration nang cap.
 -- Khong import file nay len database dang co du lieu; khong chua seed tai khoan/du lieu ca nhan.
 -- Thiet ke muc tieu va cac module chua trien khai: BlueMoon_v1.0_Codex_Spec.md.
@@ -164,6 +164,7 @@ CREATE TABLE residence_events (
     apartment_id BIGINT NULL,
     event_type ENUM('MOVE_IN','MOVE_OUT','TRANSFER_HOUSEHOLD','TRANSFER_APARTMENT','UPDATE','CHANGE_REPRESENTATIVE','REGISTER_RESIDENCE','END_REGISTRATION') NOT NULL,
     effective_date DATE NOT NULL,
+    effective_at DATETIME(6) NULL,
     reason VARCHAR(500) NOT NULL,
     before_snapshot JSON NULL,
     after_snapshot JSON NULL,
@@ -177,6 +178,19 @@ CREATE TABLE residence_events (
     INDEX ix_residence_events_household_date (household_id,effective_date),
     INDEX ix_residence_events_apartment_date (apartment_id,effective_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE residence_effective_time_confirmations (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    residence_event_id BIGINT NOT NULL,
+    effective_at DATETIME(6) NOT NULL,
+    reason VARCHAR(500) NOT NULL,
+    confirmed_by BIGINT NOT NULL,
+    confirmed_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT uk_residence_time_confirmation UNIQUE (residence_event_id),
+    CONSTRAINT fk_residence_time_event FOREIGN KEY (residence_event_id) REFERENCES residence_events(id),
+    CONSTRAINT fk_residence_time_actor FOREIGN KEY (confirmed_by) REFERENCES users(id)
+);
+
 
 -- Additive only: existing residence/account data is untouched. No fixed prices or seeds.
 CREATE TABLE fee_types (
@@ -425,6 +439,25 @@ CREATE TABLE invoice_items (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Immutable completion receipt makes start retries return the original batch result.
+CREATE TABLE fee_period_payer_choices (
+    fee_period_id BIGINT NOT NULL,
+    apartment_id BIGINT NOT NULL,
+    option_key VARCHAR(80) NOT NULL,
+    household_id BIGINT NULL,
+    responsible_user_id BIGINT NULL,
+    representative_resident_id BIGINT NULL,
+    cutoff_date DATE NOT NULL,
+    confirmed_by BIGINT NOT NULL,
+    confirmed_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (fee_period_id, apartment_id),
+    FOREIGN KEY (fee_period_id) REFERENCES fee_periods(id),
+    FOREIGN KEY (apartment_id) REFERENCES apartments(id),
+    FOREIGN KEY (household_id) REFERENCES households(id),
+    FOREIGN KEY (responsible_user_id) REFERENCES users(id),
+    FOREIGN KEY (representative_resident_id) REFERENCES residents(id),
+    FOREIGN KEY (confirmed_by) REFERENCES users(id)
+);
+
 CREATE TABLE fee_period_start_results (
     fee_period_id BIGINT NOT NULL PRIMARY KEY,
     collection_started_at DATETIME(6) NOT NULL,

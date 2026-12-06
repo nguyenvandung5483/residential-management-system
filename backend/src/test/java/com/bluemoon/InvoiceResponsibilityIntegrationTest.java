@@ -34,6 +34,7 @@ class InvoiceResponsibilityIntegrationTest {
     @Autowired UserRepository users;
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManager em;
+    @Autowired com.bluemoon.modules.household.service.ResidenceEffectiveTimeService effectiveTimes;
     SessionUser admin;Long apartmentId;
     @BeforeEach void setup() {
         admin=SessionUser.from(users.findByUsername("test_admin").orElseThrow());
@@ -55,6 +56,82 @@ class InvoiceResponsibilityIntegrationTest {
     void moveOut(HouseholdDetailResponse h,int day){households.moveOut(admin,Long.valueOf(h.id()),new MoveOutHouseholdRequest(LocalDate.of(2026,1,day),"Test departure"));}
     void code(String expected,Runnable action){assertThatThrownBy(action::run).isInstanceOfSatisfying(BusinessException.class,e->assertThat(e.code()).isEqualTo(expected));}
     void mutate(String sql,Object...args){jdbc.update(sql,args);em.clear();}
+    long eventId(HouseholdDetailResponse h,String type) {
+        return jdbc.queryForObject("SELECT id FROM residence_events WHERE household_id=? AND event_type=? AND (event_type<>'MOVE_IN' OR JSON_EXTRACT(after_snapshot,'$.representative.relationship')='HEAD') ORDER BY id LIMIT 1",Long.class,Long.valueOf(h.id()),type);
+    }
+    void confirm(long event,Instant at) {
+        effectiveTimes.confirm(admin,event,new ConfirmResidenceTimeRequest(at,"Verified against handover record"));
+        em.clear();
+    }
+
+    @Test void confirmsLegacyIntakeWithAuditAndUsesInclusiveStartBoundary() {
+        var h=intake(1);long event=eventId(h,"MOVE_IN");
+        confirm(event,at(1));
+        assertThat(resolver.resolve(admin,apartmentId,at(1).minusNanos(1000))).isEmpty();
+        assertThat(resolver.resolve(admin,apartmentId,at(1)).orElseThrow().householdId()).isEqualTo(Long.valueOf(h.id()));
+        assertThat(jdbc.queryForObject("SELECT confirmed_by FROM residence_effective_time_confirmations WHERE residence_event_id=?",Long.class,event)).isEqualTo(admin.id());
+        assertThat(jdbc.queryForObject("SELECT reason FROM residence_effective_time_confirmations WHERE residence_event_id=?",String.class,event)).contains("handover");
+    }
+    @Test void confirmsTouchingHouseholdIntervalsWithoutDoubleBillingAtHandover() {
+        var old=intake(1);moveOut(old,10);var next=intake(10);
+        confirm(eventId(old,"MOVE_OUT"),at(10));
+        confirm(eventId(next,"MOVE_IN"),at(10));
+        assertThat(resolver.resolve(admin,apartmentId,at(10).minusSeconds(1)).orElseThrow().householdId()).isEqualTo(Long.valueOf(old.id()));
+        assertThat(resolver.resolve(admin,apartmentId,at(10)).orElseThrow().householdId()).isEqualTo(Long.valueOf(next.id()));
+    }
+    @Test void confirmsRepresentativeChangeAndPreservesPayerBeforeItsExactEffectiveTime() {
+        var old=intake(1);var next=change(old,1,10);
+        confirm(eventId(old,"CHANGE_REPRESENTATIVE"),at(10));
+        assertThat(resolver.resolve(admin,apartmentId,at(10).minusSeconds(1)).orElseThrow().responsibleUserId()).isEqualTo(Long.valueOf(old.account().id()));
+        assertThat(resolver.resolve(admin,apartmentId,at(10)).orElseThrow().responsibleUserId()).isEqualTo(Long.valueOf(next.account().id()));
+    }
+    @Test void confirmedTimesOrderTwoRepresentativeChangesOnTheSameDay() {
+        var initial=intake(1);var second=change(initial,1,10);
+        var third=households.changeRepresentative(admin,Long.valueOf(initial.id()),new ChangeRepresentativeRequest(
+                Long.valueOf(initial.members().get(2).id()),account(),false,"Member",LocalDate.of(2026,1,10),"Second change today"));
+        var ids=jdbc.queryForList("SELECT id FROM residence_events WHERE household_id=? AND event_type='CHANGE_REPRESENTATIVE' ORDER BY id",Long.class,Long.valueOf(initial.id()));
+        // Confirm in reverse input order; snapshot links, rather than input order, establish chronology.
+        confirm(ids.get(1),at(10).plusSeconds(3600));
+        confirm(ids.get(0),at(10));
+        assertThat(resolver.resolve(admin,apartmentId,at(10)).orElseThrow().responsibleUserId()).isEqualTo(Long.valueOf(second.account().id()));
+        assertThat(resolver.resolve(admin,apartmentId,at(10).plusSeconds(3600)).orElseThrow().responsibleUserId()).isEqualTo(Long.valueOf(third.account().id()));
+    }
+    @Test void confirmationRejectsOverlapEvenWhenEarlierHouseholdIntakeHasNoExactTime() {
+        var old=intake(1);moveOut(old,10);var next=intake(10);
+        confirm(eventId(old,"MOVE_OUT"),at(10));
+        assertThatThrownBy(()->confirm(eventId(next,"MOVE_IN"),at(10).minusSeconds(3600)))
+                .isInstanceOfSatisfying(BusinessException.class,e->assertThat(e.fields()).containsKey("effectiveAt"));
+    }
+    @Test void confirmationCannotOverwriteAnAlreadyConfirmedTime() {
+        var h=intake(1);long event=eventId(h,"MOVE_IN");confirm(event,at(1));
+        code("RESIDENCE_TIME_ALREADY_CONFIRMED",()->confirm(event,at(1).plusSeconds(3600)));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM residence_effective_time_confirmations WHERE residence_event_id=?",Long.class,event)).isEqualTo(1);
+    }
+    @Test void rejectsWrongDateAndResidentConfirmationWithoutWritingAnAudit() {
+        var h=intake(1);long event=eventId(h,"MOVE_IN");
+        assertThatThrownBy(()->confirm(event,at(2))).isInstanceOf(BusinessException.class);
+        var resident=SessionUser.from(users.findById(Long.valueOf(h.account().id())).orElseThrow());
+        code("FORBIDDEN",()->effectiveTimes.confirm(resident,event,new ConfirmResidenceTimeRequest(at(1),"No access")));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM residence_effective_time_confirmations WHERE residence_event_id=?",Long.class,event)).isZero();
+    }
+    @Test void newIntakeTodayHasPreciseTimeAndCanBeBilledImmediately() {
+        LocalDate today=LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        var h=households.create(admin,new CreateHouseholdRequest(apartmentId,today,null,
+                new CreateHouseholdRequest.RepresentativeInput("Today's head",LocalDate.of(1980,1,1),Gender.MALE,null,Long.toString(IDS.incrementAndGet()),null),account(),List.of()));
+        assertThat(resolver.resolve(admin,apartmentId,Instant.now()).orElseThrow().householdId()).isEqualTo(Long.valueOf(h.id()));
+        assertThat(resolver.check(admin).issues()).noneMatch(i->i.apartmentId().equals(apartmentId.toString()));
+    }
+    @Test void previewIdentifiesApartmentAndPendingEventsForLegacyIntakeToday() {
+        LocalDate today=LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        var h=households.create(admin,new CreateHouseholdRequest(apartmentId,today,null,
+                new CreateHouseholdRequest.RepresentativeInput("Legacy head",LocalDate.of(1980,1,1),Gender.MALE,null,Long.toString(IDS.incrementAndGet()),null),account(),List.of()));
+        mutate("UPDATE residence_events SET effective_at=NULL WHERE household_id=?",Long.valueOf(h.id()));
+        var issue=resolver.check(admin).issues().stream().filter(i->i.apartmentId().equals(apartmentId.toString())).findFirst().orElseThrow();
+        assertThat(issue.apartmentCode()).startsWith("RESP-");
+        assertThat(issue.events()).hasSize(1);
+        assertThat(issue.events().get(0).householdId()).isEqualTo(h.id());
+        assertThat(issue.events().get(0).eventType()).isEqualTo("MOVE_IN");
+    }
 
     @Test void vacantAndLaterArrivalDoNotBecomeLiableOrGenerateAnInvoice() {
         long before=jdbc.queryForObject("SELECT COUNT(*) FROM invoices",Long.class);
@@ -126,7 +203,7 @@ class InvoiceResponsibilityIntegrationTest {
     @Test void twoRepresentativeChangesOnSameEffectiveDayAreRejectedRatherThanSortedByRecordedTime() {
         var h=intake(1);change(h,1,10);
         households.changeRepresentative(admin,Long.valueOf(h.id()),new ChangeRepresentativeRequest(Long.valueOf(h.members().get(2).id()),account(),false,"Member",LocalDate.of(2026,1,10),"Same day"));
-        code("INVOICE_RESPONSIBILITY_HISTORY_INVALID",()->resolver.resolve(admin,apartmentId,at(15)));
+        code("INVOICE_CUTOFF_TIME_AMBIGUOUS",()->resolver.resolve(admin,apartmentId,at(15)));
     }
     @Test void inconsistentCurrentAccountAndMalformedSnapshotAreRejected() {
         var h=intake(1);

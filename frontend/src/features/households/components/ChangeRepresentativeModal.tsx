@@ -191,6 +191,7 @@ export function ChangeRepresentativeModal({ household, onClose, onSaved }: Props
 
           <div className="apartment-form-row">
             <Input id="change-rep-effectiveDate" label="Ngày hiệu lực" type="date" required
+              hint="Chọn hôm nay: có hiệu lực khi lưu. Nhập lùi ngày: cần đối chiếu giờ thực tế nếu trùng ngày chốt phí."
               min={household.moveInDate || undefined} max={todayIsoVietnam()} value={effectiveDate} disabled={busy}
               error={fields.effectiveDate}
               onChange={event => { setEffectiveDate(event.target.value); setFields(c => ({ ...c, effectiveDate: undefined })); setError('') }} />

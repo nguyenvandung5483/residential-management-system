@@ -42,7 +42,7 @@ public class ResidenceEventService {
 
     private static final String BASE_QUERY = """
             SELECT e.id, e.resident_id, r.full_name AS resident_name, e.household_id, e.apartment_id,
-                   a.code AS apartment_code, e.event_type, e.effective_date, e.reason,
+                   a.code AS apartment_code, e.event_type, e.effective_date, e.effective_at, e.reason,
                    e.before_snapshot, e.after_snapshot, e.recorded_by, u.full_name AS recorded_by_name,
                    e.recorded_at
             """ + FROM_TABLES;
@@ -70,8 +70,8 @@ public class ResidenceEventService {
         }
         jdbc.update("""
                 INSERT INTO residence_events
-                    (resident_id, household_id, apartment_id, event_type, effective_date, reason, before_snapshot, after_snapshot, recorded_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (resident_id, household_id, apartment_id, event_type, effective_date, reason, before_snapshot, after_snapshot, recorded_by, effective_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 residentId,
                 householdId,
@@ -81,7 +81,10 @@ public class ResidenceEventService {
                 trimmedReason,
                 serializeSnapshot(beforeSnapshot),
                 serializeSnapshot(afterSnapshot),
-                recordedBy);
+                recordedBy,
+                // A change submitted for today takes effect now. Backdated dates require confirmation.
+                effectiveDate.equals(LocalDate.now(com.bluemoon.modules.resident.service.ResidentValidator.VIETNAM_ZONE))
+                        ? java.time.LocalDateTime.ofInstant(Instant.now(), java.time.ZoneOffset.UTC) : null);
     }
 
     public List<ResidenceEventResponse> listByHousehold(Long householdId) {
@@ -247,6 +250,8 @@ public class ResidenceEventService {
                 rs.getString("after_snapshot"),
                 Long.toString(recordedBy),
                 rs.getString("recorded_by_name"),
-                recordedAtTs == null ? Instant.now() : recordedAtTs.toInstant());
+                recordedAtTs == null ? Instant.now() : recordedAtTs.toInstant(),
+                rs.getObject("effective_at", java.time.LocalDateTime.class) == null ? null
+                        : rs.getObject("effective_at", java.time.LocalDateTime.class).toInstant(java.time.ZoneOffset.UTC));
     }
 }

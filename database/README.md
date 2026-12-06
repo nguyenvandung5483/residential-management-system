@@ -1,10 +1,22 @@
 # Database BlueMoon
 
+## Chọn hộ chịu phí theo đợt — V32/B32
+
+Khi lịch sử cùng ngày chưa xác định được người chịu phí, hộp thoại bắt đầu thu chỉ hỏi **Tính tiền cho hộ nào?** Quản lý chọn hộ trong danh sách liên quan đến căn hộ; có thể chọn không tính tiền khi căn hộ có biến động chuyển vào/chuyển đi trong ngày. Không yêu cầu nhập giờ hoặc căn cứ.
+
+Lựa chọn được kiểm tra lại và lưu trong `fee_period_payer_choices` cùng người xác nhận, trong cùng giao dịch bắt đầu thu và phát hành hóa đơn. Chỉ áp dụng cho đợt thu được chọn, không sửa lịch sử cư trú. Hủy hoặc bắt đầu thất bại không lưu lựa chọn. Bắt đầu lại trả kết quả cũ. V32 thêm bảng này; Maven đóng gói schema mới thành B32.
+
+## Giờ hiệu lực cư trú — V31/B31
+
+V31 bổ sung `residence_events.effective_at` (UTC, độ chính xác microsecond) và bảng `residence_effective_time_confirmations` lưu giờ đã xác nhận, căn cứ, người xác nhận và thời điểm xác nhận. Dữ liệu cũ giữ `NULL`; migration không suy đoán giờ và không thay đổi hóa đơn. Maven đóng gói schema hiện tại thành B31 cho database mới; database hiện hữu nâng bằng V31 khi backend khởi động.
+
+Biến động nhập cho ngày hiện tại có hiệu lực tại thời điểm ghi nhận. Biến động nhập lùi ngày giữ giờ chưa xác định. Hệ thống chọn hộ tại khoảng `[chuyển vào, chuyển đi)` và chọn chủ hộ mới từ đúng giờ đổi chủ hộ khi có đủ dữ liệu. Từ V32, trường hợp chưa rõ được xử lý bằng chọn hộ theo đợt ở trên. Giờ đã xác nhận không được ghi đè; hóa đơn đã phát hành giữ nguyên người chịu phí. Dữ liệu sai snapshot hoặc thiếu lịch sử vẫn phải được đối chiếu riêng.
+
 ## Bản tích hợp bốn nhánh — V30/B30
 
 Nguồn hóa đơn duy nhất là module `invoice`: bắt đầu đợt thu tạo hóa đơn có snapshot người chịu trách nhiệm. API SePay `/api/billing/invoices/**` đọc cùng các hóa đơn này; xác nhận giao dịch đi qua `PaymentCompletionService` để tạo phiếu thu và chống ghi nhận trùng. Không dùng bộ bảng hóa đơn/thanh toán riêng từ nhánh SePay cũ.
 
-V29 bổ sung chiến dịch đóng góp tự nguyện và liên kết phiếu thu; V30 bổ sung lịch sử email. Maven đóng gói schema hiện tại thành B30 cho database mới. Database đang ở V28 nâng bằng V29 rồi V30; các migration đã áp dụng V1–V28 được giữ nguyên. Các baseline và phần mô tả bên dưới là lịch sử. Sao lưu trước khi nâng database có dữ liệu.
+V29 bổ sung chiến dịch đóng góp tự nguyện và liên kết phiếu thu; V30 bổ sung lịch sử email. Tại thời điểm tích hợp, Maven đóng gói schema thành B30 cho database mới. Database đang ở V28 nâng bằng V29 rồi V30; các migration đã áp dụng V1–V28 được giữ nguyên. Các baseline và phần mô tả bên dưới là lịch sử. Sao lưu trước khi nâng database có dữ liệu.
 
 ## Task 05 — V25/B25
 

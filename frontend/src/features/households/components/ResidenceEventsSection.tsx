@@ -152,8 +152,8 @@ export function ResidenceEventsList({
         columns={[
           {
             key: 'effectiveDate',
-            title: 'Ngày hiệu lực',
-            render: row => formatDate(row.effectiveDate),
+            title: 'Thời điểm hiệu lực',
+            render: row => row.effectiveAt ? formatDateTime(row.effectiveAt) : <>{formatDate(row.effectiveDate)}<div className="ui-hint">Chưa xác định giờ</div></>,
           },
           {
             key: 'eventType',
@@ -204,6 +204,7 @@ export function ResidenceEventsList({
           <div className="resident-modal-context">
             <strong>{selected.residentName || 'Biến động cấp hộ gia đình'}</strong>
             <span>Ngày hiệu lực: {formatDate(selected.effectiveDate)}</span>
+            <span>Giờ hiệu lực: {selected.effectiveAt ? formatDateTime(selected.effectiveAt) : 'Chưa xác định'}</span>
             <span>Người ghi nhận: {selected.recordedByName} ({formatDateTime(selected.recordedAt)})</span>
           </div>
           <p className="event-detail-reason"><strong>Lý do:</strong> {selected.reason}</p>

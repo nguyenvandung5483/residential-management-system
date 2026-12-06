@@ -66,6 +66,31 @@ class FeePeriodCollectionIntegrationTest {
     private static final AtomicLong IDS=new AtomicLong(920000000000L);
     private final List<Long> fixtureApartments=new ArrayList<>(), fixturePeriods=new ArrayList<>(), fixtureUsers=new ArrayList<>(), fixtureFees=new ArrayList<>();
     @Autowired com.bluemoon.modules.invoice.service.InvoiceIssuanceService issuance;
+    @Autowired com.bluemoon.modules.invoice.service.InvoiceResponsibilityService responsibility;
+    @Test @Transactional void startsWithChosenHouseholdWithoutChangingResidenceHistory() {
+        var today=LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        jdbc.update("UPDATE households SET move_in_date=? WHERE id=?",today,Long.valueOf(fixtureHousehold.id()));
+        jdbc.update("UPDATE residence_events SET effective_date=?,effective_at=NULL WHERE household_id=? AND event_type='MOVE_IN'",today,Long.valueOf(fixtureHousehold.id()));
+        var option=responsibility.choices(admin,apartmentId,Instant.now()).stream().filter(o->o.householdId()!=null).findFirst().orElseThrow();
+        var result=collection.start(admin,periodId,List.of(new com.bluemoon.modules.fee.dto.StartFeePeriodRequest.PayerChoice(apartmentId,option.key())));
+        assertThat(jdbc.queryForObject("SELECT responsible_user_id FROM invoices WHERE fee_period_id=? AND apartment_id=?",Long.class,periodId,apartmentId)).isEqualTo(residentUserId);
+        assertThat(jdbc.queryForObject("SELECT confirmed_by FROM fee_period_payer_choices WHERE fee_period_id=? AND apartment_id=?",Long.class,periodId,apartmentId)).isEqualTo(admin.id());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM residence_events WHERE household_id=? AND effective_at IS NOT NULL",Long.class,Long.valueOf(fixtureHousehold.id()))).isZero();
+        assertThat(collection.start(admin,periodId)).isEqualTo(result);
+    }
+    @Test @Transactional void chosenVacancySkipsApartmentForThisPeriod() {
+        var today=LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        jdbc.update("UPDATE households SET move_in_date=? WHERE id=?",today,Long.valueOf(fixtureHousehold.id()));
+        jdbc.update("UPDATE residence_events SET effective_date=?,effective_at=NULL WHERE household_id=? AND event_type='MOVE_IN'",today,Long.valueOf(fixtureHousehold.id()));
+        collection.start(admin,periodId,List.of(new com.bluemoon.modules.fee.dto.StartFeePeriodRequest.PayerChoice(apartmentId,"VACANT")));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM invoices WHERE fee_period_id=? AND apartment_id=?",Long.class,periodId,apartmentId)).isZero();
+    }
+    @Test @Transactional void rejectsPayerOutsideTheApartmentsAllowedChoices() {
+        assertThatThrownBy(()->collection.start(admin,periodId,List.of(new com.bluemoon.modules.fee.dto.StartFeePeriodRequest.PayerChoice(apartmentId,"999:999"))))
+                .isInstanceOf(BusinessException.class);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fee_period_payer_choices WHERE fee_period_id=?",Long.class,periodId)).isZero();
+        assertRolledBack();
+    }
     @Autowired org.springframework.transaction.PlatformTransactionManager manager;
     <T> T tx(java.util.function.Supplier<T> action) {
         return new org.springframework.transaction.support.TransactionTemplate(manager).execute(status -> action.get());
@@ -254,7 +279,9 @@ class FeePeriodCollectionIntegrationTest {
         } finally {gate.countDown();pool.shutdownNow();}
     }
     @Test void sameDayCutoffErrorIsNotSuppressedAndNotificationBoundaryIsMandatory() {
-        jdbc.update("UPDATE households SET move_in_date=CURRENT_DATE WHERE apartment_id=?",apartmentId);
+        var today=LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        jdbc.update("UPDATE households SET move_in_date=? WHERE apartment_id=?",today,apartmentId);
+        jdbc.update("UPDATE residence_events SET effective_date=?,effective_at=NULL WHERE apartment_id=? AND event_type='MOVE_IN'",today,apartmentId);
         code("INVOICE_CUTOFF_TIME_AMBIGUOUS",()->collection.start(admin,periodId));assertRolledBack();
         assertThatThrownBy(()->notifications.record(null,null)).isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
     }

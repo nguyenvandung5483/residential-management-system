@@ -10,6 +10,8 @@ import { Modal, ConfirmDialog } from '../../components/ui/Modal'
 import { Toast } from '../../components/ui/Toast'
 import { PageState } from '../../components/ui/PageState'
 import { Pagination } from '../../components/ui/Pagination'
+import { Input } from '../../components/ui/Input'
+import './donation-campaigns.css'
 
 type Campaign={id:number;code:string;name:string;purpose:string;startsOn:string;endsOn:string;status:'OPEN'|'CLOSED';revision:number}
 type Page={items:Campaign[];totalPages:number;totalElements:number;page:number;size:number}
@@ -31,7 +33,24 @@ export function DonationCampaignsPage(){
  async function showStats(c:Campaign){try{setStats({campaign:c,data:await api<Stats>(`/donation-campaigns/${c.id}/statistics`)})}catch(e){setNotice(e instanceof Error?e.message:'Không tải được thống kê.') }}
  if(loading&&!data)return <PageState kind="loading" title="Đang tải đợt đóng góp…"/>;if(error&&!data)return <PageState kind="error" title={error} onRetry={()=>{setError('');setAttempt(x=>x+1)}}/>
  return <ListPageLayout><PageHeader title="Đóng góp tự nguyện" description="Theo dõi các đợt đóng góp và khoản tiền thực thu; đóng góp hoàn toàn tự nguyện." actions={manage?<Button onClick={()=>open(null)}>Tạo đợt</Button>:undefined}/><DataTableCard title="Các đợt đóng góp" count={data?.totalElements} countLabel="đợt"><Table caption="Các đợt đóng góp" columns={[{key:'code',title:'Mã',render:c=><strong>{c.code}</strong>},{key:'name',title:'Tên đợt',render:c=><><strong>{c.name}</strong><div className="muted">{c.purpose}</div></>},{key:'dates',title:'Thời gian',render:c=><>{c.startsOn} – {c.endsOn}</>},{key:'status',title:'Trạng thái',render:c=><Badge tone={c.status==='OPEN'?'success':'neutral'}>{c.status==='OPEN'?'Đang mở':'Đã đóng'}</Badge>},{key:'actions',title:'Thao tác',render:c=><div className="ui-row-actions">{manage&&<Button variant="secondary" onClick={()=>void showStats(c)}>Thực thu</Button>}{manage&&c.status==='OPEN'&&<><Button variant="secondary" onClick={()=>open(c)}>Sửa</Button><Button variant="secondary" onClick={()=>void close(c)}>Đóng đợt</Button><Button onClick={()=>{setSelected(c);setForm(f=>({...f,amount:'',note:''}))}}>Ghi nhận tiền mặt</Button></>}</div>}] } rows={data?.items||[]} rowKey={c=>c.id}/></DataTableCard>{data&&<Pagination page={page+1} pageSize={data.size} total={data.totalElements} onPageChange={p=>setPage(p-1)}/>}<Toast message={notice} onClose={()=>setNotice('')}/>
- <Modal open={editor!==false} title={editor?'Sửa đợt đóng góp':'Tạo đợt đóng góp'} onClose={()=>setEditor(false)}><form onSubmit={save} className="ui-modal-form"><label>Tên đợt<input required maxLength={150} value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label><label>Mục đích<textarea required maxLength={500} value={form.purpose} onChange={e=>setForm({...form,purpose:e.target.value})}/></label><label>Ngày bắt đầu<input required type="date" value={form.startsOn} onChange={e=>setForm({...form,startsOn:e.target.value})}/></label><label>Ngày kết thúc<input required type="date" value={form.endsOn} onChange={e=>setForm({...form,endsOn:e.target.value})}/></label><div className="ui-modal-actions"><Button type="submit">Lưu</Button><Button type="button" variant="secondary" onClick={()=>setEditor(false)}>Hủy</Button></div></form></Modal>
+ <Modal open={editor!==false} title={editor?'Sửa đợt đóng góp':'Tạo đợt đóng góp'} onClose={()=>setEditor(false)}>
+  <form onSubmit={save} className="ui-modal-form donation-campaign-editor">
+   <div className="donation-campaign-fields">
+    <p className="donation-campaign-intro">Nhập thông tin và thời gian tiếp nhận đóng góp tự nguyện từ cư dân.</p>
+    <Input label="Tên đợt đóng góp" required maxLength={150} placeholder="Ví dụ: Ủng hộ đồng bào vùng lũ" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/>
+    <div className="ui-field">
+     <label htmlFor="campaign-purpose">Mục đích <span className="ui-required" aria-hidden="true">*</span></label>
+     <textarea id="campaign-purpose" className="ui-input" required maxLength={500} rows={4} placeholder="Mô tả mục đích và đối tượng được hỗ trợ…" aria-describedby="campaign-purpose-hint" value={form.purpose} onChange={e=>setForm({...form,purpose:e.target.value})}/>
+     <p id="campaign-purpose-hint" className="ui-hint">Tối đa 500 ký tự.</p>
+    </div>
+    <div className="donation-campaign-dates">
+     <Input label="Ngày bắt đầu" required type="date" max={form.endsOn || undefined} value={form.startsOn} onChange={e=>setForm({...form,startsOn:e.target.value})}/>
+     <Input label="Ngày kết thúc" required type="date" min={form.startsOn || undefined} value={form.endsOn} onChange={e=>setForm({...form,endsOn:e.target.value})}/>
+    </div>
+   </div>
+   <div className="ui-modal-actions"><Button type="button" variant="secondary" onClick={()=>setEditor(false)}>Hủy</Button><Button type="submit">{editor?'Lưu thay đổi':'Tạo đợt đóng góp'}</Button></div>
+  </form>
+ </Modal>
  <Modal open={!!selected} title="Ghi nhận đóng góp tiền mặt" onClose={()=>setSelected(null)}><form onSubmit={donate} className="ui-modal-form"><p>{selected?.name} · Đóng góp tự nguyện, không tạo công nợ.</p><label>Hộ gia đình<select required value={form.householdId} onChange={e=>setForm({...form,householdId:e.target.value})}><option value="">Chọn hộ</option>{households.map(h=><option key={h.id} value={h.id}>{h.apartment.code} · {h.representative?.fullName||'Chưa có chủ hộ'}</option>)}</select></label><label>Số tiền (VND)<input required type="number" min="1" step="1" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})}/></label><label>Ghi chú<input maxLength={500} value={form.note} onChange={e=>setForm({...form,note:e.target.value})}/></label><div className="ui-modal-actions"><Button type="submit">Xác nhận đã nhận tiền mặt</Button></div></form></Modal>
  <ConfirmDialog open={!!receipt} title="Đã ghi nhận đóng góp" description={receipt?`Phiếu thu ${receipt.code} · ${receipt.amount.toLocaleString('vi-VN')} ₫`:''} confirmLabel="Đóng" onClose={()=>setReceipt(null)} onConfirm={()=>setReceipt(null)}/>
  <Modal open={!!stats} title={`Thực thu · ${stats?.campaign.name||''}`} onClose={()=>setStats(null)}><p>Tổng tiền: <strong>{stats?.data.totalAmount.toLocaleString('vi-VN')} ₫</strong></p><p>Số hộ đã đóng góp: {stats?.data.householdCount?.toLocaleString('vi-VN')}</p><p>Số giao dịch: {stats?.data.receiptCount?.toLocaleString('vi-VN')}</p><p className="muted">Thống kê tính từ phiếu DONATION đã ghi nhận.</p></Modal>
