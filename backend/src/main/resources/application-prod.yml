@@ -1,0 +1,14 @@
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        secure: ${SESSION_COOKIE_SECURE:true}
+app:
+  payment:
+    qr:
+      mode: ${QR_PAYMENT_MODE:disabled}
+      callback-secret: ${QR_CALLBACK_SECRET:}
+  bootstrap:
+    enabled: ${DEV_SEED_ENABLED:false}

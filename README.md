@@ -99,6 +99,14 @@ Admin có thể mở **Tài khoản & hệ thống → Cấu hình thanh toán &
 - Profile dev và cấu hình HTTP/MySQL loopback chỉ dùng local. Không mở endpoint `/api/dev/overview` trên môi trường thật.
 - `.tools/`, `.cache/`, `.local/`, file môi trường thật, log và backup không đưa vào Git.
 
+### Chuẩn bị cấu hình triển khai
+
+Backend có profile `prod` trong `backend/src/main/resources/application-prod.yml`. Môi trường triển khai phải đặt `SPRING_PROFILES_ACTIVE=prod`, URL/tài khoản MySQL riêng, `SESSION_COOKIE_SECURE=true`, `DEV_SEED_ENABLED=false`, `QR_PAYMENT_MODE=disabled` và `QR_CALLBACK_SECRET` ngẫu nhiên riêng tối thiểu 32 ký tự qua secret manager. Backend sẽ dừng khi cookie không Secure, bật seed dev, bật QR mock, chạy chung profile `dev`, hoặc thiếu secret callback đủ mạnh. Không đưa các giá trị bí mật vào Git.
+
+Profile `prod` mặc định chỉ bind backend tại `127.0.0.1`, phù hợp reverse proxy chạy cùng máy; nếu proxy ở container/máy khác, đặt `SERVER_ADDRESS=0.0.0.0` và chỉ cho phép lưu lượng backend từ mạng nội bộ. TLS phải kết thúc tại reverse proxy tin cậy; proxy phục vụ frontend build, chuyển tiếp `/api` tới backend cùng origin, xóa header `Forwarded`/`X-Forwarded-*` do client gửi rồi tự đặt lại. Không public trực tiếp cổng backend. MySQL triển khai cần kết nối TLS có xác minh chứng thư và backup/restore đã diễn tập.
+
+QR production hiện được tắt có chủ đích: repo chưa có adapter thanh toán provider thật. Không đổi sang `mock` hoặc xem VietQR image/SePay sandbox là giao dịch thật. Thu tiền mặt vẫn là luồng được xác nhận riêng; chỉ mở QR khi adapter provider, đối soát, credential và kiểm thử giao dịch thành công đã được nghiệm thu. Cấu hình Gmail/VietQR/SePay lưu mã hóa ở `.local/integrations`; khi triển khai, dùng thư mục bền vững, hạn chế quyền truy cập và backup cả khóa lẫn dữ liệu mã hóa.
+
 ## Build và kiểm thử
 
 Khởi động MySQL trước, rồi chạy từ gốc dự án:
