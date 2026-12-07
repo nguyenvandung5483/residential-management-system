@@ -36,7 +36,7 @@ export function UnifiedInvoicesPage() {
     return () => { active = false }
   }, [period, status, q, page, attempt])
   return <ListPageLayout>
-    <PageHeader title="Hóa đơn" description="Tra cứu hóa đơn theo đợt thu, xem chi tiết và theo dõi thanh toán qua SePay." actions={<Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>Làm mới</Button>} />
+    <PageHeader title="Hóa đơn" description="Tra cứu hóa đơn theo đợt thu, xem chi tiết và theo dõi thanh toán chuyển khoản." actions={<Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>Làm mới</Button>} />
     <p className="ui-hint">Hóa đơn được phát hành khi bắt đầu đợt thu phí. Mở chi tiết để xem khoản phí, thanh toán QR hoặc gửi email nhắc thanh toán.</p>
     <DataTableCard title="Danh sách hóa đơn" count={!loading && !error ? data?.totalElements : undefined} countLabel="hóa đơn" toolbar={
       <FilterBar onSubmit={event => { event.preventDefault(); filter({ q: search.trim() }) }}>
@@ -101,8 +101,8 @@ export function UnifiedInvoiceDetailPage() {
         { key: 'amount', title: 'Thành tiền', align: 'right', render: item => formatMoney(item.amount) },
       ]} /><div className="invoice-total"><span>Tổng tiền</span><strong>{formatMoney(invoice.totalAmount)}</strong></div>
         <p>Đã thanh toán: {formatMoney(invoice.paidAmount)}</p>
-        {invoice.status !== 'PAID' && <div className="ui-filter-actions"><Button onClick={() => setQr(true)}>Thanh toán QR SePay</Button><Button variant="secondary" disabled={busy || !invoice.recipientEmail} onClick={() => void remind()}>Gửi email nhắc thanh toán</Button><Button variant="secondary" onClick={() => setCash(true)}>Thu tiền mặt</Button></div>}
-        <p className="ui-hint">Thanh toán chuyển khoản được cập nhật khi SePay ghi nhận giao dịch. Thu tiền mặt chỉ dùng khi đã nhận tiền trực tiếp.</p>
+        {invoice.status !== 'PAID' && <div className="ui-filter-actions"><Button onClick={() => setQr(true)}>Thanh toán bằng mã QR</Button><Button variant="secondary" disabled={busy || !invoice.recipientEmail} onClick={() => void remind()}>Gửi email nhắc thanh toán</Button><Button variant="secondary" onClick={() => setCash(true)}>Thu tiền mặt</Button></div>}
+        <p className="ui-hint">Thanh toán chuyển khoản được cập nhật khi hệ thống xác nhận giao dịch. Thu tiền mặt chỉ dùng khi đã nhận tiền trực tiếp.</p>
       </DataTableCard>
       <DataTableCard title="Lịch sử email gần đây"><Table caption="Lịch sử email của hóa đơn" rows={logs} rowKey={log => log.id} columns={[
         { key: 'recipient', title: 'Email nhận', render: log => log.recipientEmail }, { key: 'subject', title: 'Tiêu đề', render: log => log.subject },

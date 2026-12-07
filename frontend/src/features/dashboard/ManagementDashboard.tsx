@@ -6,17 +6,10 @@ import { StatCard } from '../../components/ui/StatCard'
 import { api } from '../../lib/api'
 import { AppIcon } from '../../components/ui/AppIcon'
 import './dashboard.css'
+import { MonthlyStatistics } from './MonthlyStatistics'
 
 type Statistics = { total: number; occupied: number; vacant: number }
 
-const shortcuts = [
-  { to: '/apartments', title: 'Căn hộ', description: 'Tra cứu căn hộ và tình trạng cư trú.', icon: 'building' },
-  { to: '/households', title: 'Hộ gia đình', description: 'Xem hồ sơ hộ và tiếp nhận hộ mới.', icon: 'house' },
-  { to: '/residents', title: 'Nhân khẩu', description: 'Tra cứu nhân khẩu và lịch sử cư trú.', icon: 'people' },
-  { to: '/residence-requests', title: 'Yêu cầu nhân khẩu', description: 'Xem và xử lý đề nghị của cư dân.', icon: 'requests' },
-  { to: '/residence-registrations', title: 'Đăng ký cư trú', description: 'Quản lý thường trú, tạm trú và tạm vắng.', icon: 'registrations' },
-  { to: '/residence-events', title: 'Biến động cư trú', description: 'Tra cứu nhật ký biến động toàn khu.', icon: 'history' },
-] as const
 
 export function ManagementDashboard({ fullName }: { fullName: string }) {
   const [statistics, setStatistics] = useState<Statistics | null>(null)
@@ -41,7 +34,7 @@ export function ManagementDashboard({ fullName }: { fullName: string }) {
   return <div className="management-dashboard">
     <section className="management-dashboard-welcome">
       <PageHeader eyebrow="BLUEMOON RESIDENCE" title="Tổng quan chung cư"
-        description={`Xin chào, ${fullName}. Theo dõi tình trạng căn hộ và truy cập các công việc quản lý.`} />
+        description={`Xin chào, ${fullName}. Theo dõi tình trạng căn hộ và tình hình thu phí tháng hiện tại.`} />
       <div className="dashboard-building" aria-hidden="true">
         <svg viewBox="0 0 200 140" fill="none">
           <path d="M28 131V51l53-19v99M81 131V12l79 23v96M160 131V69l24 10v52" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" />
@@ -66,13 +59,6 @@ export function ManagementDashboard({ fullName }: { fullName: string }) {
           </>}
     </section>
 
-    <section aria-labelledby="dashboard-shortcuts-title">
-      <div className="dashboard-section-heading"><h2 id="dashboard-shortcuts-title">Truy cập nhanh</h2></div>
-      <div className="dashboard-shortcuts">{shortcuts.map(item => <Link key={item.to} to={item.to} className="dashboard-shortcut">
-        <span className="dashboard-shortcut-icon"><AppIcon name={item.icon} /></span>
-        <span className="dashboard-shortcut-copy"><strong>{item.title}</strong><span>{item.description}</span></span>
-        <AppIcon className="dashboard-shortcut-arrow" name="next" />
-      </Link>)}</div>
-    </section>
+    <MonthlyStatistics />
   </div>
 }

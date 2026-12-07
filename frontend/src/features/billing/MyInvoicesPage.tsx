@@ -31,7 +31,7 @@ export function MyInvoicesPage() {
       <div>
         <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: '#0f172a' }}>Hóa đơn của tôi</h1>
         <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#64748b' }}>
-          Xem chi tiết các khoản phí và quét mã VietQR để thanh toán trực tuyến.
+          Xem chi tiết các khoản phí và quét mã QR để thanh toán trực tuyến.
         </p>
       </div>
 

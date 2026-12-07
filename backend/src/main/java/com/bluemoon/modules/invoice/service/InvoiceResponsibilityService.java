@@ -42,6 +42,94 @@ public class InvoiceResponsibilityService {
      */
     @Transactional(readOnly=true)
     public Optional<InvoiceResponsibility> resolve(SessionUser actor, Long apartmentId, Instant cutoff) {
+        try { return resolveAt(actor, apartmentId, cutoff); }
+        catch (BusinessException error) {
+            if (apartmentId == null || !error.code().startsWith("INVOICE_")) throw error;
+            var fields = new LinkedHashMap<>(error.fields());
+            fields.put("apartmentId", apartmentId.toString());
+            String code = apartments.findById(apartmentId).map(a -> a.getCode()).orElse(apartmentId.toString());
+            fields.put("apartmentCode", code);
+            throw new BusinessException(error.status(), error.code(), "Căn " + code + ": " + error.getMessage(), fields);
+        }
+    }
+
+    public record PendingTime(String id, String householdId, String residentName, String eventType,
+                              LocalDate effectiveDate, String reason) {}
+    public record CutoffIssue(String apartmentId, String apartmentCode, String code, String message,
+                              List<PendingTime> events, List<PayerOption> options) {}
+    public record PayerOption(String key, Long householdId, Long userId, Long residentId, String label) {}
+    public record PayerPreview(String apartmentCode, String householdId, String payerName) {}
+    public record CutoffCheck(Instant cutoff, List<CutoffIssue> issues, List<PayerPreview> payers) {}
+
+    /** Preview only: issuance still revalidates at its fixed actual start time. */
+    @Transactional(readOnly=true)
+    public CutoffCheck check(SessionUser actor) {
+        guard.authorizeManagementRead(actor, "Không có quyền đối chiếu hộ chịu phí");
+        Instant cutoff = Instant.now();
+        var issues = new ArrayList<CutoffIssue>();
+        var payers = new ArrayList<PayerPreview>();
+        for (var apartment : apartments.findAll()) {
+            try { resolveAt(actor, apartment.getId(), cutoff).ifPresent(r -> payers.add(new PayerPreview(
+                    apartment.getCode(), r.householdId().toString(), users.findById(r.responsibleUserId()).orElseThrow().getFullName()))); }
+            catch (BusinessException error) {
+                if (!error.code().startsWith("INVOICE_")) throw error;
+                String date = error.fields().get("effectiveDate");
+                var pending = events.listByApartment(apartment.getId()).stream()
+                        .filter(e -> date != null && e.effectiveDate()!=null && date.equals(e.effectiveDate().toString()))
+                        .filter(e -> e.effectiveAt() == null && isResponsibilityEvent(e))
+                        .map(e -> new PendingTime(e.id(), e.householdId(), e.residentName(), e.eventType(), e.effectiveDate(), e.reason())).toList();
+                var options="INVOICE_CUTOFF_TIME_AMBIGUOUS".equals(error.code())?payerOptions(apartment.getId(),cutoff):List.<PayerOption>of();
+                issues.add(new CutoffIssue(apartment.getId().toString(), apartment.getCode(), error.code(), error.getMessage(), pending,options));
+            }
+        }
+        return new CutoffCheck(cutoff, List.copyOf(issues), List.copyOf(payers));
+    }
+
+    @Transactional(readOnly=true)
+    public List<PayerOption> choices(SessionUser actor,Long apartmentId,Instant cutoff) {
+        try { resolveAt(actor,apartmentId,cutoff); return List.of(); }
+        catch(BusinessException error) {
+            if(!"INVOICE_CUTOFF_TIME_AMBIGUOUS".equals(error.code()))throw error;
+            return payerOptions(apartmentId,cutoff);
+        }
+    }
+
+    private List<PayerOption> payerOptions(Long apartmentId,Instant cutoff) {
+        LocalDate date=cutoff.atZone(ZONE).toLocalDate();
+        var options=new LinkedHashMap<String,PayerOption>();
+        boolean boundary=false;
+        for(var h:households.findHistoryByApartmentId(apartmentId)) {
+            if(date.isBefore(h.getMoveInDate()) || (h.getMoveOutDate()!=null && date.isAfter(h.getMoveOutDate())))continue;
+            boundary|=date.equals(h.getMoveInDate()) || date.equals(h.getMoveOutDate());
+            var states=new LinkedHashMap<Long,State>();
+            var sameDay=new HashSet<Long>();
+            for(var e:events.listByHousehold(h.getId())) {
+                if("MOVE_IN".equals(e.eventType()) && isResponsibilityEvent(e)) {
+                    validateContext(e,h);var n=json(e.afterSnapshot());
+                    var state=new State(id(n,"userId"),id(n.path("representative"),"residentId"));
+                    states.put(state.userId(),state);
+                } else if("CHANGE_REPRESENTATIVE".equals(e.eventType()) && !e.effectiveDate().isAfter(date)) {
+                    validateContext(e,h);
+                    for(var text:new String[]{e.beforeSnapshot(),e.afterSnapshot()}) {
+                        var n=json(text);var state=new State(id(n,"accountId"),id(n,"residentId"));
+                        states.put(state.userId(),state);
+                        if(date.equals(e.effectiveDate()))sameDay.add(state.userId());
+                    }
+                }
+            }
+            if(sameDay.isEmpty() && h.getUser()!=null)sameDay.add(h.getUser().getId());
+            for(var state:states.values())if(sameDay.contains(state.userId())) {
+                accountExists(state);
+                String key=h.getId()+":"+state.userId();
+                options.put(key,new PayerOption(key,h.getId(),state.userId(),state.residentId(),
+                        users.findById(state.userId()).orElseThrow().getFullName()+" · Hộ #"+h.getId()));
+            }
+        }
+        if(boundary)options.put("VACANT",new PayerOption("VACANT",null,null,null,"Không tính tiền (căn hộ trống)"));
+        return List.copyOf(options.values());
+    }
+
+    private Optional<InvoiceResponsibility> resolveAt(SessionUser actor, Long apartmentId, Instant cutoff) {
         guard.authorizeManagementRead(actor,"Không có quyền xác định hộ chịu trách nhiệm thanh toán");
         if(apartmentId==null || apartmentId<=0)throw QueryUtils.invalid("apartmentId","Căn hộ không hợp lệ");
         if(cutoff==null)throw QueryUtils.invalid("cutoff","Thiếu thời điểm bắt đầu thu phí");
@@ -55,8 +143,12 @@ public class InvoiceResponsibilityService {
         for(var h:history) {
             var start=h.getMoveInDate();var end=h.getMoveOutDate();
             if(start==null || (end!=null && end.isBefore(start)))throw invalid("Khoảng cư trú của hộ không hợp lệ");
-            if(date.equals(start) || date.equals(end))throw ambiguous();
-            if(date.isAfter(start) && (end==null || date.isBefore(end)))candidates.add(h);
+            if(date.isBefore(start) || (end!=null && date.isAfter(end)))continue;
+            var boundaryEvents = events.listByHousehold(h.getId());
+            boolean started = date.isAfter(start) || !cutoff.isBefore(boundaryTime(boundaryEvents,"MOVE_IN",start));
+            boolean ended = end!=null && (date.isAfter(end)
+                    || (date.equals(end) && !cutoff.isBefore(boundaryTime(boundaryEvents,"MOVE_OUT",end))));
+            if(started && !ended)candidates.add(h);
         }
         if(candidates.size()>1)throw new BusinessException(HttpStatus.CONFLICT,"INVOICE_RESIDENCE_OVERLAP","Có nhiều hộ cùng hiệu lực tại thời điểm chốt",Map.of());
         if(candidates.isEmpty())return Optional.empty();
@@ -80,21 +172,34 @@ public class InvoiceResponsibilityService {
         current=new State(id(after,"userId"),id(after.path("representative"),"residentId"));
         if(!Objects.equals(intake.residentId(),current.residentId().toString()))throw invalid("Chủ hộ trong lịch sử tiếp nhận không khớp");
         accountExists(current);selected=current;lastDate=intake.effectiveDate();
+        var previousEvent = intake;
         var changes=timeline.stream().filter(e->"CHANGE_REPRESENTATIVE".equals(e.eventType()))
-                .sorted(Comparator.comparing(ResidenceEventResponse::effectiveDate)).toList();
+                .sorted(Comparator.comparing(ResidenceEventResponse::effectiveDate)
+                        .thenComparing(ResidenceEventResponse::effectiveAt, Comparator.nullsFirst(Comparator.naturalOrder()))).toList();
+        // A date-only tie cannot be ordered by the time it happened to be recorded.
+        for(int i=1;i<changes.size();i++) {
+            var a=changes.get(i-1);var b=changes.get(i);
+            if(Objects.equals(a.effectiveDate(),b.effectiveDate()) && (a.effectiveAt()==null || b.effectiveAt()==null))
+                throw ambiguous(a.effectiveDate());
+        }
         for(var e:changes) {
             validateContext(e,h);
-            if(!e.effectiveDate().isAfter(lastDate) || (h.getMoveOutDate()!=null && e.effectiveDate().isAfter(h.getMoveOutDate())))
+            if(e.effectiveDate().equals(lastDate)) {
+                if(e.effectiveAt()==null || previousEvent.effectiveAt()==null)throw ambiguous(e.effectiveDate());
+                if(!e.effectiveAt().isAfter(previousEvent.effectiveAt()))throw invalid("Thời điểm đổi chủ hộ phải sau biến động trước đó");
+            }
+            if(e.effectiveDate().isBefore(lastDate) || (h.getMoveOutDate()!=null && e.effectiveDate().isAfter(h.getMoveOutDate())))
                 throw invalid("Lịch sử đổi chủ hộ trùng ngày hoặc sai thứ tự hiệu lực");
-            if(date.equals(e.effectiveDate()))throw ambiguous();
+            if(date.equals(e.effectiveDate()) && e.effectiveAt()==null)throw ambiguous(e.effectiveDate());
             var before=json(e.beforeSnapshot());var next=json(e.afterSnapshot());
             if(id(before,"accountId")!=current.userId() || id(before,"residentId")!=current.residentId())throw invalid("Chuỗi lịch sử đổi chủ hộ bị đứt đoạn");
             if(!"HEAD".equals(before.path("relationship").asText()) || !"HEAD".equals(next.path("relationship").asText()))throw invalid("Snapshot đổi chủ hộ thiếu vai trò chủ hộ");
             current=new State(id(next,"accountId"),id(next,"residentId"));
             if(!Objects.equals(e.residentId(),current.residentId().toString()))throw invalid("Chủ hộ mới không khớp sự kiện");
             accountExists(current);
-            if(e.effectiveDate().isBefore(date))selected=current;
+            if(e.effectiveDate().isBefore(date) || (date.equals(e.effectiveDate()) && !cutoff.isBefore(e.effectiveAt())))selected=current;
             lastDate=e.effectiveDate();
+            previousEvent=e;
         }
         if(h.getUser()==null || !h.getUser().getId().equals(current.userId()))throw invalid("Tài khoản hiện tại không khớp chuỗi lịch sử chủ hộ");
         for(var e:timeline)if("TRANSFER_APARTMENT".equals(e.eventType()) || "TRANSFER_HOUSEHOLD".equals(e.eventType()))
@@ -102,6 +207,22 @@ public class InvoiceResponsibilityService {
         return Optional.of(new InvoiceResponsibility(apartmentId,h.getId(),selected.userId(),selected.residentId(),cutoff));
     }
     private record State(Long userId,Long residentId) {}
+    private boolean isResponsibilityEvent(ResidenceEventResponse e) {
+        if("CHANGE_REPRESENTATIVE".equals(e.eventType()))return true;
+        if("MOVE_OUT".equals(e.eventType()))return e.residentId()==null;
+        if(!"MOVE_IN".equals(e.eventType()))return false;
+        var after=json(e.afterSnapshot());
+        return after.has("userId") && "HEAD".equals(after.path("representative").path("relationship").asText());
+    }
+    private Instant boundaryTime(List<ResidenceEventResponse> timeline,String type,LocalDate date) {
+        var matches=timeline.stream().filter(e->type.equals(e.eventType()) && isResponsibilityEvent(e)
+                && date.equals(e.effectiveDate())).toList();
+        if(matches.size()!=1)throw missing("Thiếu hoặc trùng lịch sử "+type+" của hộ gia đình");
+        var time=matches.get(0).effectiveAt();
+        if(time==null)throw ambiguous(date);
+        if(!date.equals(time.atZone(ZONE).toLocalDate()))throw invalid("Giờ hiệu lực không khớp ngày biến động");
+        return time;
+    }
     private void accountExists(State state) {
         var account=users.findById(state.userId()).orElseThrow(()->missing("Không tìm thấy tài khoản chủ hộ chịu trách nhiệm"));
         if(account.getRole()!=Role.RESIDENT)throw invalid("Tài khoản chịu trách nhiệm không phải tài khoản cư dân");
@@ -110,6 +231,8 @@ public class InvoiceResponsibilityService {
     private void validateContext(ResidenceEventResponse e,Household h) {
         if(e.effectiveDate()==null || !Objects.equals(e.householdId(),h.getId().toString())
                 || !Objects.equals(e.apartmentId(),h.getApartment().getId().toString()))throw invalid("Ngữ cảnh sự kiện cư trú không khớp");
+        if(e.effectiveAt()!=null && !e.effectiveDate().equals(e.effectiveAt().atZone(ZONE).toLocalDate()))
+            throw invalid("Giờ hiệu lực không khớp ngày biến động");
     }
     private JsonNode json(String text) {
         try {var n=mapper.readTree(text==null?"null":text);if(n!=null && n.isObject())return n;}
@@ -123,5 +246,5 @@ public class InvoiceResponsibilityService {
     }
     private static BusinessException missing(String message){return new BusinessException(HttpStatus.CONFLICT,"INVOICE_RESPONSIBILITY_HISTORY_MISSING",message,Map.of());}
     private static BusinessException invalid(String message){return new BusinessException(HttpStatus.CONFLICT,"INVOICE_RESPONSIBILITY_HISTORY_INVALID",message,Map.of());}
-    private static BusinessException ambiguous(){return new BusinessException(HttpStatus.CONFLICT,"INVOICE_CUTOFF_TIME_AMBIGUOUS","Ngày chuyển cư trú hoặc đổi chủ hộ trùng ngày chốt; lịch sử chưa có giờ hiệu lực để xác định chính xác",Map.of());}
+    private static BusinessException ambiguous(LocalDate date){return new BusinessException(HttpStatus.CONFLICT,"INVOICE_CUTOFF_TIME_AMBIGUOUS","Chưa xác định hộ chịu phí. Vui lòng chọn hộ được tính tiền trong đợt thu này.",Map.of("effectiveDate",date.toString()));}
 }

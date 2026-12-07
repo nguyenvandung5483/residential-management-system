@@ -277,6 +277,7 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
 
           <div className="apartment-form-row">
             <Input id="household-moveInDate" label="Ngày chuyển vào" type="date" required value={moveInDate}
+              hint="Chọn hôm nay: có hiệu lực khi lưu. Nhập lùi ngày: giờ thực tế cần được đối chiếu nếu trùng ngày chốt phí."
               disabled={busy} error={fields.moveInDate}
               onChange={event => { setMoveInDate(event.target.value); setFields(c => ({ ...c, moveInDate: undefined })); setError('') }} />
             <Input id="household-note" label="Ghi chú hộ" value={note} maxLength={255}

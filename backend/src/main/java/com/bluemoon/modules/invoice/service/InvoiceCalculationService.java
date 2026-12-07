@@ -30,12 +30,12 @@ public class InvoiceCalculationService {
     private final PeriodFeeItemRepository prices;
     private final ApartmentRepository apartments;
     private final ResidentRepository residents;
-    private final InvoiceResponsibilityService responsibility;
+    private final PeriodPayerChoiceService responsibility;
     private final AdminWriteGuard guard;
 
     public InvoiceCalculationService(FeePeriodRepository periods, PeriodFeeItemRepository prices,
             ApartmentRepository apartments, ResidentRepository residents,
-            InvoiceResponsibilityService responsibility, AdminWriteGuard guard) {
+            PeriodPayerChoiceService responsibility, AdminWriteGuard guard) {
         this.periods=periods;this.prices=prices;this.apartments=apartments;this.residents=residents;
         this.responsibility=responsibility;this.guard=guard;
     }
@@ -65,7 +65,7 @@ public class InvoiceCalculationService {
         if(cutoff==null) throw QueryUtils.invalid("cutoff","Thiếu thời điểm chốt");
         FeePeriod period=periods.findById(periodId).orElseThrow(()->failure("FEE_PERIOD_NOT_FOUND","Không tìm thấy đợt thu"));
         Apartment apartment=apartments.findById(apartmentId).orElseThrow(()->failure("APARTMENT_NOT_FOUND","Không tìm thấy căn hộ"));
-        var responsible = responsibility.resolve(actor, apartmentId, cutoff);
+        var responsible = responsibility.resolve(actor, periodId, apartmentId, cutoff);
         if (responsible.isEmpty()) return Optional.empty();
         var selected = responsible.orElseThrow();
         BigDecimal area=scaleArea(apartment.getArea());

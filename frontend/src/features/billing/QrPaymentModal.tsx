@@ -93,7 +93,7 @@ export function QrPaymentModal({ invoice, onClose, onPaid }: QrPaymentModalProps
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <QrCode size={20} color="#2563eb" />
-            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>Thanh toán VietQR</h3>
+            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>Thanh toán bằng mã QR</h3>
           </div>
           <button type="button" className="btn btn-secondary" onClick={onClose} style={{ padding: '6px' }}>
             <X size={16} />
@@ -119,7 +119,7 @@ export function QrPaymentModal({ invoice, onClose, onPaid }: QrPaymentModalProps
           ) : qr ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div style={{ display: 'flex', justifyContent: 'center', padding: '12px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                <img src={qr.qrImageUrl} alt="VietQR" style={{ width: '230px', height: '230px', objectFit: 'contain' }} />
+                <img src={qr.qrImageUrl} alt="Mã QR chuyển khoản" style={{ width: '230px', height: '230px', objectFit: 'contain' }} />
               </div>
 
               <div style={{ background: '#f8fafc', borderRadius: '12px', padding: '12px 16px', fontSize: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>

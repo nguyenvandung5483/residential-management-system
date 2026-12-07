@@ -1,0 +1,56 @@
+.overview-dashboard { display: grid; gap: 28px; }
+.overview-greeting { margin: -8px 0 0; color: var(--color-text-secondary); font-size: 13px; }
+.overview-section-title { font-size: 16px; margin: 0 0 14px; }
+.overview-tasks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.overview-task { display: flex; align-items: center; gap: 14px; padding: 20px; background: white; border: 1px solid var(--color-border); border-radius: 16px; text-decoration: none; color: var(--color-text); }
+.overview-task:hover { border-color: var(--color-primary); }
+.overview-task--attention { border-color: #fbd38d; box-shadow: 0 3px 12px #b4530909; }
+.overview-task-icon { display: grid; place-items: center; flex: 0 0 42px; height: 42px; border-radius: 12px; background: #f1f5f9; color: #64748b; }
+.overview-task--attention .overview-task-icon { background: #fff3cc; color: #c47a00; }
+.overview-task-copy { display: flex; flex-direction: column; min-width: 0; }
+.overview-task-copy strong { font-size: 28px; line-height: 1.1; color: #526888; }
+.overview-task--attention strong { color: #a65a00; }
+.overview-task-copy > span, .overview-task-copy small { font-size: 12px; color: var(--color-text-secondary); }
+.overview-task-action { margin-left: auto; display: flex; align-items: center; gap: 4px; color: var(--color-primary); font-size: 12px; white-space: nowrap; }
+.overview-task-action svg { width: 14px; height: 14px; }
+.overview-panels { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+.overview-panel { padding: 26px; border: 1px solid var(--color-border); border-radius: 18px; background: white; min-width: 0; }
+.overview-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 28px; flex-wrap: wrap; }
+.overview-panel-heading h2 { margin: 0; font-size: 17px; }
+.overview-month { display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: 10px; font-size: 12px; }
+.overview-month svg { width: 15px; height: 15px; }
+.overview-fee-total { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.overview-fee-total p { margin: 0; font-size: 12px; color: var(--color-text-secondary); }
+.overview-fee-total strong { display: block; font-size: clamp(24px, 2.7vw, 36px); line-height: 1.3; overflow-wrap: anywhere; }
+.overview-rate { text-align: right; flex-shrink: 0; }
+.overview-rate strong { font-size: 27px; color: #2455df; }
+.overview-progress { height: 12px; border-radius: 99px; overflow: hidden; background: #e2e8f0; }
+.overview-progress > span { display: block; height: 100%; border-radius: inherit; }
+.overview-progress--fees { background: #fde8c2; }
+.overview-progress--fees > span { background: #16a34a; }
+.overview-progress--apartments > span { background: #2455df; }
+.overview-legend { display: flex; gap: 18px; margin: 10px 0 22px; font-size: 11px; color: var(--color-text-secondary); }
+.overview-legend span, .overview-apartment-details dt { display: flex; align-items: center; gap: 6px; }
+.overview-legend i, .overview-apartment-details i { width: 8px; height: 8px; background: #16a34a; border-radius: 3px; flex-shrink: 0; }
+.overview-legend span + span i { background: #fde8c2; }
+.overview-money-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.overview-money { padding: 16px 14px; border-radius: 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.overview-money > span, .overview-money small { font-size: 11px; }
+.overview-money strong { font-size: 20px; overflow-wrap: anywhere; line-height: 1.35; }
+.overview-money--paid { background: #f0fdf4; color: #15803d; }
+.overview-money--unpaid { background: #fff8e8; color: #a65a00; }
+.overview-money--overdue { background: #f8fafc; color: #526888; }
+.overview-fees-caption, .overview-empty { margin: 16px 0 0; font-size: 12px; color: var(--color-text-secondary); }
+.overview-apartment-total { display: flex; align-items: baseline; gap: 8px; color: var(--color-text-secondary); font-size: 12px; margin: 0 0 16px; }
+.overview-apartment-total strong { font-size: 36px; line-height: 1; color: var(--color-text); }
+.overview-occupancy { font-size: 12px; color: var(--color-text-secondary); margin: 10px 0 24px; }
+.overview-apartment-details { margin: 0 0 28px; font-size: 13px; }
+.overview-apartment-details > div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #f1f5f9; }
+.overview-apartment-details dd { margin: 0; font-weight: 650; }
+.overview-apartment-details i { background: #2455df; border-radius: 50%; }
+.overview-apartment-details > div + div i { background: #cbd5e1; }
+.overview-detail-link { display: inline-flex; align-items: center; gap: 4px; color: var(--color-primary); font-size: 12px; text-decoration: none; }
+.overview-detail-link svg { width: 15px; height: 15px; }
+@media (max-width: 1200px) { .overview-task { padding: 16px; flex-wrap: wrap; } .overview-task-action { margin-left: 56px; } .overview-panels { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
+@media (max-width: 900px) { .overview-panels { grid-template-columns: minmax(0, 1fr); } .overview-tasks { gap: 10px; } .overview-task { gap: 10px; } .overview-task-icon { flex-basis: 34px; height: 34px; } .overview-task-action { margin-left: 0; } }
+@media (max-width: 600px) { .overview-tasks { grid-template-columns: minmax(0, 1fr); } .overview-task-action { margin-left: auto; } .overview-panel { padding: 20px; } .overview-money-cards { grid-template-columns: minmax(0, 1fr); } .overview-fee-total strong { font-size: 26px; } .overview-panel-heading { margin-bottom: 24px; } }

@@ -178,6 +178,7 @@ class InvoiceIssuanceIntegrationTest {
     }
     @Test void ambiguousCutoffIsPropagatedWithoutSaving() {
         started();jdbc.update("UPDATE households SET move_in_date='2026-01-10' WHERE apartment_id=?",apartmentId);
+        jdbc.update("UPDATE residence_events SET effective_date='2026-01-10',effective_at=NULL WHERE apartment_id=? AND event_type='MOVE_IN'",apartmentId);
         code("INVOICE_CUTOFF_TIME_AMBIGUOUS",()->tx(()->issuance.issueApartment(admin,periodId,apartmentId)));
         assertThat(count("invoices")).isZero();assertThat(count("invoice_items")).isZero();
     }

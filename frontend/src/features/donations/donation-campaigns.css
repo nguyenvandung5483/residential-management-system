@@ -1,0 +1,8 @@
+.donation-campaign-fields { display: grid; gap: 22px; }
+.donation-campaign-intro { margin: 0; color: var(--color-text-secondary, #627a90); font-size: 14px; line-height: 1.6; }
+.donation-campaign-editor textarea { display: block; resize: vertical; min-height: 112px; }
+.donation-campaign-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 480px) {
+  .donation-campaign-dates { grid-template-columns: minmax(0, 1fr); }
+  .donation-campaign-editor .ui-modal-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+}

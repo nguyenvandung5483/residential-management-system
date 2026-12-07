@@ -1,11 +1,11 @@
 import { useAuth } from '../auth/hooks/AuthProvider'
 import { Badge } from '../../components/ui/Badge'
-import { ManagementDashboard } from './ManagementDashboard'
+import { DashboardOverview } from './DashboardOverview'
 
 export function DashboardPage() {
   const { user } = useAuth()
   if (!user) return null
-  if (user.role === 'ADMIN' || user.role === 'STAFF') return <ManagementDashboard fullName={user.fullName} />
+  if (user.role === 'ADMIN' || user.role === 'STAFF') return <DashboardOverview fullName={user.fullName} />
   return (
     <>
       <section className="dashboard-intro">

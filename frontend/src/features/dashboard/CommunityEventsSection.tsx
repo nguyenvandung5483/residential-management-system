@@ -40,8 +40,8 @@ const DEFAULT_ANNOUNCEMENTS: CommunityAnnouncement[] = [
     title: 'Thông báo thu phí quản lý & dịch vụ chung cư tháng 12/2026',
     category: 'Thông báo',
     date: '15/12/2026',
-    summary: 'Quý cư dân vui lòng kiểm tra hóa đơn và thanh toán qua mã VietQR trước hạn.',
-    content: 'Hóa đơn phí quản lý và dịch vụ tháng 12/2026 đã được phát hành. Quý cư dân có thể xem chi tiết tại mục Hóa đơn của tôi và quét mã VietQR để thanh toán nhanh chóng.',
+    summary: 'Quý cư dân vui lòng kiểm tra hóa đơn và thanh toán qua mã QR trước hạn.',
+    content: 'Hóa đơn phí quản lý và dịch vụ tháng 12/2026 đã được phát hành. Quý cư dân có thể xem chi tiết tại mục Hóa đơn của tôi và quét mã QR để thanh toán nhanh chóng.',
   },
 ];
 

@@ -1,27 +1,55 @@
-import { useEffect, useRef } from 'react'
-import { ConfirmDialog, Modal } from '../../../components/ui/Modal'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Modal } from '../../../components/ui/Modal'
 import { Button } from '../../../components/ui/Button'
 import { formatDate, formatDateTime, formatMoney } from '../../../lib/format'
 import type { FeePeriod, StartFeePeriodResult } from '../types'
 import { startFeePeriod } from '../start'
-import { ApiError } from '../../../lib/api'
+import { api, ApiError } from '../../../lib/api'
+import { BillingCutoffReview, type CutoffCheck } from './BillingCutoffReview'
 
 export function PeriodStartDialog({ period, onClose, onStarted, onRecheck }: { period: FeePeriod; onClose: () => void; onStarted: (result: StartFeePeriodResult) => void; onRecheck: () => void }) {
   const mounted = useRef(false)
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
-  return <ConfirmDialog open title="Bắt đầu thu phí" confirmLabel="Bắt đầu thu phí" onClose={() => { if (mounted.current) onClose() }}
-    description="Sau khi bắt đầu, hệ thống sẽ phát hành hóa đơn cho các căn hộ có hộ chịu trách nhiệm tại thời điểm chốt, gửi email thanh toán đến địa chỉ email của tài khoản hộ gia đình và khóa khoản phí, đơn giá cùng hạn thanh toán. Bạn vẫn có thể chỉnh ngày kết thúc dự kiến khi đợt đang mở."
-    onConfirm={async () => {
-      try { const result = await startFeePeriod(period.id); if (mounted.current) onStarted(result) }
+  const [check, setCheck] = useState<CutoffCheck | null>(null)
+  const [checking, setChecking] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [choices, setChoices] = useState<Record<string, string>>({})
+  const needsChoice = !check || check.issues.some(issue => !(issue.options || []).some(option => option.key === choices[issue.apartmentId]))
+  const starting = useRef(false)
+  const recheck = useCallback(async () => {
+    setChecking(true); setError('')
+    try { const result = await api<CutoffCheck>('/residence-events/billing-cutoff-check'); if (mounted.current) setCheck(result) }
+    catch (cause) { if (mounted.current) { setCheck(null); setError(cause instanceof Error ? cause.message : 'Không đối chiếu được hộ chịu phí.') } }
+    finally { if (mounted.current) setChecking(false) }
+  }, [])
+  useEffect(() => { mounted.current = true; void recheck(); return () => { mounted.current = false } }, [recheck])
+  async function start() {
+      if (starting.current || checking || !check || needsChoice) return
+      starting.current = true; setBusy(true); setError('')
+      try { const result = await startFeePeriod(period.id, check.issues.map(issue => ({ apartmentId: issue.apartmentId, optionKey: choices[issue.apartmentId] }))); if (mounted.current) { onStarted(result); onClose() } }
       catch (cause) {
-        if (mounted.current) onRecheck()
-        if (cause instanceof ApiError && cause.status === 0) throw new Error('Chưa xác nhận được kết quả do mất kết nối. Hãy kiểm tra dữ liệu đã tải lại hoặc thử lại; hệ thống sẽ không tạo trùng hóa đơn.')
-        throw cause
+        if (mounted.current) {
+          onRecheck()
+          await recheck()
+          if (mounted.current) setError(cause instanceof ApiError && cause.status === 0
+            ? 'Chưa xác nhận được kết quả do mất kết nối. Hãy kiểm tra dữ liệu đã tải lại hoặc thử lại; hệ thống sẽ không tạo trùng hóa đơn.'
+            : cause instanceof Error ? cause.message : 'Không bắt đầu được đợt thu phí.')
+        }
       }
-    }}>
+      finally { starting.current = false; if (mounted.current) setBusy(false) }
+  }
+  return <Modal open title="Bắt đầu thu phí" busy={busy} onClose={onClose}>
+    <p className="description">Hệ thống sẽ tạo hóa đơn và gửi email thanh toán cho các hộ chịu phí. Khoản phí, đơn giá và hạn thanh toán sẽ được khóa khi bắt đầu.</p>
     <dl className="fee-detail"><div><dt>Đợt thu</dt><dd>{period.name}</dd></div><div><dt>Hạn thanh toán</dt><dd>{formatDate(period.dueDate)}</dd></div></dl>
-    <p className="ui-hint">Căn hộ trống tại thời điểm chốt sẽ được bỏ qua. Nếu có dữ liệu không hợp lệ, thao tác sẽ báo lỗi để đối chiếu.</p>
-  </ConfirmDialog>
+    {checking && <p role="status" className="ui-hint">Đang đối chiếu lịch sử cư trú…</p>}
+    {check && <BillingCutoffReview check={check} disabled={busy || checking} choices={choices} onChoose={(apartmentId, optionKey) => setChoices(previous => ({ ...previous, [apartmentId]: optionKey }))} />}
+    {error && <p className="login-error" role="alert">{error}</p>}
+    <div className="ui-modal-actions">
+      <Button variant="secondary" disabled={busy || checking} onClick={() => void recheck()}>Kiểm tra lại</Button>
+      <Button variant="secondary" disabled={busy} onClick={onClose}>Hủy</Button>
+      <Button busy={busy} disabled={checking || needsChoice} onClick={() => void start()}>Bắt đầu thu phí</Button>
+    </div>
+  </Modal>
 }
 
 export function PeriodStartResult({ result, onClose }: { result: StartFeePeriodResult; onClose: () => void }) {

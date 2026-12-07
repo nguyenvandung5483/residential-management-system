@@ -53,14 +53,17 @@ export function IntegrationSettingsPage() {
   function secret(name: keyof Secrets, value: string) {
     setSecrets(current => ({ ...current, [name]: value })); setSuccess('')
   }
-  const secretHint = (configured: boolean) => configured ? 'Đã có thông tin. Để trống để giữ nguyên; nhập để thay mới.' : 'Chưa được cấu hình.'
+  const secretHint = (configured: boolean) => configured ? undefined : 'Chưa được cấu hình.'
   return <div className="integration-settings">
-    <header><h1>Cấu hình thanh toán & Gmail</h1><p>Quản lý tài khoản nhận chuyển khoản, kết nối SePay và Gmail gửi thông báo.</p></header>
+    <header><h1>Cấu hình thanh toán & Gmail</h1><p>Quản lý tài khoản nhận chuyển khoản, kết nối dịch vụ thanh toán và Gmail gửi thông báo.</p></header>
     <form onSubmit={save}>
       <fieldset disabled={busy}>
-        <legend>Thanh toán qua VietQR / SePay</legend>
+        <legend>Thanh toán chuyển khoản</legend>
         <p>Áp dụng cho QR tạo sau khi lưu. Giao dịch đã ghi nhận giữ nguyên thông tin.</p>
         <div className="integration-settings-grid">
+          <label className="ui-field">Nhà cung cấp thanh toán<select className="ui-input" defaultValue="SEPAY" aria-describedby="payment-provider-hint">
+            <option value="SEPAY">SePay</option>
+          </select><span className="ui-hint" id="payment-provider-hint">Hiện hỗ trợ SePay để tự động ghi nhận giao dịch chuyển khoản.</span></label>
           <Input label="Mã ngân hàng" value={settings.bankId} required maxLength={20} hint="Ví dụ: MB, VCB, BIDV hoặc mã BIN ngân hàng." onChange={event => change('bankId', event.target.value)} />
           <Input label="Số tài khoản nhận tiền" value={settings.accountNo} required inputMode="numeric" pattern="[0-9]{6,30}" onChange={event => change('accountNo', event.target.value)} />
           <Input label="Tên chủ tài khoản" value={settings.accountName} required maxLength={120} onChange={event => change('accountName', event.target.value)} />
@@ -70,7 +73,6 @@ export function IntegrationSettingsPage() {
           <Input label="SePay API token" type="password" autoComplete="new-password" value={secrets.sepayApiToken} maxLength={2048} hint={secretHint(settings.sepayApiTokenConfigured)} onChange={event => secret('sepayApiToken', event.target.value)} />
           <Input label="Secret webhook" type="password" autoComplete="new-password" minLength={32} value={secrets.webhookSecret} maxLength={2048} hint={secretHint(settings.webhookSecretConfigured)} onChange={event => secret('webhookSecret', event.target.value)} />
         </div>
-        <p className="ui-hint">SePay kiểm tra giao dịch tự động mỗi 10 giây khi có token. Webhook tùy chọn dùng địa chỉ /api/payments/webhook và header X-Webhook-Secret của bộ chuyển tiếp.</p>
       </fieldset>
       <fieldset disabled={busy}>
         <legend>Gmail gửi thông báo</legend>

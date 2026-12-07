@@ -21,6 +21,7 @@ import { useAuth } from '../auth/hooks/AuthProvider'
 import { ReceiptDetailModal } from '../receipts/components/ReceiptDetailModal'
 import type { Receipt, ReceiptPage } from '../receipts/types'
 import '../receipts/receipts.css'
+import './donation-campaigns.css'
 
 type Campaign = {
   id: number
@@ -532,58 +533,71 @@ export function DonationCampaignsPage() {
         title={editor ? 'Sửa đợt đóng góp' : 'Tạo đợt đóng góp mới'}
         onClose={() => !saving && setEditor(false)}
       >
-        <form onSubmit={saveCampaign} className="ui-modal-form" noValidate>
-          {formError && <p className="field-error" role="alert">{formError}</p>}
-          {!editor && (
+        <form onSubmit={saveCampaign} className="ui-modal-form donation-campaign-editor" noValidate>
+          <div className="donation-campaign-fields">
+            <p className="donation-campaign-intro">
+              Nhập thông tin và thời gian tiếp nhận đóng góp tự nguyện từ cư dân.
+            </p>
+            {formError && <p className="field-error" role="alert">{formError}</p>}
+            {!editor && (
+              <Input
+                label="Mã đợt (tùy chọn)"
+                placeholder="Để trống để hệ thống tự sinh mã DG..."
+                maxLength={32}
+                value={form.code}
+                onChange={e => setForm({ ...form, code: e.target.value })}
+              />
+            )}
             <Input
-              label="Mã đợt (tùy chọn)"
-              placeholder="Để trống để hệ thống tự sinh mã DG..."
-              maxLength={32}
-              value={form.code}
-              onChange={e => setForm({ ...form, code: e.target.value })}
-            />
-          )}
-          <Input
-            label="Tên đợt đóng góp"
-            required
-            maxLength={150}
-            value={form.name}
-            onChange={e => setForm({ ...form, name: e.target.value })}
-          />
-          <div className="ui-field">
-            <label htmlFor="campaign-purpose-input">
-              Mục đích<span className="ui-required" aria-hidden="true"> *</span>
-            </label>
-            <textarea
-              id="campaign-purpose-input"
-              className="ui-input"
+              label="Tên đợt đóng góp"
               required
-              maxLength={500}
-              rows={3}
-              value={form.purpose}
-              onChange={e => setForm({ ...form, purpose: e.target.value })}
+              maxLength={150}
+              placeholder="Ví dụ: Ủng hộ đồng bào vùng lũ"
+              value={form.name}
+              onChange={e => setForm({ ...form, name: e.target.value })}
             />
+            <div className="ui-field">
+              <label htmlFor="campaign-purpose-input">
+                Mục đích <span className="ui-required" aria-hidden="true">*</span>
+              </label>
+              <textarea
+                id="campaign-purpose-input"
+                className="ui-input"
+                required
+                maxLength={500}
+                rows={4}
+                placeholder="Mô tả mục đích và đối tượng được hỗ trợ…"
+                aria-describedby="campaign-purpose-hint"
+                value={form.purpose}
+                onChange={e => setForm({ ...form, purpose: e.target.value })}
+              />
+              <p id="campaign-purpose-hint" className="ui-hint">Tối đa 500 ký tự.</p>
+            </div>
+            <div className="donation-campaign-dates">
+              <Input
+                label="Ngày bắt đầu"
+                required
+                type="date"
+                max={form.endsOn || undefined}
+                value={form.startsOn}
+                onChange={e => setForm({ ...form, startsOn: e.target.value })}
+              />
+              <Input
+                label="Ngày kết thúc"
+                required
+                type="date"
+                min={form.startsOn || undefined}
+                value={form.endsOn}
+                onChange={e => setForm({ ...form, endsOn: e.target.value })}
+              />
+            </div>
           </div>
-          <Input
-            label="Ngày bắt đầu"
-            required
-            type="date"
-            value={form.startsOn}
-            onChange={e => setForm({ ...form, startsOn: e.target.value })}
-          />
-          <Input
-            label="Ngày kết thúc"
-            required
-            type="date"
-            value={form.endsOn}
-            onChange={e => setForm({ ...form, endsOn: e.target.value })}
-          />
           <div className="ui-modal-actions">
             <Button type="button" variant="secondary" disabled={saving} onClick={() => setEditor(false)}>
               Hủy
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? 'Đang lưu…' : 'Lưu đợt đóng góp'}
+              {saving ? 'Đang lưu…' : editor ? 'Lưu thay đổi' : 'Tạo đợt đóng góp'}
             </Button>
           </div>
         </form>

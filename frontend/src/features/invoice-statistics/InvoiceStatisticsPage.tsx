@@ -36,7 +36,6 @@ export function InvoiceStatisticsPage() {
   return <ListPageLayout className="invoice-statistics-page">
     <header><h2 className="statistics-section-heading">Thống kê chi phí</h2><p className="ui-hint">Công nợ theo đợt hóa đơn, tổng hợp từ số tiền đã phát hành.</p></header>
     <section className="panel invoice-statistics-filter" aria-label="Lọc thống kê"><InvoicePeriodFilter value={periodId} onChange={value => setParams(value ? { feePeriodId: value } : {})} />
-      <p className="ui-hint">Đã thu dựa trên hóa đơn PAID, không phải dòng tiền theo ngày thanh toán; không cộng giao dịch chờ hoặc đối soát chưa xác nhận.</p>
     </section>
     {loading ? <PageState kind="loading" title="Đang tải thống kê…" /> : error ? <PageState kind="error" title="Không tải được thống kê" description={error} onRetry={() => setAttempt(n => n + 1)} /> : data && <>
       <InvoiceStatisticsCards totals={data.totals} onBrowse={browse} />

@@ -17,5 +17,6 @@ public record ResidenceEventResponse(
         String afterSnapshot,
         String recordedById,
         String recordedByName,
-        Instant recordedAt) {
+        Instant recordedAt,
+        Instant effectiveAt) {
 }

@@ -67,11 +67,11 @@ export function NewsDetailPage() {
             <div style={{ padding: '20px', borderRadius: '14px', backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '20px' }}>
               <img
                 src={`https://img.vietqr.io/image/MB-0855208098-compact2.png?addInfo=${encodeURIComponent('UNG HO ' + article.id)}&accountName=${encodeURIComponent('VU NGOC DUONG')}`}
-                alt="VietQR Quyên góp"
+                alt="Mã QR chuyển khoản quyên góp"
                 style={{ width: '200px', height: '200px', objectFit: 'contain', backgroundColor: '#fff', borderRadius: '12px', padding: '8px', border: '1px solid #e2e8f0' }}
               />
               <div style={{ flex: 1, minWidth: '220px' }}>
-                <h3 style={{ margin: '0 0 8px', fontSize: '17px', fontWeight: 700, color: '#0f172a' }}>Quét mã VietQR để ủng hộ</h3>
+                <h3 style={{ margin: '0 0 8px', fontSize: '17px', fontWeight: 700, color: '#0f172a' }}>Quét mã QR để ủng hộ</h3>
                 <p style={{ margin: '0 0 10px', fontSize: '13px', color: '#475569' }}>
                   Mọi đóng góp của Quý cư dân đều được ghi nhận công khai và chuyển trực tiếp tới quỹ của chương trình.
                 </p>

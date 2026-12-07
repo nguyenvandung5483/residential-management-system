@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppIcon } from '../../components/ui/AppIcon';
-import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Select';
 import { api } from '../../lib/api';
 import { loadAnnouncements, type CommunityAnnouncement } from '../dashboard/CommunityEventsSection';
@@ -57,13 +55,9 @@ export function DonationsPage() {
         <div>
           <h2 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: '#0f172a' }}>Thống kê quyên góp</h2>
           <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#64748b' }}>
-            Theo dõi tổng số tiền và chi tiết từng giao dịch chuyển khoản ủng hộ qua VietQR / SePay.
+            Theo dõi tổng số tiền và chi tiết từng giao dịch chuyển khoản ủng hộ qua ngân hàng.
           </p>
         </div>
-        <Button variant="secondary" onClick={() => void loadDonations()}>
-          <AppIcon name="refresh" />
-          Làm mới
-        </Button>
       </div>
 
       {error && (
