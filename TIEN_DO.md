@@ -450,20 +450,20 @@ Xong khi: mỗi hóa đơn tối đa một phiếu thu hợp lệ, thu đủ m�
 
 ### Phase 13 — Đóng góp tự nguyện
 
-- [ ] **P13.01 — DB/BE:** Đợt đóng góp: mã/tên/mục đích, thời gian và OPEN/CLOSED.
-- [ ] **P13.02 — BE/FE:** Tạo/sửa/tra cứu/đóng đợt, hiển thị cho cư dân theo quyền.
-- [ ] **P13.03 — BE/FE:** Ghi nhận tiền mặt theo đợt/hộ với số tiền dương, dùng phiếu DONATION; một hộ được đóng nhiều lần, không tạo công nợ.
-- [ ] **P13.04 — BE/FE:** Lịch sử đóng góp của hộ và danh sách thực thu cho quản trị; không lộ hộ khác.
-- [ ] **P13.05 — QA:** Số tiền sai, đợt đóng/hết hạn, ghi trùng và đóng nhiều lần hợp lệ; QR đóng góp chỉ làm khi có xác nhận mở rộng phạm vi.
+- [x] **P13.01 — DB/BE:** Đợt đóng góp: mã/tên/mục đích, thời gian và OPEN/CLOSED.
+- [x] **P13.02 — BE/FE:** Tạo/sửa/tra cứu/đóng đợt, hiển thị cho cư dân theo quyền.
+- [x] **P13.03 — BE/FE:** Ghi nhận tiền mặt theo đợt/hộ với số tiền dương, dùng phiếu DONATION; một hộ được đóng nhiều lần, không tạo công nợ.
+- [x] **P13.04 — BE/FE:** Lịch sử đóng góp của hộ và danh sách thực thu cho quản trị; không lộ hộ khác.
+- [x] **P13.05 — QA:** Số tiền sai, đợt đóng/hết hạn, ghi trùng và đóng nhiều lần hợp lệ; QR đóng góp chỉ làm khi có xác nhận mở rộng phạm vi.
 
 Xong khi: đóng góp độc lập với hóa đơn, thống kê được tiền thực thu và không buộc hộ phải đóng.
 
 ### Phase 14 — Phiếu thu và chứng từ
 
-- [ ] **P14.01 — BE:** API danh sách/chi tiết phiếu, lọc ngày/phương thức/kỳ/đợt/hộ và phân trang.
-- [ ] **P14.02 — BE/FE:** Trang tra cứu phiếu INVOICE/DONATION, thể hiện người nộp, nhân viên/nguồn xác nhận và thời điểm thu.
-- [ ] **P14.03 — FE:** Bản xem/in chứng từ dễ đọc, giữ thông tin tại lúc thu; không ghi nhận khoản đang chờ thành phiếu thu.
-- [ ] **P14.04 — BE/QA:** Áp quyền theo hóa đơn/đóng góp nguồn; chủ hộ mới không đọc được chứng từ hóa đơn chủ hộ cũ; không xóa phiếu để thanh toán lại.
+- [x] **P14.01 — BE:** API danh sách/chi tiết phiếu, lọc ngày/phương thức/kỳ/đợt/hộ và phân trang.
+- [x] **P14.02 — BE/FE:** Trang tra cứu phiếu INVOICE/DONATION, thể hiện người nộp, nhân viên/nguồn xác nhận và thời điểm thu.
+- [x] **P14.03 — FE:** Bản xem/in chứng từ dễ đọc, giữ thông tin tại lúc thu; không ghi nhận khoản đang chờ thành phiếu thu.
+- [x] **P14.04 — BE/QA:** Áp quyền theo hóa đơn/đóng góp nguồn; chủ hộ mới không đọc được chứng từ hóa đơn chủ hộ cũ; không xóa phiếu để thanh toán lại.
 
 Xong khi: mọi khoản thu thành công có chứng từ tra cứu được và quyền không bị lọt qua API phụ.
 

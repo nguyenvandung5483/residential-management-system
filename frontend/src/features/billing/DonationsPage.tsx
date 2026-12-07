@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { AppIcon } from '../../components/ui/AppIcon';
+import { Button } from '../../components/ui/Button';
+import { Select } from '../../components/ui/Select';
 import { api } from '../../lib/api';
 import { loadAnnouncements, type CommunityAnnouncement } from '../dashboard/CommunityEventsSection';
 
@@ -58,10 +60,10 @@ export function DonationsPage() {
             Theo dõi tổng số tiền và chi tiết từng giao dịch chuyển khoản ủng hộ qua VietQR / SePay.
           </p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={() => void loadDonations()} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-          <RefreshCw size={15} />
+        <Button variant="secondary" onClick={() => void loadDonations()}>
+          <AppIcon name="refresh" />
           Làm mới
-        </button>
+        </Button>
       </div>
 
       {error && (
@@ -112,16 +114,16 @@ export function DonationsPage() {
       <div className="surface-card" style={{ padding: '16px 20px', backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '14px' }}>
           <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>Chi tiết các khoản chuyển khoản</h2>
-          <select
+          <Select
+            label="Lọc theo đợt"
             value={selectedCampaignId}
             onChange={(e) => setSelectedCampaignId(e.target.value)}
-            style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px' }}
           >
             <option value="">Tất cả đợt quyên góp</option>
             {campaigns.map((c) => (
               <option key={c.id} value={c.id}>{c.title}</option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <div style={{ overflowX: 'auto' }}>

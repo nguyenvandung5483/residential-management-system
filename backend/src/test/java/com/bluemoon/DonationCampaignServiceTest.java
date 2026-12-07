@@ -62,10 +62,23 @@ class DonationCampaignServiceTest {
         DonationCampaign campaign = new DonationCampaign("DG2026TEST0002", "Campaign", "Purpose",
                 LocalDate.now().minusDays(2), LocalDate.now().plusDays(2), staffAccount);
         Household household = mock(Household.class);
+        when(household.isResiding()).thenReturn(true);
         when(campaigns.findLockedById(11L)).thenReturn(Optional.of(campaign));
         when(households.findByIdForUpdate(3L)).thenReturn(Optional.of(household));
         service.donate(staff, 11L, new DonationRequest(3L, 100L, null));
         service.donate(staff, 11L, new DonationRequest(3L, 200L, "second time"));
         verify(receipts, times(2)).createDonationReceipt(any());
+    }
+
+    @Test void rejectsMovedOutHouseholdBeforeCreatingReceipt() {
+        DonationCampaign campaign = new DonationCampaign("DG2026TEST0004", "Campaign", "Purpose",
+                LocalDate.now().minusDays(2), LocalDate.now().plusDays(2), staffAccount);
+        Household movedOut = mock(Household.class);
+        when(movedOut.isResiding()).thenReturn(false);
+        when(campaigns.findLockedById(13L)).thenReturn(Optional.of(campaign));
+        when(households.findByIdForUpdate(9L)).thenReturn(Optional.of(movedOut));
+        assertThatThrownBy(() -> service.donate(staff, 13L, new DonationRequest(9L, 150_000L, null)))
+                .isInstanceOf(BusinessException.class);
+        verifyNoInteractions(receipts);
     }
 }
