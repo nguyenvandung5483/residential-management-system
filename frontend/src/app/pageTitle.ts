@@ -17,6 +17,7 @@ export function pageTitle(pathname: string, dev = false): string {
     '/statistics': 'Thống kê',
     '/statistics/donations': 'Thống kê',
     '/statistics/fees': 'Thống kê',
+    '/statistics/residency': 'Thống kê',
     '/payment-reconciliation': 'Đối soát thanh toán',
     '/my-invoices': 'Hóa đơn của tôi',
     '/donations': 'Thống kê quyên góp',

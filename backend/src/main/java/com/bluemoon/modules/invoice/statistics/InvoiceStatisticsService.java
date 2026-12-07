@@ -31,4 +31,19 @@ public class InvoiceStatisticsService {
         }
         return new InvoiceStatisticsResponse(today,InvoiceStatisticsResponse.Totals.of(total,paid,unpaid,overdue,count,paidCount,unpaidCount,overdueCount),rows);
     }
+
+    @Transactional(readOnly = true)
+    public CashFlowReportResponse cashFlow(SessionUser actor, LocalDate fromDate, LocalDate toDate) {
+        guard.authorizeManagementRead(actor, "Không có quyền xem dòng tiền thu phí toàn chung cư");
+        ZoneId vn = ZoneId.of("Asia/Ho_Chi_Minh");
+        LocalDate today = LocalDate.now(vn);
+        LocalDate resolvedTo = toDate != null ? toDate : (fromDate != null && fromDate.isAfter(today) ? fromDate : today);
+        LocalDate resolvedFrom = fromDate != null ? fromDate : resolvedTo.withDayOfMonth(1);
+        if (resolvedFrom.isAfter(resolvedTo)) {
+            throw QueryUtils.invalid("toDate", "Đến ngày phải lớn hơn hoặc bằng từ ngày");
+        }
+        Instant paidFrom = resolvedFrom.atStartOfDay(vn).toInstant();
+        Instant paidToExclusive = resolvedTo.plusDays(1).atStartOfDay(vn).toInstant();
+        return repository.cashFlow(resolvedFrom, resolvedTo, paidFrom, paidToExclusive);
+    }
 }

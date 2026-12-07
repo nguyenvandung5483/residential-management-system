@@ -470,11 +470,11 @@ Xong khi: mọi khoản thu thành công có chứng từ tra cứu được và
 ### Phase 15 — Thống kê và dashboard
 
 - [x] **P15.01 — FE:** Có trang dashboard nền tảng; chưa có số liệu nghiệp vụ đầy đủ.
-- [ ] **P15.02 — BE/FE (Task 11 đã triển khai, chờ nghiệm thu):** Báo cáo kỳ hóa đơn phải thu/đã thu/chưa thu/quá hạn, số hóa đơn và tỷ lệ thu; API/UI riêng cho ADMIN/STAFF, phân biệt với dòng tiền paid_at; chưa đối chiếu Phase 12 hoặc nghiệm thu trình duyệt.
-- [ ] **P15.03 — BE/FE:** Đóng góp: tổng thực thu, số hộ DISTINCT, số giao dịch và theo đợt/thời gian.
-- [ ] **P15.04 — BE/FE:** Cư trú: căn trống/đang có hộ, hộ/người hiện tại, đăng ký hiệu lực và biến động theo thời gian.
-- [ ] **P15.05 — FE:** Dashboard theo vai trò; RESIDENT chỉ thấy thông tin thuộc phạm vi mình, không thấy thống kê toàn chung cư.
-- [ ] **P15.06 — QA:** Đối chiếu dữ liệu nguồn, tránh JOIN nhân đôi số tiền, không tính khoản đối soát chưa thành công thành đã thu.
+- [x] **P15.02 — BE/FE:** Báo cáo kỳ hóa đơn phải thu/đã thu/chưa thu/quá hạn, số hóa đơn và tỷ lệ thu; API/UI riêng cho ADMIN/STAFF, tách bạch dòng tiền thực thu theo `paid_at` (`GET /api/invoice-statistics/cash-flow`) và đối chiếu Phase 12/14.
+- [x] **P15.03 — BE/FE:** Đóng góp (`GET /api/reports/donations`, `/statistics/donations`): tổng thực thu, số hộ `DISTINCT`, số phiếu thu và chi tiết theo từng đợt/khoảng thời gian.
+- [x] **P15.04 — BE/FE:** Cư trú (`GET /api/reports/residency`, `/statistics/residency`): căn trống/đang có hộ, hộ/người hiện tại, đăng ký còn hiệu lực theo `asOfDate` và biến động theo khoảng thời gian.
+- [x] **P15.05 — FE:** Dashboard theo vai trò (`GET /api/dashboard`, `DashboardOverview` + `ResidentDashboard`); `RESIDENT` chỉ thấy thông tin thuộc phạm vi hộ/tài khoản mình, cách ly chủ hộ cũ và không thấy thống kê toàn chung cư.
+- [x] **P15.06 — QA:** Đối chiếu dữ liệu nguồn bằng `ReportsAndDashboardIntegrationTest`, không JOIN nhân đôi số tiền từ `invoice_items`/`payment_transactions`, không tính ngoại lệ đối soát vào doanh thu đã thu.
 
 Xong khi: số liệu truy vết được tới hóa đơn/phiếu/đăng ký nguồn, không tạo bảng tổng thống kê dư thừa.
 

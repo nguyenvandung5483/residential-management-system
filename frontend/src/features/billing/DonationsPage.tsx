@@ -1,162 +1,180 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Select } from '../../components/ui/Select';
-import { api } from '../../lib/api';
-import { loadAnnouncements, type CommunityAnnouncement } from '../dashboard/CommunityEventsSection';
-
-interface DonationTx {
-  id: string;
-  campaignId: string;
-  amount: number;
-  content: string;
-  transactionDate: string;
-  bankBrandName: string;
-}
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { api } from '../../lib/api'
+import { formatDate, formatMoney } from '../../lib/format'
+import { AppIcon } from '../../components/ui/AppIcon'
+import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { IconButton } from '../../components/ui/ActionButton'
+import { Input } from '../../components/ui/Input'
+import { Select } from '../../components/ui/Select'
+import { ListPageLayout, StatCardGroup, DataTableCard, FilterBar, RowActions } from '../../components/ui/ListPageLayout'
+import { StatCard } from '../../components/ui/StatCard'
+import { PageState } from '../../components/ui/PageState'
+import { Table } from '../../components/ui/Table'
+import type { DonationReportResponse } from '../reports/types'
+import '../reports/reports.css'
 
 export function DonationsPage() {
-  const [transactions, setTransactions] = useState<DonationTx[]>([]);
-  const [campaigns] = useState<CommunityAnnouncement[]>(() =>
-    loadAnnouncements().filter((x) => x.category === 'Quyên góp')
-  );
-  const [selectedCampaignId, setSelectedCampaignId] = useState<string>('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadDonations = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await api<DonationTx[]>('/donations');
-      setTransactions(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không tải được dữ liệu quyên góp');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const navigate = useNavigate()
+  const [fromInput, setFromInput] = useState('')
+  const [toInput, setToInput] = useState('')
+  const [statusInput, setStatusInput] = useState('')
+  const [applied, setApplied] = useState<{ fromDate: string; toDate: string; status: string }>({
+    fromDate: '',
+    toDate: '',
+    status: '',
+  })
+  const [data, setData] = useState<DonationReportResponse | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    void loadDonations();
-  }, [loadDonations]);
+    const controller = new AbortController()
+    setLoading(true)
+    setError('')
+    const query = new URLSearchParams()
+    if (applied.fromDate) query.set('fromDate', applied.fromDate)
+    if (applied.toDate) query.set('toDate', applied.toDate)
+    if (applied.status) query.set('status', applied.status)
+    api<DonationReportResponse>('/reports/donations' + (query.size ? '?' + query : ''), { signal: controller.signal })
+      .then(result => {
+        if (!controller.signal.aborted) setData(result)
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(cause instanceof Error ? cause.message : 'Không tải được thống kê đóng góp.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [applied, attempt])
 
-  const filteredTx = selectedCampaignId
-    ? transactions.filter((t) => t.campaignId === selectedCampaignId)
-    : transactions;
+  function submitFilter(event: React.FormEvent) {
+    event.preventDefault()
+    if (fromInput && toInput && fromInput > toInput) {
+      setError('Đến ngày phải lớn hơn hoặc bằng từ ngày.')
+      return
+    }
+    setApplied({ fromDate: fromInput, toDate: toInput, status: statusInput })
+  }
 
-  const totalAmount = filteredTx.reduce((sum, t) => sum + t.amount, 0);
-
-  const getCampaignTitle = (campaignId: string) => {
-    const found = campaigns.find((c) => c.id === campaignId);
-    return found ? found.title : `Đợt quyên góp #${campaignId}`;
-  };
+  function resetFilter() {
+    setFromInput('')
+    setToInput('')
+    setStatusInput('')
+    setApplied({ fromDate: '', toDate: '', status: '' })
+  }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+    <ListPageLayout className="reports-page">
+      <header className="reports-header-row">
         <div>
-          <h2 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: '#0f172a' }}>Thống kê quyên góp</h2>
-          <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#64748b' }}>
-            Theo dõi tổng số tiền và chi tiết từng giao dịch chuyển khoản ủng hộ qua ngân hàng.
-          </p>
+          <h2 className="statistics-section-heading">Thống kê đóng góp tự nguyện</h2>
+          <p className="ui-hint">Tổng thực thu, số hộ tham gia (không trùng lặp) và chi tiết theo từng đợt từ phiếu thu đóng góp.</p>
         </div>
-      </div>
+        <Link className="ui-button ui-button--secondary" to="/donation-campaigns">
+          <AppIcon name="contributions" /> Quản lý đợt đóng góp
+        </Link>
+      </header>
 
-      {error && (
-        <div style={{ padding: '12px 16px', borderRadius: '10px', backgroundColor: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', fontSize: '14px' }}>
-          {error}
+      <FilterBar onSubmit={submitFilter} className="panel reports-filter">
+        <Input type="date" label="Từ ngày" value={fromInput} onChange={e => setFromInput(e.target.value)} />
+        <Input type="date" label="Đến ngày" value={toInput} onChange={e => setToInput(e.target.value)} />
+        <Select label="Trạng thái đợt" value={statusInput} onChange={e => setStatusInput(e.target.value)}>
+          <option value="">Tất cả trạng thái</option>
+          <option value="OPEN">Đang mở</option>
+          <option value="CLOSED">Đã đóng</option>
+        </Select>
+        <div className="reports-filter-actions">
+          <Button type="submit" variant="primary"><AppIcon name="search" /> Áp dụng</Button>
+          <Button type="button" variant="secondary" onClick={resetFilter}><AppIcon name="clearFilters" /> Xóa lọc</Button>
         </div>
+      </FilterBar>
+
+      {loading ? (
+        <PageState kind="loading" title="Đang tải thống kê đóng góp…" />
+      ) : error ? (
+        <PageState kind="error" title="Không tải được thống kê đóng góp" description={error} onRetry={() => setAttempt(n => n + 1)} />
+      ) : data && (
+        <>
+          <StatCardGroup label="Tổng hợp đóng góp" className="reports-stat-cards">
+            <StatCard
+              label="Tổng thực thu"
+              value={formatMoney(data.totalAmount)}
+              description={data.fromDate || data.toDate ? `${data.fromDate ? formatDate(data.fromDate) : '…'} – ${data.toDate ? formatDate(data.toDate) : '…'}` : 'Toàn bộ thời gian'}
+              tone="success"
+              icon={<AppIcon name="contributions" />}
+              onClick={() => navigate('/receipts?receiptType=DONATION')}
+            />
+            <StatCard
+              label="Số hộ đã đóng góp"
+              value={data.distinctHouseholdCount.toLocaleString('vi-VN')}
+              description="Đếm không trùng theo hộ gia đình"
+              tone="primary"
+              icon={<AppIcon name="house" />}
+            />
+            <StatCard
+              label="Số lượt phiếu thu"
+              value={data.donationCount.toLocaleString('vi-VN')}
+              description="Phiếu thu loại đóng góp"
+              tone="primary"
+              icon={<AppIcon name="wallet" />}
+              onClick={() => navigate('/receipts?receiptType=DONATION')}
+            />
+            <StatCard
+              label="Số đợt đóng góp"
+              value={data.campaignCount.toLocaleString('vi-VN')}
+              description="Theo bộ lọc trạng thái hiện tại"
+              tone="neutral"
+              icon={<AppIcon name="calendar" />}
+              onClick={() => navigate('/donation-campaigns')}
+            />
+          </StatCardGroup>
+
+          <DataTableCard title="Tổng hợp theo đợt đóng góp" count={data.campaigns.length} countLabel="đợt đóng góp">
+            {data.campaigns.length === 0 ? (
+              <PageState kind="empty" title="Chưa có đợt đóng góp nào" description="Tạo đợt đóng góp mới tại mục Đóng góp tự nguyện để bắt đầu ghi nhận." />
+            ) : (
+              <Table
+                caption="Thống kê đóng góp từng đợt"
+                rows={data.campaigns}
+                rowKey={c => c.id}
+                columns={[
+                  { key: 'code', title: 'Mã đợt', render: c => c.code },
+                  { key: 'name', title: 'Tên đợt đóng góp', render: c => c.name },
+                  { key: 'window', title: 'Thời gian', render: c => `${formatDate(c.startsOn)} – ${formatDate(c.endsOn)}` },
+                  {
+                    key: 'status',
+                    title: 'Trạng thái',
+                    render: c => <Badge tone={c.status === 'OPEN' ? 'success' : 'neutral'}>{c.status === 'OPEN' ? 'Đang mở' : 'Đã đóng'}</Badge>,
+                  },
+                  { key: 'households', title: 'Số hộ', align: 'right', render: c => c.distinctHouseholdCount.toLocaleString('vi-VN') },
+                  { key: 'donations', title: 'Số phiếu', align: 'right', render: c => c.donationCount.toLocaleString('vi-VN') },
+                  { key: 'totalAmount', title: 'Thực thu', align: 'right', render: c => <strong className="reports-money">{formatMoney(c.totalAmount)}</strong> },
+                  {
+                    key: 'actions',
+                    title: 'Phiếu thu',
+                    render: c => (
+                      <RowActions>
+                        <IconButton
+                          action="view"
+                          label="Xem phiếu thu của đợt"
+                          tooltipLabel="Xem phiếu thu đóng góp của đợt này"
+                          to={`/receipts?receiptType=DONATION&donationCampaignId=${c.id}`}
+                        />
+                      </RowActions>
+                    ),
+                  },
+                ]}
+              />
+            )}
+          </DataTableCard>
+        </>
       )}
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
-        <div className="surface-card" style={{ padding: '18px', backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Tổng tiền nhận được</div>
-          <div style={{ marginTop: '6px', fontSize: '24px', fontWeight: 700, color: '#059669' }}>
-            {new Intl.NumberFormat('vi-VN').format(totalAmount)} đ
-          </div>
-        </div>
-        <div className="surface-card" style={{ padding: '18px', backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Số lượt chuyển khoản</div>
-          <div style={{ marginTop: '6px', fontSize: '24px', fontWeight: 700, color: '#1d4ed8' }}>{filteredTx.length}</div>
-        </div>
-        <div className="surface-card" style={{ padding: '18px', backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Số đợt quyên góp</div>
-          <div style={{ marginTop: '6px', fontSize: '24px', fontWeight: 700, color: '#0f172a' }}>{campaigns.length}</div>
-        </div>
-      </div>
-
-      {campaigns.length > 0 && (
-        <div className="surface-card" style={{ padding: '16px 20px', backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <h2 style={{ margin: '0 0 12px', fontSize: '16px', fontWeight: 600 }}>Tổng hợp theo từng đợt quyên góp</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '12px' }}>
-            {campaigns.map((c) => {
-              const list = transactions.filter((t) => t.campaignId === c.id);
-              const sum = list.reduce((s, t) => s + t.amount, 0);
-              return (
-                <div key={c.id} style={{ padding: '14px', borderRadius: '10px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }}>
-                  <div style={{ fontSize: '14px', fontWeight: 600, color: '#0f172a' }}>{c.title}</div>
-                  <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>Mã CK: UNG HO {c.id}</div>
-                  <div style={{ marginTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <strong style={{ color: '#059669', fontSize: '15px' }}>{new Intl.NumberFormat('vi-VN').format(sum)} đ</strong>
-                    <span style={{ fontSize: '12px', color: '#475569' }}>{list.length} lượt ủng hộ</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      <div className="surface-card" style={{ padding: '16px 20px', backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '14px' }}>
-          <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>Chi tiết các khoản chuyển khoản</h2>
-          <Select
-            label="Lọc theo đợt"
-            value={selectedCampaignId}
-            onChange={(e) => setSelectedCampaignId(e.target.value)}
-          >
-            <option value="">Tất cả đợt quyên góp</option>
-            {campaigns.map((c) => (
-              <option key={c.id} value={c.id}>{c.title}</option>
-            ))}
-          </Select>
-        </div>
-
-        <div style={{ overflowX: 'auto' }}>
-          <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#64748b', fontSize: '12px', textTransform: 'uppercase' }}>
-                <th style={{ padding: '10px 12px' }}>Mã GD</th>
-                <th style={{ padding: '10px 12px' }}>Đợt quyên góp</th>
-                <th style={{ padding: '10px 12px' }}>Nội dung CK</th>
-                <th style={{ padding: '10px 12px' }}>Thời gian</th>
-                <th style={{ padding: '10px 12px', textAlign: 'right' }}>Số tiền</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={5} style={{ padding: '24px', textAlign: 'center', color: '#64748b' }}>Đang tải...</td>
-                </tr>
-              ) : filteredTx.length === 0 ? (
-                <tr>
-                  <td colSpan={5} style={{ padding: '24px', textAlign: 'center', color: '#64748b' }}>Chưa ghi nhận giao dịch quyên góp nào.</td>
-                </tr>
-              ) : (
-                filteredTx.map((tx) => (
-                  <tr key={tx.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: '12px', fontFamily: 'monospace', fontSize: '12px', color: '#1d4ed8' }}>{tx.id}</td>
-                    <td style={{ padding: '12px', fontWeight: 500 }}>{getCampaignTitle(tx.campaignId)}</td>
-                    <td style={{ padding: '12px', color: '#475569' }}>{tx.content}</td>
-                    <td style={{ padding: '12px', color: '#64748b', fontSize: '13px' }}>{tx.transactionDate}</td>
-                    <td style={{ padding: '12px', textAlign: 'right', fontWeight: 600, color: '#059669' }}>
-                      +{new Intl.NumberFormat('vi-VN').format(tx.amount)} đ
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
+    </ListPageLayout>
+  )
 }
