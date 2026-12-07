@@ -185,7 +185,7 @@ export function NotificationBell() {
           </div>
 
           <Link
-            to={isResident ? '/my-invoices' : '/invoices'}
+            to="/notifications"
             onClick={() => setOpen(false)}
             style={{
               display: 'block',

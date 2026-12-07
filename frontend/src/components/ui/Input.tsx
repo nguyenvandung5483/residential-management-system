@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
 
-type Props = ComponentProps<'input'> & { label: string; error?: string; hint?: string; endAdornment?: ReactNode; fieldClassName?: string }
+type Props = ComponentProps<'input'> & { label: ReactNode; error?: string; hint?: string; endAdornment?: ReactNode; fieldClassName?: string }
 
 export function Input({ label, error, hint, endAdornment, fieldClassName = '', id, className = '', 'aria-describedby': describedBy, ...props }: Props) {
   const generatedId = useId()
