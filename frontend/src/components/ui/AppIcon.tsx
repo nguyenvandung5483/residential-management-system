@@ -1,7 +1,7 @@
 import { Eye, Pencil, ShieldCheck, LockKeyhole, LockKeyholeOpen, KeyRound, UserRoundPlus, UserRoundMinus,
   Trash2, CircleCheck, CircleX, History, Search, ListFilter, FilterX, RefreshCw, LogOut, Settings, CalendarDays, CalendarCog, CircleMinus,
   QrCode, Banknote, Receipt, Building2, Plus, Ellipsis, ArrowLeft, X, LayoutDashboard, House,
-  UsersRound, ClipboardList, ContactRound, UserRound, Wallet, HandHeart, ChartNoAxesColumn,
+  UsersRound, ClipboardList, ContactRound, UserRound, Wallet, HandHeart, ChartNoAxesColumn, Newspaper, ListTree, GitCompareArrows,
   ArrowRight, DoorOpen, ChevronDown, ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Menu, Check, EyeOff, Save, CirclePause, CirclePlay, Printer } from 'lucide-react'
 import type { LucideProps } from 'lucide-react'
 import './icons.css'
@@ -16,6 +16,7 @@ const icons = {
   back: ArrowLeft, close: X, dashboard: LayoutDashboard, house: House, people: UsersRound,
   requests: ClipboardList, registrations: ContactRound, profile: UserRound, wallet: Wallet,
   contributions: HandHeart, statistics: ChartNoAxesColumn, next: ArrowRight, vacant: DoorOpen,
+  news: Newspaper, feeTypes: ListTree, reconciliation: GitCompareArrows,
   chevronDown: ChevronDown, chevronLeft: ChevronLeft, chevronRight: ChevronRight, menu: Menu,
   sidebarCollapse: PanelLeftClose, sidebarExpand: PanelLeftOpen,
   check: Check, passwordShow: Eye, passwordHide: EyeOff, save: Save,

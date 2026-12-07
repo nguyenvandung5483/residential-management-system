@@ -7,6 +7,10 @@ spring:
     password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: 5
+      # DATETIME audit fields and Instant values must use the same UTC session.
+      connection-init-sql: "SET time_zone = '+00:00'"
+      data-source-properties:
+        connectionTimeZone: UTC
   jpa:
     open-in-view: false
     hibernate:

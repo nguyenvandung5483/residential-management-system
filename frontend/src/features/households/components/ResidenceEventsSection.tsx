@@ -16,6 +16,10 @@ import {
 import type { Gender, RegistrationType, ResidenceEvent } from '../../residents/types'
 
 const SNAPSHOT_LABELS: Record<string, string> = {
+  userId: 'Mã tài khoản',
+  username: 'Tên đăng nhập',
+  representative: 'Chủ hộ',
+  members: 'Thành viên',
   residentId: 'Mã nhân khẩu',
   householdId: 'Mã hộ',
   apartmentId: 'Mã căn hộ',
@@ -72,8 +76,22 @@ function formatSnapshotValue(key: string, value: unknown): string {
   if ((key.endsWith('Date') || key === 'birthDate') && typeof value === 'string') {
     return formatDate(value)
   }
-  if (typeof value === 'object') return JSON.stringify(value)
   return String(value)
+}
+
+function snapshotFields(value: unknown, key = '', prefix = ''): Array<[string, string]> {
+  const label = SNAPSHOT_LABELS[key] || key
+  const path = prefix && label ? `${prefix} — ${label}` : prefix || label
+  if (Array.isArray(value) && value.length) {
+    return value.flatMap((item, index) => snapshotFields(item, '', `${path} ${index + 1}`))
+  }
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const entries = Object.entries(value)
+    if (entries.length) {
+      return entries.flatMap(([childKey, childValue]) => snapshotFields(childValue, childKey, path))
+    }
+  }
+  return [[path, Array.isArray(value) ? 'Không có' : formatSnapshotValue(key, value)]]
 }
 
 function parseSnapshot(raw: string | null): { fields: Array<[string, string]> | null; rawText: string | null } {
@@ -81,10 +99,7 @@ function parseSnapshot(raw: string | null): { fields: Array<[string, string]> | 
   try {
     const parsed = JSON.parse(raw) as unknown
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      const entries = Object.entries(parsed as Record<string, unknown>).map<[string, string]>(([k, v]) => [
-        SNAPSHOT_LABELS[k] || k,
-        formatSnapshotValue(k, v),
-      ])
+      const entries = snapshotFields(parsed)
       return { fields: entries, rawText: null }
     }
   } catch {

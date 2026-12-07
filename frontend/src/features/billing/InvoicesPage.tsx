@@ -81,7 +81,7 @@ export function InvoicesPage() {
         <div>
           <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: '#0f172a' }}>Hóa đơn & Thanh toán QR</h1>
           <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#64748b' }}>
-            Phát hành hóa đơn theo đợt thu, theo dõi thanh toán VietQR và lịch sử gửi Gmail.
+            Phát hành hóa đơn theo đợt thu, theo dõi thanh toán chuyển khoản và lịch sử gửi Gmail.
           </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>

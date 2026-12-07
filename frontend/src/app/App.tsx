@@ -1,12 +1,11 @@
 import { IntegrationSettingsPage } from '../features/settings/IntegrationSettingsPage'
-import { AppIcon } from '../components/ui/AppIcon'
+import { IntroductionPage } from './IntroductionPage'
 import { pageTitle } from './pageTitle'
 import { StatisticsLayout, StatisticsRedirect } from '../features/invoice-statistics/StatisticsLayout'
-import { lazy, Suspense, useEffect, useState } from 'react'
-import { api } from '../lib/api'
+import { lazy, Suspense, useEffect } from 'react'
 import { LoginPage } from '../features/auth/pages/LoginPage'
 import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage'
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
+import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { useAuth } from '../features/auth/hooks/AuthProvider'
 import { OwnHouseholdPage } from '../features/households/pages/OwnHouseholdPage'
 import { MyRequestsPage } from '../features/residents/pages/MyRequestsPage'
@@ -41,12 +40,6 @@ const PaymentReconciliationPage = lazy(() => import('../features/invoice-statist
 const ReceiptsPage = lazy(() => import('../features/receipts/pages/ReceiptsPage').then(module => ({ default: module.ReceiptsPage })))
 const DonationCampaignsPage = lazy(() => import('../features/donations/DonationCampaignsPage').then(module => ({ default: module.DonationCampaignsPage })))
 
-type Health = {
-  status: string
-  application: string
-  database: string
-}
-
 export function App() {
   const location = useLocation()
   useEffect(() => {
@@ -57,7 +50,7 @@ export function App() {
     main?.focus({ preventScroll: true })
   }, [location.pathname])
   return <Routes>
-    <Route path="/" element={<FoundationPage />} />
+    <Route path="/" element={<IntroductionPage />} />
     <Route path="/403" element={<StatusRoute code={403} />} />
     <Route element={<GuestRoute />}><Route path="/login" element={<LoginPage />} /><Route path="/reset-password" element={<ResetPasswordPage />} /></Route>
     <Route element={<ProtectedRoute />}>
@@ -125,63 +118,6 @@ function ResidenceRequestsRoute() {
   if (params.get('action') === 'add-member') return <Navigate replace to="/my-household?action=add-member" />
   if (params.get('memberId')) return <Navigate replace to={`/my-household?editMemberId=${encodeURIComponent(params.get('memberId')!)}`} />
   return <Navigate replace to="/my-requests" />
-}
-
-function FoundationPage() {
-  const [data, setData] = useState<Health | null>(null)
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    setLoading(true)
-    setError('')
-    setData(null)
-    api<Health>('/health', { signal: controller.signal })
-      .then(result => { if (!controller.signal.aborted) setData(result) })
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          setError(cause instanceof Error ? cause.message : 'Không tải được dữ liệu.')
-        }
-      })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
-    return () => controller.abort()
-  }, [attempt])
-
-  return (
-    <main className="shell">
-      <header className="brand"><span className="brand-mark">B</span> BlueMoon <Link className="login-link" to="/login">Đăng nhập <AppIcon name="next" /></Link></header>
-      <section className="intro">
-        <p className="eyebrow">QUẢN LÝ CHUNG CƯ</p>
-        <h1>Một khởi đầu rõ ràng<br />cho ngôi nhà chung.</h1>
-        <p className="description">Nền tảng quản lý căn hộ, cư dân và các khoản thu của BlueMoon.</p>
-      </section>
-      <section className="panel" aria-labelledby="status-title" aria-busy={loading}>
-        <div className="panel-heading">
-          <div><p className="eyebrow">TRẠNG THÁI DỊCH VỤ</p><h2 id="status-title">Kết nối hệ thống</h2></div>
-          <span className={`status ${error ? 'status-error' : ''}`}>{loading ? 'Đang kiểm tra' : error ? 'Cần kiểm tra' : 'Đã kết nối'}</span>
-        </div>
-        {loading ? <p role="status">Đang đọc dữ liệu từ máy chủ…</p> : error ? (
-          <div className="error" role="alert">
-            <p>{error}</p>
-            <p className="muted">Dịch vụ đang chưa sẵn sàng. Bạn có thể thử kiểm tra kết nối lại.</p>
-            <button onClick={() => setAttempt(value => value + 1)}>Thử lại</button>
-          </div>
-        ) : data && (
-          <>
-            <div className="stats">
-              <article><span>Database</span><strong>{data.database}</strong><small>Đã đọc dữ liệu thực</small></article>
-              <article><span>Ứng dụng</span><strong>{data.application}</strong><small>Máy chủ đã phản hồi</small></article>
-              <article><span>Trạng thái</span><strong>{data.status}</strong><small>Kết nối database đã được kiểm tra</small></article>
-            </div>
-            <p className="footnote">Hệ thống đã sẵn sàng. Đăng nhập để sử dụng các chức năng quản lý.</p>
-          </>
-        )}
-      </section>
-      <footer>BlueMoon</footer>
-    </main>
-  )
 }
 
 function InvoiceRedirect() {

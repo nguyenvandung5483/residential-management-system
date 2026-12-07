@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
 import { api } from '../../lib/api';
 import { loadAnnouncements, type CommunityAnnouncement } from '../dashboard/CommunityEventsSection';
 
@@ -55,13 +54,9 @@ export function DonationsPage() {
         <div>
           <h2 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: '#0f172a' }}>Thống kê quyên góp</h2>
           <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#64748b' }}>
-            Theo dõi tổng số tiền và chi tiết từng giao dịch chuyển khoản ủng hộ qua VietQR / SePay.
+            Theo dõi tổng số tiền và chi tiết từng giao dịch chuyển khoản ủng hộ qua ngân hàng.
           </p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={() => void loadDonations()} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-          <RefreshCw size={15} />
-          Làm mới
-        </button>
       </div>
 
       {error && (

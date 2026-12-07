@@ -3,9 +3,11 @@ import { LoginForm } from '../components/LoginForm'
 import { useAuth } from '../hooks/AuthProvider'
 import { Link } from 'react-router'
 import { api } from '../../../lib/api'
+import { AppIcon } from '../../../components/ui/AppIcon'
 
 export function LoginPage() {
   const { login, sessionNotice } = useAuth()
+  const [forgotPassword, setForgotPassword] = useState(false)
   return (
     <main className="login-shell">
       <section className="login-intro" aria-labelledby="welcome-title">
@@ -19,18 +21,19 @@ export function LoginPage() {
       </section>
       <section className="login-card" aria-labelledby="login-title">
         <p className="eyebrow">CỔNG NỘI BỘ BLUEMOON</p>
-        <h2 id="login-title">Đăng nhập</h2>
-        <p className="description">Nhập thông tin tài khoản để tiếp tục.</p>
-        {sessionNotice && <p className="profile-success" role="status">{sessionNotice}</p>}
-        <LoginForm onSubmit={login} />
-        <ForgotPasswordBox />
+        <h2 id="login-title">{forgotPassword ? 'Quên mật khẩu?' : 'Đăng nhập'}</h2>
+        <p className="description">{forgotPassword ? 'Nhập email đã liên kết với tài khoản để nhận hướng dẫn đặt lại mật khẩu.' : 'Nhập thông tin tài khoản để tiếp tục.'}</p>
+        {forgotPassword ? <ForgotPasswordBox onBack={() => setForgotPassword(false)} /> : <>
+          {sessionNotice && <p className="profile-success" role="status">{sessionNotice}</p>}
+          <LoginForm onSubmit={login} />
+          <div className="forgot-password-entry"><button className="forgot-password-link" type="button" onClick={() => setForgotPassword(true)}>Quên mật khẩu?</button></div>
+        </>}
       </section>
     </main>
   )
 }
 
-function ForgotPasswordBox() {
-  const [open, setOpen] = useState(false)
+function ForgotPasswordBox({ onBack }: { onBack: () => void }) {
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
@@ -38,10 +41,11 @@ function ForgotPasswordBox() {
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault()
+    if (busy) return
     setError('')
     setBusy(true)
     try {
-      await api('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) })
+      await api('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email: email.trim() }) })
       setSent(true)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không gửi được yêu cầu')
@@ -51,28 +55,21 @@ function ForgotPasswordBox() {
   }
 
   return (
-    <div style={{ marginTop: '14px', textAlign: 'center' }}>
-      <button type="button" onClick={() => { setOpen((p) => !p); setSent(false); setError('') }} style={{ background: 'none', border: 'none', color: '#2563eb', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}>
-        {open ? 'Đóng quên mật khẩu' : 'Quên mật khẩu?'}
-      </button>
-      {open && (
-        <form onSubmit={handleSend} style={{ marginTop: '10px', padding: '12px', borderRadius: '10px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {sent ? (
-            <p style={{ margin: 0, fontSize: '13px', color: '#059669' }}>
-              Nếu email tồn tại trong hệ thống, liên kết đặt lại mật khẩu đã được gửi về Gmail của bạn!
-            </p>
-          ) : (
-            <>
-              <label style={{ fontSize: '12px', fontWeight: 500, color: '#334155' }}>Nhập Gmail tài khoản của bạn:</label>
-              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="example@gmail.com" style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }} />
-              {error && <span style={{ fontSize: '12px', color: '#dc2626' }}>{error}</span>}
-              <button type="submit" className="btn btn-primary" disabled={busy} style={{ fontSize: '13px', padding: '7px 12px' }}>
-                {busy ? 'Đang gửi...' : 'Gửi link đặt lại mật khẩu'}
-              </button>
-            </>
-          )}
-        </form>
-      )}
+    <div className="forgot-password-content">
+      {sent ? <div className="forgot-password-success" role="status">
+        <AppIcon name="approve" />
+        <h3>Kiểm tra hộp thư của bạn</h3>
+        <p>Nếu email khớp với tài khoản trong hệ thống, bạn sẽ nhận được liên kết đặt lại mật khẩu.</p>
+        <p>Hãy kiểm tra cả thư mục thư rác nếu chưa thấy email.</p>
+      </div> : <form className="login-form" onSubmit={handleSend} aria-busy={busy}>
+        <div className="login-field">
+          <label htmlFor="forgot-password-email">Email tài khoản</label>
+          <input id="forgot-password-email" type="email" autoComplete="email" autoFocus required maxLength={254} disabled={busy} value={email} onChange={event => { setEmail(event.target.value); setError('') }} placeholder="Nhập email của bạn" />
+        </div>
+        {error && <p className="login-error" role="alert">{error}</p>}
+        <button type="submit" className="login-submit" disabled={busy}>{busy ? 'Đang gửi yêu cầu…' : 'Gửi liên kết đặt lại mật khẩu'}</button>
+      </form>}
+      <button className="forgot-password-link forgot-password-back" type="button" disabled={busy} onClick={onBack}><AppIcon name="back" /> Quay lại đăng nhập</button>
     </div>
   )
 }
