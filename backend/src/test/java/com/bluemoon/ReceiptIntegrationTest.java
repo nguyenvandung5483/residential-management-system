@@ -1,14 +1,17 @@
 package com.bluemoon;
 
 import com.bluemoon.common.exception.BusinessException;
+import com.bluemoon.modules.receipt.dto.CompleteInvoicePaymentCommand;
 import com.bluemoon.modules.receipt.dto.CreateDonationReceiptCommand;
 import com.bluemoon.modules.receipt.dto.CreateInvoiceReceiptCommand;
 import com.bluemoon.modules.receipt.dto.ReceiptItemSnapshot;
 import com.bluemoon.modules.receipt.dto.ReceiptResponse;
 import com.bluemoon.modules.receipt.entity.PaymentMethod;
+import com.bluemoon.modules.receipt.service.PaymentCompletionService;
 import com.bluemoon.modules.receipt.service.ReceiptService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -19,6 +22,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +38,8 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -54,17 +60,21 @@ class ReceiptIntegrationTest {
             new AtomicLong((System.currentTimeMillis() % 7_000_000_000L) + 2_000_000_000L);
     private static final AtomicLong SOURCE_SEQ =
             new AtomicLong((System.currentTimeMillis() % 1_000_000L) + 700_000L);
+    private static final AtomicInteger PERIOD_OFFSET = new AtomicInteger(0);
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
     @Autowired JdbcTemplate jdbc;
     @Autowired ReceiptService receiptService;
+    @Autowired PaymentCompletionService paymentCompletionService;
+    @Autowired PlatformTransactionManager transactionManager;
 
     String prefix;
     MockHttpSession admin;
     MockHttpSession staff;
     Long adminId;
     Long staffId;
+    Long serviceFeeTypeId;
 
     @BeforeEach
     void setup() throws Exception {
@@ -73,11 +83,23 @@ class ReceiptIntegrationTest {
         staff = login("test_staff", "Staff-Test-Only-2026");
         adminId = jdbc.queryForObject("select id from users where username='test_admin'", Long.class);
         staffId = jdbc.queryForObject("select id from users where username='test_staff'", Long.class);
+        List<Long> existingTypes = jdbc.queryForList("select id from fee_types where code='SERVICE'", Long.class);
+        if (existingTypes.isEmpty()) {
+            jdbc.update("insert into fee_types(code,name) values('SERVICE', ?)", prefix + " Service");
+            serviceFeeTypeId = jdbc.queryForObject("select id from fee_types where name=?", Long.class, prefix + " Service");
+        } else {
+            serviceFeeTypeId = existingTypes.get(0);
+        }
     }
 
     @AfterEach
     void cleanup() {
         jdbc.update("delete r from receipts r join apartments a on a.id=r.apartment_id where a.code like ?", prefix + "%");
+        jdbc.update("delete from donation_campaigns where code like ?", prefix + "%");
+        jdbc.update("delete ii from invoice_items ii join invoices i on i.id=ii.invoice_id join apartments a on a.id=i.apartment_id where a.code like ?", prefix + "%");
+        jdbc.update("delete i from invoices i join apartments a on a.id=i.apartment_id where a.code like ?", prefix + "%");
+        jdbc.update("delete from fee_periods where name like ?", prefix + "%");
+        jdbc.update("delete from fee_types where name like ?", prefix + "%");
         jdbc.update("delete rr from residence_registrations rr join households h on rr.household_id=h.id join apartments a on a.id=h.apartment_id where a.code like ?", prefix + "%");
         jdbc.update("delete e from residence_events e join households h on e.household_id=h.id join apartments a on a.id=h.apartment_id where a.code like ?", prefix + "%");
         jdbc.update("delete e from residence_events e join apartments a on a.id=e.apartment_id where a.code like ?", prefix + "%");
@@ -88,8 +110,69 @@ class ReceiptIntegrationTest {
         jdbc.update("delete from users where username like ?", prefix + "%");
     }
 
+    Long createInvoiceForReceipt(
+            Long apartmentId, Long householdId, Long responsibleUserId, String aptCode, String payerName, long totalAmount) {
+        int offset = PERIOD_OFFSET.incrementAndGet();
+        int year = 2080 + (offset / 12);
+        int month = (offset % 12) + 1;
+        String periodName = prefix + " Period " + offset;
+        jdbc.update(
+                "insert into fee_periods(year,month,name,created_by,due_date,expected_end_date) values(?,?,?,?,?,?)",
+                year, month, periodName, adminId, LocalDate.of(year, month, 15), LocalDate.of(year, month, 28));
+        Long feePeriodId = jdbc.queryForObject("select id from fee_periods where name=?", Long.class, periodName);
+        String invoiceNo = "INV-" + prefix + "-" + offset;
+        jdbc.update(
+                "insert into invoices(invoice_no,apartment_id,household_id,fee_period_id,responsible_user_id,apartment_code_snapshot,apartment_area_snapshot,payer_name_snapshot,total_amount,issued_by,issued_at) values(?,?,?,?,?,?,80.00,?,?,?,UTC_TIMESTAMP(6))",
+                invoiceNo, apartmentId, householdId, feePeriodId, responsibleUserId, aptCode, payerName, totalAmount, adminId);
+        Long invoiceId = jdbc.queryForObject("select id from invoices where invoice_no=?", Long.class, invoiceNo);
+        long unitPrice = totalAmount / 80L;
+        jdbc.update(
+                "insert into invoice_items(invoice_id,fee_type_id,fee_name_snapshot,unit_snapshot,area_snapshot,unit_price_snapshot,amount) values(?,?,'Phí dịch vụ','VND/M2/MONTH',80.00,?,?)",
+                invoiceId, serviceFeeTypeId, BigDecimal.valueOf(unitPrice), BigDecimal.valueOf(totalAmount));
+        return invoiceId;
+    }
+
+    Long createDonationCampaignForReceipt(String suffix) {
+        String code = (prefix + suffix).substring(0, Math.min(32, (prefix + suffix).length()));
+        LocalDate today = LocalDate.now(VN_ZONE);
+        jdbc.update(
+                "insert into donation_campaigns(code,name,purpose,starts_on,ends_on,status,created_by) values(?,?,?,?,?,'OPEN',?)",
+                code, "Đợt đóng góp " + suffix, "Mục đích kiểm thử " + suffix,
+                today.minusDays(5), today.plusDays(15), adminId);
+        return jdbc.queryForObject("select id from donation_campaigns where code=?", Long.class, code);
+    }
+
     String nextIdentity() {
         return String.format("08%010d", IDENTITY_SEQ.incrementAndGet() % 10_000_000_000L);
+    }
+
+    void seedInvoice(Long invoiceId, Long householdId, Long apartmentId, Long payerUserId, long amount) {
+        long periodId = 5_000_000_000_000L + invoiceId;
+        int year = 9000;
+        int month = 1;
+        while (jdbc.queryForObject("select count(*) from fee_periods where year=? and month=?", Integer.class, year, month) > 0) {
+            month++;
+            if (month > 12) { month = 1; year--; }
+        }
+        jdbc.update("""
+                insert into fee_periods(id,year,month,name,created_by,due_date,expected_end_date)
+                values(?,?,?,?,?,'2099-01-20','2099-01-31')
+                """, periodId, year, month, prefix + "TEST-RECEIPT-PERIOD-" + invoiceId, staffId);
+        var apartment = jdbc.queryForMap("select code,area from apartments where id=?", apartmentId);
+        jdbc.update("""
+                insert into invoices(id,invoice_no,apartment_id,household_id,fee_period_id,responsible_user_id,
+                    apartment_code_snapshot,apartment_area_snapshot,payer_name_snapshot,total_amount,status,
+                    issued_by,issued_at)
+                values(?,?,?,?,?,?,?,?,?,?,'UNPAID',?,UTC_TIMESTAMP(6))
+                """, invoiceId, prefix + "INV" + invoiceId, apartmentId, householdId, periodId, payerUserId,
+                apartment.get("code"), apartment.get("area"), "Test receipt payer", amount, staffId);
+    }
+
+    void seedDonationCampaign(Long campaignId) {
+        jdbc.update("""
+                insert into donation_campaigns(id,code,name,purpose,starts_on,ends_on,created_by)
+                values(?,?,?,'Receipt integration test','2026-01-01','9999-12-31',?)
+                """, campaignId, prefix + "DC" + campaignId, "Test donation campaign", adminId);
     }
 
     MockHttpSession login(String username, String password) throws Exception {
@@ -130,7 +213,7 @@ class ReceiptIntegrationTest {
                         "gender", "MALE",
                         "phone", "0900111222",
                         "identityNumber", nextIdentity()),
-                "account", Map.of("username", prefix + usernameSuffix, "password", "secret123", "email", "head@example.test"),
+                "account", Map.of("username", prefix + usernameSuffix, "password", "secret123", "email", prefix + usernameSuffix + "@example.test"),
                 "members", List.of(Map.of(
                         "fullName", "Thành viên " + suffix,
                         "birthDate", "1992-09-20",
@@ -149,7 +232,7 @@ class ReceiptIntegrationTest {
         Long apartmentId = h.path("apartment").path("id").asLong();
         Long payerUserId = jdbc.queryForObject("select user_id from households where id=?", Long.class, householdId);
 
-        Long invoiceId1 = SOURCE_SEQ.incrementAndGet();
+        Long invoiceId1 = createInvoiceForReceipt(apartmentId, householdId, payerUserId, prefix + "INV", "Chủ hộ INV", 960000L);
         List<ReceiptItemSnapshot> items = List.of(
                 new ReceiptItemSnapshot("Phí dịch vụ", "m²", "80", 7000L, 560000L),
                 new ReceiptItemSnapshot("Phí quản lý", "m²", "80", 5000L, 400000L));
@@ -165,11 +248,15 @@ class ReceiptIntegrationTest {
                 .isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> receiptService.createInvoiceReceipt(new CreateInvoiceReceiptCommand(
                 invoiceId1, householdId, apartmentId, payerUserId, null, null,
-                "Hóa đơn T12", items, 960000L, PaymentMethod.QR, null, "QR_PENDING_REVIEW", null, null)))
+                "Hóa đơn T12", items, 960000L, PaymentMethod.QR, null, "VIETQR_MB", null, null)))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> receiptService.createInvoiceReceipt(new CreateInvoiceReceiptCommand(
+                invoiceId1, householdId, apartmentId, payerUserId, null, null,
+                "Hóa đơn T12", items, 960000L, PaymentMethod.CASH, staffId, "CASH_PENDING", null, null)))
                 .isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> receiptService.createInvoiceReceipt(new CreateInvoiceReceiptCommand(
                 invoiceId1, householdId, apartmentId, adminId, null, null,
-                "Hóa đơn T12", items, 960000L, PaymentMethod.QR, null, "VIETQR_BANK", null, null)))
+                "Hóa đơn T12", items, 960000L, PaymentMethod.CASH, staffId, "CASH_COUNTER", null, null)))
                 .isInstanceOf(BusinessException.class);
 
         Instant paidAtCash = Instant.parse("2026-12-01T03:00:00Z");
@@ -203,16 +290,29 @@ class ReceiptIntegrationTest {
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> assertThat(((BusinessException) ex).code()).isEqualTo("RECEIPT_ALREADY_EXISTS"));
 
-        // QR invoice receipt works cleanly without confirmedByUserId
-        Long invoiceIdQr = SOURCE_SEQ.incrementAndGet();
-        ReceiptResponse qrReceipt = receiptService.createInvoiceReceipt(new CreateInvoiceReceiptCommand(
-                invoiceIdQr, householdId, apartmentId, payerUserId, null, null,
-                "Hóa đơn QR T12", items, 960000L, PaymentMethod.QR, null, "VIETQR_MB", Instant.parse("2026-12-02T17:30:00Z"), null));
+        // QR receipts cannot be created directly without verified bank transaction
+        Long unverifiedQrInvId = createInvoiceForReceipt(apartmentId, householdId, payerUserId, prefix + "INV", "Chủ hộ INV", 960000L);
+        assertThatThrownBy(() -> receiptService.createInvoiceReceipt(new CreateInvoiceReceiptCommand(
+                unverifiedQrInvId, householdId, apartmentId, payerUserId, null, null,
+                "Hóa đơn QR T12", items, 960000L, PaymentMethod.QR, null, "VIETQR_MB", Instant.parse("2026-12-02T17:30:00Z"), null)))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).code()).isEqualTo("VALIDATION_ERROR"));
+
+        // QR invoice receipt settles atomically via PaymentCompletionService without confirmedByUserId
+        Long invoiceIdQr = unverifiedQrInvId;
+        var qrCompleted = new TransactionTemplate(transactionManager).execute(status ->
+                paymentCompletionService.complete(new CompleteInvoicePaymentCommand(
+                        invoiceIdQr, BigDecimal.valueOf(960000L), PaymentMethod.QR,
+                        "req-qr-" + prefix, "VIETQR_MB", "TXN-" + prefix + "-1",
+                        "Chủ hộ INV", Instant.parse("2026-12-02T17:30:00Z"), null), null));
+        ReceiptResponse qrReceipt = receiptService.detail(
+                new com.bluemoon.security.SessionUser(adminId, "test_admin", "Admin", com.bluemoon.modules.user.entity.Role.ADMIN, 0L),
+                qrCompleted.receiptId());
         assertThat(qrReceipt.confirmedById()).isNull();
         assertThat(qrReceipt.paymentChannel()).isEqualTo("VIETQR_MB");
 
         // Concurrent duplicate invoice receipts -> 1 created, 1 rejected with RECEIPT_ALREADY_EXISTS
-        Long raceInvoiceId = SOURCE_SEQ.incrementAndGet();
+        Long raceInvoiceId = createInvoiceForReceipt(apartmentId, householdId, payerUserId, prefix + "INV", "Chủ hộ INV", 500000L);
         var barrier = new CyclicBarrier(2);
         var pool = Executors.newFixedThreadPool(2);
         try {
@@ -242,7 +342,7 @@ class ReceiptIntegrationTest {
     void donationReceiptSupportsCashMultipleDonationsAndMovedOutFallback() throws Exception {
         var h = intakeHousehold("DON", "UDON");
         Long householdId = h.path("id").asLong();
-        Long campaignId = SOURCE_SEQ.incrementAndGet();
+        Long campaignId = createDonationCampaignForReceipt("DONC");
 
         // Voluntary donation rejects QR
         assertThatThrownBy(() -> receiptService.createDonationReceipt(new CreateDonationReceiptCommand(
@@ -290,20 +390,24 @@ class ReceiptIntegrationTest {
         Long h2AptId = h2.path("apartment").path("id").asLong();
         Long h2UserId = jdbc.queryForObject("select user_id from households where id=?", Long.class, h2Id);
 
-        Long campaignId = SOURCE_SEQ.incrementAndGet();
+        Long campaignId = createDonationCampaignForReceipt("ISOC");
+        Long h1CashInvId = createInvoiceForReceipt(h1AptId, h1Id, h1UserId, prefix + "ISO1", "Chủ hộ ISO1", 400000L);
         ReceiptResponse r1 = receiptService.createInvoiceReceipt(new CreateInvoiceReceiptCommand(
-                SOURCE_SEQ.incrementAndGet(), h1Id, h1AptId, h1UserId, null, null,
+                h1CashInvId, h1Id, h1AptId, h1UserId, null, null,
                 "Phí căn hộ H1 tháng 12",
                 List.of(new ReceiptItemSnapshot("Phí dịch vụ", "m²", "80", 5000L, 400000L)),
                 400000L, PaymentMethod.CASH, staffId, "CASH_COUNTER",
                 Instant.parse("2026-12-01T02:00:00Z"), "Tiền mặt H1"));
 
-        ReceiptResponse r2 = receiptService.createInvoiceReceipt(new CreateInvoiceReceiptCommand(
-                SOURCE_SEQ.incrementAndGet(), h1Id, h1AptId, h1UserId, null, null,
-                "Phí căn hộ H1 qua VNPay QR",
-                List.of(new ReceiptItemSnapshot("Phí quản lý", "m²", "80", 6000L, 480000L)),
-                480000L, PaymentMethod.QR, null, "VIETQR_BANK",
-                Instant.parse("2026-12-02T17:30:00Z"), "VN 00:30 ngày 03/12"));
+        Long h1QrInvId = createInvoiceForReceipt(h1AptId, h1Id, h1UserId, prefix + "ISO1", "Chủ hộ ISO1", 480000L);
+        var r2Completed = new TransactionTemplate(transactionManager).execute(status ->
+                paymentCompletionService.complete(new CompleteInvoicePaymentCommand(
+                        h1QrInvId, BigDecimal.valueOf(480000L), PaymentMethod.QR,
+                        "req-iso-qr-" + prefix, "VIETQR_BANK", "TXN-" + prefix + "-2",
+                        "Chủ hộ ISO1", Instant.parse("2026-12-02T17:30:00Z"), "VN 00:30 ngày 03/12"), null));
+        ReceiptResponse r2 = receiptService.detail(
+                new com.bluemoon.security.SessionUser(adminId, "test_admin", "Admin", com.bluemoon.modules.user.entity.Role.ADMIN, 0L),
+                r2Completed.receiptId());
 
         ReceiptResponse r3 = receiptService.createDonationReceipt(new CreateDonationReceiptCommand(
                 campaignId, h2Id, "Quỹ khuyến học chung cư", List.of(), 250000L,
@@ -358,7 +462,7 @@ class ReceiptIntegrationTest {
                 "previousHeadRelationship", "Chồng",
                 "effectiveDate", LocalDate.now(VN_ZONE).toString(),
                 "reason", "Đổi chủ hộ bàn giao nghĩa vụ",
-                "account", Map.of("username", newHeadUsername, "password", "newpass123", "email", "newhead@example.test")))
+                "account", Map.of("username", newHeadUsername, "password", "newpass123", "email", prefix + "newhead@example.test")))
                 .andExpect(status().isOk());
 
         var newHeadSession = login(newHeadUsername, "newpass123");
@@ -393,7 +497,7 @@ class ReceiptIntegrationTest {
                         "gender", "MALE",
                         "phone", "0900333444",
                         "identityNumber", nextIdentity()),
-                "account", Map.of("username", prefix + "H2NEXT", "password", "secret123", "email", "next@example.test"),
+                "account", Map.of("username", prefix + "H2NEXT", "password", "secret123", "email", prefix + "next@example.test"),
                 "members", List.of()))
                 .andExpect(status().isCreated());
         var h2NextSession = login(prefix + "H2NEXT", "secret123");

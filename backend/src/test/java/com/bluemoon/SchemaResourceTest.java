@@ -9,8 +9,8 @@ class SchemaResourceTest {
     @Test void canonicalDatabaseSqlIsPackagedUnchangedUnderItsStableFlywayName() throws Exception {
         Path source = Path.of("../database/database.sql");
         assertThat(source).isRegularFile();
-        assertThat(Path.of("../database/B30__database.sql")).doesNotExist();
-        try (var packaged = getClass().getResourceAsStream("/db/migration/B30__database.sql")) {
+        assertThat(Path.of("../database/B32__database.sql")).doesNotExist();
+        try (var packaged = getClass().getResourceAsStream("/db/migration/B32__database.sql")) {
             assertThat(packaged).isNotNull();
             assertThat(packaged.readAllBytes()).isEqualTo(Files.readAllBytes(source));
         }

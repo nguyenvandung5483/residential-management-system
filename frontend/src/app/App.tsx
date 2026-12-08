@@ -40,6 +40,7 @@ const InvoiceStatisticsPage = lazy(() => import('../features/invoice-statistics/
 const PaymentReconciliationPage = lazy(() => import('../features/invoice-statistics/PaymentReconciliationPage').then(module => ({ default: module.PaymentReconciliationPage })))
 const ReceiptsPage = lazy(() => import('../features/receipts/pages/ReceiptsPage').then(module => ({ default: module.ReceiptsPage })))
 const DonationCampaignsPage = lazy(() => import('../features/donations/DonationCampaignsPage').then(module => ({ default: module.DonationCampaignsPage })))
+const ResidencyStatisticsPage = lazy(() => import('../features/reports/ResidencyStatisticsPage').then(module => ({ default: module.ResidencyStatisticsPage })))
 
 export function App() {
   const location = useLocation()
@@ -86,6 +87,7 @@ export function App() {
             <Route index element={<StatisticsRedirect section="donations" />} />
             <Route path="donations" element={<DonationsPage />} />
             <Route path="fees" element={<InvoiceStatisticsPage />} />
+            <Route path="residency" element={<ResidencyStatisticsPage />} />
           </Route>
           <Route path="/invoice-statistics" element={<StatisticsRedirect section="fees" />} />
           <Route path="/payment-reconciliation" element={<Suspense fallback={<PageState kind="loading" title="Đang tải đối soát…" />}><PaymentReconciliationPage /></Suspense>} />

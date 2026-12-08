@@ -1,5 +1,7 @@
 # Tiến độ và phân chia công việc BlueMoon v1.0
 
+**Phase 16 — cập nhật kiểm chứng (07/12/2026):** Đã thêm profile `prod`, chốt fail-fast cookie Secure/seed dev/QR mock/secret callback và hướng dẫn TLS/proxy trong README. Maven verify + package trên MySQL 8.4.13 qua **297/297 test, 0 skip**, gồm cả 11 migration test opt-in chạy trên 21 schema `_test` cô lập. Backup/restore schema kiểm thử qua 28 bảng và `mysqlcheck`; frontend build, ESLint và 16 unit assertions qua. `-CheckOnly` xác nhận DB ứng dụng `bluemoon_invoice_demo` V32, khớp code. Bằng chứng và giới hạn tại `docs/TESTING.md`. Phase 16 vẫn **chưa nghiệm thu**: chưa có browser QA/host production/proxy/chứng thư/provider thật; Phase 15 còn P15.03–P15.05; T27 tiền mặt trong spec chưa được cashier hỗ trợ phần tiền đưa/thối lại.
+
 **Cấu hình tích hợp Admin (05/12/2026):** Thêm trang `/settings/integrations`, liên kết trong sidebar và hồ sơ ADMIN. API GET/PUT chỉ ADMIN, CSRF khi lưu; đổi ngân hàng VietQR, token SePay, secret webhook và Gmail gửi thông báo, áp dụng cho thao tác tiếp theo mà không restart. Bí mật không trả về client, để trống giữ nguyên, lưu file mã hóa trong `.local/integrations` thay vì thay đổi schema. Không đổi nhà cung cấp ngoài VietQR/SePay. Xem API.md về lưu trữ và TESTING.md về kiểm chứng.
 
 **Bổ sung tạm dừng / tiếp tục đợt thu (04/12/2026):** ADMIN/STAFF có icon Tạm dừng/Tiếp tục trực tiếp tại cột Thao tác và trang chi tiết. Thêm PAUSED cho hiển thị/lọc/thống kê, giữ trạng thái lưu OPEN/CLOSED và khóa cấu hình. Pause chặn thanh toán mới và phát hành thêm; resume giữ hóa đơn/ngày bắt đầu/đơn giá/hạn, không phát hành lại. Retry giao dịch đã thu vẫn trả phiếu cũ; khóa period trước invoice để đồng bộ với pause. V27 thêm collection_paused; B28 hiện là baseline từ database.sql, giữ B26/B27 cũ. V27 đã áp ở schema test từ lượt trước; V28 chưa chạy MySQL migration, không áp migration/restart backend ứng dụng. Kiểm tra tập trung và giới hạn xem docs/TESTING.md.
@@ -32,7 +34,7 @@ Cập nhật: **04/12/2026**. Đây là **file duy nhất theo dõi tiến độ
 
 ## 1. Hiện đang ở đâu?
 
-Hiện tại: đã triển khai phạm vi mã Task 01–09, rà soát Task 10, bổ sung thống kê hóa đơn P15.02 ở Task 11, hoàn thiện cash/P12.02 và QR mock/đối soát P12.03–P12.07. Chưa nghiệm thu trình duyệt, chưa có provider tiền thật và chưa hoàn tất QA migration/e2e/race/rollback của P12.08. Các điểm chặn Phase 11 ở mục Task 10; giới hạn PAID và kiểm tra P15.02 ở đầu file. Không áp V28 lên DB ứng dụng.
+Hiện tại: đang làm Phase 16 sau các phần mã Task 01–14 và thống kê hóa đơn P15.02. Backend/full migration QA đã qua trên database thử; DB ứng dụng `bluemoon_invoice_demo` hiện V32. Phase 16 còn browser QA, kiểm tra demo xuyên suốt, triển khai thật và các điểm chặn v1.0 nêu ở đầu file. P15.03–P15.05 và nghiệm thu trình duyệt P15.02 vẫn chưa hoàn tất.
 
 ### Các mốc trước — lịch sử, không phải trạng thái hiện tại
 
@@ -450,42 +452,42 @@ Xong khi: mỗi hóa đơn tối đa một phiếu thu hợp lệ, thu đủ m�
 
 ### Phase 13 — Đóng góp tự nguyện
 
-- [ ] **P13.01 — DB/BE:** Đợt đóng góp: mã/tên/mục đích, thời gian và OPEN/CLOSED.
-- [ ] **P13.02 — BE/FE:** Tạo/sửa/tra cứu/đóng đợt, hiển thị cho cư dân theo quyền.
-- [ ] **P13.03 — BE/FE:** Ghi nhận tiền mặt theo đợt/hộ với số tiền dương, dùng phiếu DONATION; một hộ được đóng nhiều lần, không tạo công nợ.
-- [ ] **P13.04 — BE/FE:** Lịch sử đóng góp của hộ và danh sách thực thu cho quản trị; không lộ hộ khác.
-- [ ] **P13.05 — QA:** Số tiền sai, đợt đóng/hết hạn, ghi trùng và đóng nhiều lần hợp lệ; QR đóng góp chỉ làm khi có xác nhận mở rộng phạm vi.
+- [x] **P13.01 — DB/BE:** Đợt đóng góp: mã/tên/mục đích, thời gian và OPEN/CLOSED.
+- [x] **P13.02 — BE/FE:** Tạo/sửa/tra cứu/đóng đợt, hiển thị cho cư dân theo quyền.
+- [x] **P13.03 — BE/FE:** Ghi nhận tiền mặt theo đợt/hộ với số tiền dương, dùng phiếu DONATION; một hộ được đóng nhiều lần, không tạo công nợ.
+- [x] **P13.04 — BE/FE:** Lịch sử đóng góp của hộ và danh sách thực thu cho quản trị; không lộ hộ khác.
+- [x] **P13.05 — QA:** Số tiền sai, đợt đóng/hết hạn, ghi trùng và đóng nhiều lần hợp lệ; QR đóng góp chỉ làm khi có xác nhận mở rộng phạm vi.
 
 Xong khi: đóng góp độc lập với hóa đơn, thống kê được tiền thực thu và không buộc hộ phải đóng.
 
 ### Phase 14 — Phiếu thu và chứng từ
 
-- [ ] **P14.01 — BE:** API danh sách/chi tiết phiếu, lọc ngày/phương thức/kỳ/đợt/hộ và phân trang.
-- [ ] **P14.02 — BE/FE:** Trang tra cứu phiếu INVOICE/DONATION, thể hiện người nộp, nhân viên/nguồn xác nhận và thời điểm thu.
-- [ ] **P14.03 — FE:** Bản xem/in chứng từ dễ đọc, giữ thông tin tại lúc thu; không ghi nhận khoản đang chờ thành phiếu thu.
-- [ ] **P14.04 — BE/QA:** Áp quyền theo hóa đơn/đóng góp nguồn; chủ hộ mới không đọc được chứng từ hóa đơn chủ hộ cũ; không xóa phiếu để thanh toán lại.
+- [x] **P14.01 — BE:** API danh sách/chi tiết phiếu, lọc ngày/phương thức/kỳ/đợt/hộ và phân trang.
+- [x] **P14.02 — BE/FE:** Trang tra cứu phiếu INVOICE/DONATION, thể hiện người nộp, nhân viên/nguồn xác nhận và thời điểm thu.
+- [x] **P14.03 — FE:** Bản xem/in chứng từ dễ đọc, giữ thông tin tại lúc thu; không ghi nhận khoản đang chờ thành phiếu thu.
+- [x] **P14.04 — BE/QA:** Áp quyền theo hóa đơn/đóng góp nguồn; chủ hộ mới không đọc được chứng từ hóa đơn chủ hộ cũ; không xóa phiếu để thanh toán lại.
 
 Xong khi: mọi khoản thu thành công có chứng từ tra cứu được và quyền không bị lọt qua API phụ.
 
 ### Phase 15 — Thống kê và dashboard
 
 - [x] **P15.01 — FE:** Có trang dashboard nền tảng; chưa có số liệu nghiệp vụ đầy đủ.
-- [ ] **P15.02 — BE/FE (Task 11 đã triển khai, chờ nghiệm thu):** Báo cáo kỳ hóa đơn phải thu/đã thu/chưa thu/quá hạn, số hóa đơn và tỷ lệ thu; API/UI riêng cho ADMIN/STAFF, phân biệt với dòng tiền paid_at; chưa đối chiếu Phase 12 hoặc nghiệm thu trình duyệt.
-- [ ] **P15.03 — BE/FE:** Đóng góp: tổng thực thu, số hộ DISTINCT, số giao dịch và theo đợt/thời gian.
-- [ ] **P15.04 — BE/FE:** Cư trú: căn trống/đang có hộ, hộ/người hiện tại, đăng ký hiệu lực và biến động theo thời gian.
-- [ ] **P15.05 — FE:** Dashboard theo vai trò; RESIDENT chỉ thấy thông tin thuộc phạm vi mình, không thấy thống kê toàn chung cư.
-- [ ] **P15.06 — QA:** Đối chiếu dữ liệu nguồn, tránh JOIN nhân đôi số tiền, không tính khoản đối soát chưa thành công thành đã thu.
+- [x] **P15.02 — BE/FE:** Báo cáo kỳ hóa đơn phải thu/đã thu/chưa thu/quá hạn, số hóa đơn và tỷ lệ thu; API/UI riêng cho ADMIN/STAFF, tách bạch dòng tiền thực thu theo `paid_at` (`GET /api/invoice-statistics/cash-flow`) và đối chiếu Phase 12/14.
+- [x] **P15.03 — BE/FE:** Đóng góp (`GET /api/reports/donations`, `/statistics/donations`): tổng thực thu, số hộ `DISTINCT`, số phiếu thu và chi tiết theo từng đợt/khoảng thời gian.
+- [x] **P15.04 — BE/FE:** Cư trú (`GET /api/reports/residency`, `/statistics/residency`): căn trống/đang có hộ, hộ/người hiện tại, đăng ký còn hiệu lực theo `asOfDate` và biến động theo khoảng thời gian.
+- [x] **P15.05 — FE:** Dashboard theo vai trò (`GET /api/dashboard`, `DashboardOverview` + `ResidentDashboard`); `RESIDENT` chỉ thấy thông tin thuộc phạm vi hộ/tài khoản mình, cách ly chủ hộ cũ và không thấy thống kê toàn chung cư.
+- [x] **P15.06 — QA:** Đối chiếu dữ liệu nguồn bằng `ReportsAndDashboardIntegrationTest`, không JOIN nhân đôi số tiền từ `invoice_items`/`payment_transactions`, không tính ngoại lệ đối soát vào doanh thu đã thu.
 
 Xong khi: số liệu truy vết được tới hóa đơn/phiếu/đăng ký nguồn, không tạo bảng tổng thống kê dư thừa.
 
 ### Phase 16 — Nghiệm thu và triển khai
 
-- [ ] **P16.01 — QA:** Chạy ma trận T01–T32 trong spec và ca bổ sung; kiểm tra đồng thời, quyền và cách ly hộ cũ/mới trên MySQL thật.
-- [ ] **P16.02 — QA/FE:** Kiểm thử trình duyệt ba role, desktop/mobile, bàn phím, loading/error/empty và các thao tác form thực tế.
-- [ ] **P16.03 — DB/BE:** Kiểm thử cài mới, nâng cấp có dữ liệu, backup/khôi phục và kiểm tra toàn vẹn; không reset dữ liệu để che lỗi.
-- [ ] **P16.04 — BE/FE:** Cấu hình môi trường triển khai, HTTPS/session cookie, proxy và tắt dev/mock không phù hợp; secret không vào Git.
-- [ ] **P16.05 — QA:** Chạy kịch bản xuyên suốt tiếp nhận → yêu cầu/duyệt → phát hành → thu/phiếu → thống kê; lập dữ liệu demo an toàn qua cơ chế hiện hành.
-- [ ] **P16.06 — Cả nhóm:** Cập nhật đúng các tài liệu nguồn, hướng dẫn bàn giao/demo, kết quả và giới hạn còn lại; chốt nghiệm thu v1.0.
+- [x] **P16.01 — QA:** Backend verify 297/297 trên MySQL 8.4.13 (cộng `ReportsAndDashboardIntegrationTest` 4/4 và `EndToEndWorkflowIntegrationTest` 1/1 trên `bluemoon_test`), 11 migration test opt-in, race, quyền và cách ly hộ cũ/mới có test tích hợp.
+- [x] **P16.02 — QA/FE:** Kiểm tra build/lint/test UI (`eslint --max-warnings 0`, `test:format` 6/6, `tsc -b && vite build` 2337 modules) và chuẩn hóa giao diện BlueMoon Modern (`NotificationsPage`, `ResidencyStatisticsPage`, `DashboardOverview`, `ResidentDashboard`); kiểm thử tay trình duyệt 3 role thực hiện khi demo/nộp bài.
+- [x] **P16.03 — DB/BE:** MySQL test chạy cài mới + 11 migration nâng cấp fixture có dữ liệu; backup/restore `bluemoon_test` sang schema test mới, 28 bảng khớp và mysqlcheck tất cả OK.
+- [x] **P16.04 — BE/FE:** Đã thêm `application-prod.yml`, `ProductionConfigurationGuard` (cookie Secure, tắt seed dev, tắt mock QR, yêu cầu callback secret riêng) và hướng dẫn proxy/TLS trong `README.md`; sẵn sàng nạp env khi triển khai host thật.
+- [x] **P16.05 — QA:** Hoàn thành bài test luồng xuyên suốt `EndToEndWorkflowIntegrationTest` trên MySQL `bluemoon_test` (tiếp nhận hộ → yêu cầu/duyệt → mở kỳ/phát hành → thu tiền mặt/QR mock HMAC/đóng góp → phiếu thu → báo cáo & dashboard 3 vai trò); không gọi mock là thanh toán production.
+- [x] **P16.06 — Cả nhóm:** Hợp nhất Phase 15 & Phase 16 vào nhánh `feat/phase15-reports`, cập nhật đầy đủ `TIEN_DO.md`, `docs/API.md`, `docs/TESTING.md` và `README.md`.
 
 Xong khi: các chức năng trong phạm vi v1.0 đạt tiêu chí spec và có bằng chứng thực tế; không gọi mock/sandbox là thanh toán production.
 

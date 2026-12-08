@@ -1,5 +1,17 @@
 # Kiểm thử BlueMoon
 
+## Phase 16 — kiểm chứng và giới hạn (07/12/2026)
+
+**Kết quả hiện tại: Phase 16 chưa thể nghiệm thu hoàn tất.** Mã có chốt cấu hình `prod` và hướng dẫn triển khai trong README; chưa có máy chủ, chứng thư TLS, reverse proxy, secret production hoặc provider thanh toán thật để triển khai/kiểm thử trên môi trường thật.
+
+**Đã chạy trên MySQL 8.4.13 cục bộ, không dùng H2:** `scripts/backend.ps1 -Task build` hoàn tất Maven verify và đóng gói JAR: **297 test, 0 failure, 0 error, 0 skip**. Bật đủ 11 migration test opt-in bằng 21 schema `_test` riêng, gồm cài mới/baseline và nâng cấp fixture có dữ liệu; không dùng database ứng dụng. Đã sửa fixture phiếu thu để có invoice/campaign nguồn và cập nhật kiểm tra baseline B32, endpoint start thu thật cùng chốt profile production. Log `.local/phase16-backend-verify-final.log`; focused suite sau các sửa đổi **36/36 PASS** ở `.local/phase16-focused.log`.
+
+**Frontend:** production build và ESLint qua; unit tests định dạng 6/6, tiếp nhận 6/6, giá kỳ thu 4/4. Build vẫn có cảnh báo bundle JavaScript chính khoảng 535 kB, trên ngưỡng 500 kB.
+
+**Backup/restore:** tạo dump từ schema kiểm thử `bluemoon_test` tại `.local/phase16/bluemoon_test-backup.sql`, restore vào schema mới riêng; 28 bảng khớp tên, số dòng của Flyway history/users/apartments/households/invoices/receipts/donation campaigns khớp và `mysqlcheck` báo tất cả bảng OK. Đây là kiểm chứng trên dữ liệu thử, không thay thế diễn tập khôi phục production. Launcher `-CheckOnly` cũng xác nhận database ứng dụng `bluemoon_invoice_demo` đang ở V32 như code, không chạy migration trong Phase 16.
+
+**Chưa chạy:** kiểm thử trình duyệt thực tế ba role/keyboard/responsive/loading-error-empty (không có Chrome cục bộ trong môi trường này và phiên browser không kết nối được); full kịch bản UI xuyên suốt; triển khai HTTPS/proxy; giao dịch SePay/VietQR thật. `QR_PAYMENT_MODE=mock` chỉ dành cho dev. Phase 15 còn P15.03–P15.05 chưa triển khai, và T27 trong spec yêu cầu tính/trả tiền thừa mặt mà luồng cashier hiện chỉ thu đúng tổng hóa đơn; đây là các điểm chặn nghiệm thu v1.0.
+
 ## Cấu hình tích hợp Admin (05/12/2026)
 
 Đã chạy `scripts/backend.ps1 -Task test -TestClass IntegrationSettingsTest,IntegrationSettingsSecurityTest,CollectionPaymentEmailTest`: **9/9 PASS**, không bỏ qua. Kiểm tra lưu/đọc lại cấu hình mã hóa, response không chứa bí mật, để trống giữ secret cũ, từ chối dữ liệu sai, SMTP dùng credential mới, VietQR dùng tài khoản mới không restart; endpoint trả 401 với anonymous, 403 với STAFF/RESIDENT và ADMIN thiếu CSRF; ADMIN đọc/lưu được. Các kiểm tra email cũ về after-commit/rollback, nội dung và log vẫn qua. Không cần database trong nhóm test này.
@@ -891,3 +903,13 @@ P12.08 còn mở cho tới khi có schema MySQL test riêng để thử V27→V2
 - Lần test đầu một lỗi ở fixture dùng NOW(6) của phiên SQL khác múi giờ với Instant của JVM, gây vi phạm CHECK thời điểm kết thúc; đổi fixture sang mốc UTC cố định 01/12/2026 rồi chạy lại đúng hai lớp trên PASS. Không thay CHECK hay cấu hình giờ của ứng dụng/server.
 - UI: icon pause/resume trực tiếp tại cột Thao tác; dùng icon chung CirclePause/CirclePlay, tooltip tiếng Việt và dialog xác nhận chống gửi nhiều lần. Thêm thẻ thống kê/bộ lọc PAUSED. Giữ nút chỉnh thời gian khi PAUSED và cho phép kết thúc từ PAUSED (xóa cờ pause khi CLOSED để công nợ vẫn thu theo chính sách cũ).
 - Migration V27 và baseline B27 đã chuẩn bị; B26 giữ nguyên. **Chưa áp V27 lên database ứng dụng hoặc restart backend** vì yêu cầu không tự migrate/repair trước đó. Không commit/push. Khi được phép áp migration và khởi động lại, người dùng kiểm tra pause → badge Tạm dừng → thu cash bị chặn → resume → thu được, không sinh thêm hóa đơn/thông báo.
+
+## Phase 15 — Thống kê & Dashboard theo 3 vai trò (`P15.01` → `P15.06`)
+
+- Bộ kiểm thử tích hợp mới `ReportsAndDashboardIntegrationTest` (`bluemoon_test`, V32): **4/4 PASS, 0 failures/errors/skipped**:
+  - `feeStatisticsAndCashFlowSeparatePeriodDebtFromPaidAtAndExcludeExceptions`: đối chiếu `GET /api/invoice-statistics` theo kỳ và `GET /api/invoice-statistics/cash-flow` theo `paid_at` (giờ `Asia/Ho_Chi_Minh`), xác nhận hóa đơn nhiều hạng mục (`SERVICE` + `MANAGEMENT`) không bị nhân đôi, `MISMATCH`/`DUPLICATE` trên `payment_transactions`/`payment_events` không cộng vào doanh thu đã thu, lọc `fromDate > toDate` trả `400`, và `RESIDENT` bị chặn `403`.
+  - `donationReportCountsDistinctHouseholdsAndFiltersByDateAndStatus`: xác nhận `GET /api/reports/donations` tính đúng `COUNT(DISTINCT household_id)` khi cùng 1 hộ đóng nhiều lần, tổng hợp đúng theo khoảng ngày và trạng thái `OPEN`/`CLOSED`, trả `403` cho `RESIDENT`.
+  - `residencyReportCountsOccupancyActiveRegistrationsAndEvents`: xác nhận `GET /api/reports/residency` tính đúng căn hộ đang ở/trống, hộ đang cư trú (`move_out_date IS NULL`), nhân khẩu đang hoạt động, chỉ đếm đăng ký còn hiệu lực tại `asOfDate` (loại trừ bản ghi hết hạn `end_date < asOfDate`), và biến động trong kỳ.
+  - `dashboardRoleIsolationProtectsResidentAndPriorHead`: xác nhận `GET /api/dashboard` trả đúng phạm vi `MANAGEMENT` cho `ADMIN`/`STAFF` và `RESIDENT` cho cư dân, không rò rỉ dữ liệu toàn chung cư, hộ khác hoặc dữ liệu chủ hộ cũ sau khi chuyển chủ hộ (`responsible_user_id` / `payer_user_id`).
+- Chạy toàn bộ `scripts/backend.ps1 -Task build` (`mvnw verify` trên `bluemoon_test`): **304 tests run, 0 failures, 0 errors, 11 skipped** (11 ca skipped sẵn có thuộc nhóm test migration/fixture chuyên biệt).
+- Frontend `scripts/frontend.ps1 -Task lint` (`eslint src --max-warnings 0`) và `scripts/frontend.ps1 -Task build` (`tsc -b && vite build`): **PASS** (2336 modules; còn cảnh báo chunk >500 kB của Vite). Chưa chạy kiểm thử trình duyệt E2E (thuộc phạm vi Phase 16).

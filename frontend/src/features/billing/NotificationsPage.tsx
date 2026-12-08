@@ -1,117 +1,131 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
-import { useAuth } from '../auth/hooks/AuthProvider';
-import { billingApi, type InvoiceDto, type NotificationLogDto } from './billingApi';
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { useAuth } from '../auth/hooks/AuthProvider'
+import { AppIcon } from '../../components/ui/AppIcon'
+import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { DataTableCard, ListPageLayout } from '../../components/ui/ListPageLayout'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { PageState } from '../../components/ui/PageState'
+import { formatDate, formatDateTime, formatMoney } from '../../lib/format'
+import { billingApi, type InvoiceDto, type NotificationLogDto } from './billingApi'
+import '../reports/reports.css'
 
 export function NotificationsPage() {
-  const { user } = useAuth();
-  const [logs, setLogs] = useState<NotificationLogDto[]>([]);
-  const [myInvoices, setMyInvoices] = useState<InvoiceDto[]>([]);
-  const [filter, setFilter] = useState<'ALL' | 'INVOICE' | 'PAYMENT' | 'OTHER'>('ALL');
-  const [loading, setLoading] = useState(true);
+  const { user } = useAuth()
+  const [logs, setLogs] = useState<NotificationLogDto[]>([])
+  const [myInvoices, setMyInvoices] = useState<InvoiceDto[]>([])
+  const [filter, setFilter] = useState<'ALL' | 'INVOICE' | 'PAYMENT'>('ALL')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
 
-  const isResident = user?.role === 'RESIDENT';
+  const isResident = user?.role === 'RESIDENT'
 
   useEffect(() => {
-    if (!user) return;
-    setLoading(true);
-    if (isResident) {
-      billingApi.listMyInvoices()
-        .then(setMyInvoices)
-        .catch(() => {})
-        .finally(() => setLoading(false));
-    } else {
-      billingApi.listNotifications()
-        .then(setLogs)
-        .catch(() => {})
-        .finally(() => setLoading(false));
-    }
-  }, [user, isResident]);
+    if (!user) return
+    let cancelled = false
+    setLoading(true)
+    setError('')
+    const request = isResident
+      ? billingApi.listMyInvoices().then(data => { if (!cancelled) setMyInvoices(data) })
+      : billingApi.listNotifications().then(data => { if (!cancelled) setLogs(data) })
+    request
+      .catch((cause: unknown) => {
+        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Không tải được thông báo.')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => { cancelled = true }
+  }, [user, isResident, attempt])
 
   const getTargetLink = (log: NotificationLogDto) => {
-    const subj = log.subject.toLowerCase();
-    if (subj.includes('quyên góp')) return '/donations';
-    if (subj.includes('mật khẩu')) return '/users';
-    return '/invoices';
-  };
+    const subj = log.subject.toLowerCase()
+    if (subj.includes('quyên góp')) return '/statistics/donations'
+    if (subj.includes('mật khẩu')) return '/users'
+    return '/invoices'
+  }
 
-  const filteredLogs = logs.filter((log) => {
-    if (filter === 'ALL') return true;
-    if (filter === 'INVOICE') return log.notificationType === 'INVOICE_ISSUED' || log.notificationType === 'PAYMENT_REMINDER';
-    if (filter === 'PAYMENT') return log.notificationType === 'PAYMENT_SUCCESS';
-    return true;
-  });
+  const filteredLogs = logs.filter(log => {
+    if (filter === 'ALL') return true
+    if (filter === 'INVOICE') return log.notificationType === 'INVOICE_ISSUED' || log.notificationType === 'PAYMENT_REMINDER'
+    if (filter === 'PAYMENT') return log.notificationType === 'PAYMENT_SUCCESS'
+    return true
+  })
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div>
-        <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: '#0f172a' }}>Thông báo hệ thống</h1>
-        <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#64748b' }}>
-          Tổng hợp toàn bộ thông báo hóa đơn, thanh toán, quyên góp và tài khoản. Bấm vào từng thông báo để mở trang tương ứng.
-        </p>
-      </div>
+    <ListPageLayout className="reports-page">
+      <PageHeader
+        title="Thông báo hệ thống"
+        description="Tổng hợp thông báo hóa đơn, thanh toán, quyên góp và tài khoản."
+      />
 
       {!isResident && (
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          {(['ALL', 'INVOICE', 'PAYMENT'] as const).map((tab) => (
-            <button
+        <div className="reports-filter-actions" role="tablist" aria-label="Lọc thông báo">
+          {(['ALL', 'INVOICE', 'PAYMENT'] as const).map(tab => (
+            <Button
               key={tab}
               type="button"
+              variant={filter === tab ? 'primary' : 'secondary'}
               onClick={() => setFilter(tab)}
-              className={filter === tab ? 'btn btn-primary' : 'btn btn-secondary'}
-              style={{ padding: '6px 14px', fontSize: '13px' }}
             >
               {tab === 'ALL' ? 'Tất cả' : tab === 'INVOICE' ? 'Hóa đơn & Nhắc nợ' : 'Thanh toán & Quyên góp'}
-            </button>
+            </Button>
           ))}
         </div>
       )}
 
-      <div className="surface-card" style={{ backgroundColor: '#fff', borderRadius: '14px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+      <DataTableCard
+        title={isResident ? 'Thông báo hóa đơn của tôi' : 'Nhật ký thông báo'}
+        count={isResident ? myInvoices.length : filteredLogs.length}
+        countLabel="thông báo"
+      >
         {loading ? (
-          <div style={{ padding: '32px', textAlign: 'center', color: '#64748b' }}>Đang tải thông báo...</div>
+          <PageState kind="loading" title="Đang tải thông báo…" />
+        ) : error ? (
+          <PageState kind="error" title="Không tải được thông báo" description={error} onRetry={() => setAttempt(n => n + 1)} />
         ) : isResident ? (
           myInvoices.length === 0 ? (
-            <div style={{ padding: '32px', textAlign: 'center', color: '#64748b' }}>Bạn chưa có thông báo nào.</div>
+            <PageState kind="empty" title="Bạn chưa có thông báo nào" description="Các thông báo phát hành và thanh toán hóa đơn sẽ hiển thị tại đây." />
           ) : (
-            myInvoices.map((inv) => (
-              <Link
-                key={inv.id}
-                to="/my-invoices"
-                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 20px', borderBottom: '1px solid #f1f5f9', textDecoration: 'none', color: 'inherit' }}
-              >
-                <div>
-                  <div style={{ fontSize: '14px', fontWeight: 600, color: '#0f172a' }}>{inv.feePeriodName}</div>
-                  <div style={{ fontSize: '13px', color: inv.status === 'PAID' ? '#059669' : '#dc2626', marginTop: '2px', fontWeight: 500 }}>
-                    {inv.status === 'PAID'
-                      ? `✓ Đã thanh toán thành công (${new Intl.NumberFormat('vi-VN').format(inv.paidAmount)} đ)`
-                      : `Cần đóng: ${new Intl.NumberFormat('vi-VN').format(inv.totalAmount - inv.paidAmount)} đ • Hạn: ${inv.dueDate}`}
-                  </div>
-                </div>
-                <span style={{ fontSize: '13px', color: '#2563eb', fontWeight: 500 }}>Xem →</span>
-              </Link>
-            ))
+            <div className="overview-events-list">
+              {myInvoices.map(inv => (
+                <Link key={inv.id} to="/my-invoices" className="overview-task">
+                  <span className="overview-task-icon"><AppIcon name="invoice" /></span>
+                  <span className="overview-task-copy">
+                    <strong>{inv.feePeriodName}</strong>
+                    <span>
+                      <Badge tone={inv.status === 'PAID' ? 'success' : 'warning'}>
+                        {inv.status === 'PAID' ? 'Đã thanh toán' : 'Cần thanh toán'}
+                      </Badge>{' '}
+                      {inv.status === 'PAID'
+                        ? formatMoney(inv.paidAmount)
+                        : `${formatMoney(inv.totalAmount - inv.paidAmount)} · Hạn ${formatDate(inv.dueDate)}`}
+                    </span>
+                  </span>
+                  <span className="overview-task-action">Xem <AppIcon name="next" /></span>
+                </Link>
+              ))}
+            </div>
           )
         ) : filteredLogs.length === 0 ? (
-          <div style={{ padding: '32px', textAlign: 'center', color: '#64748b' }}>Chưa có thông báo nào.</div>
+          <PageState kind="empty" title="Chưa có thông báo nào" description="Thông báo gửi qua hệ thống sẽ được ghi nhận tại đây." />
         ) : (
-          filteredLogs.map((log) => (
-            <Link
-              key={log.id}
-              to={getTargetLink(log)}
-              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 20px', borderBottom: '1px solid #f1f5f9', textDecoration: 'none', color: 'inherit' }}
-            >
-              <div>
-                <div style={{ fontSize: '14px', fontWeight: 600, color: '#0f172a' }}>{log.subject}</div>
-                <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>
-                  {log.recipientEmail || 'Hệ thống'} • {log.status} • {new Date(log.sentAt).toLocaleString('vi-VN')}
-                </div>
-              </div>
-              <span style={{ fontSize: '13px', color: '#2563eb', fontWeight: 500, flexShrink: 0, marginLeft: '12px' }}>Mở →</span>
-            </Link>
-          ))
+          <div className="overview-events-list">
+            {filteredLogs.map(log => (
+              <Link key={log.id} to={getTargetLink(log)} className="overview-task">
+                <span className="overview-task-icon"><AppIcon name="requests" /></span>
+                <span className="overview-task-copy">
+                  <strong>{log.subject}</strong>
+                  <span>{log.recipientEmail || 'Hệ thống'} · {log.status} · {formatDateTime(log.sentAt)}</span>
+                </span>
+                <span className="overview-task-action">Mở <AppIcon name="next" /></span>
+              </Link>
+            ))}
+          </div>
         )}
-      </div>
-    </div>
-  );
+      </DataTableCard>
+    </ListPageLayout>
+  )
 }

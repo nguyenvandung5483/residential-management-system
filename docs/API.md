@@ -489,3 +489,12 @@ Lỗi: 400 VALIDATION_ERROR (DTO)/CASH_CONFIRMATION_REQUIRED (service); 401 UNAU
 - Chưa có thông tin provider/tài khoản nhận nên chỉ cung cấp adapter mock trong dev; không bật mock ở production. Tích hợp provider thật cần adapter và secret riêng theo provider.
 
 UI chỉ đặt nút Thu tiền mặt tại chi tiết hóa đơn quản trị UNPAID, không chặn quá hạn. Dialog có bốn thông tin hóa đơn/căn hộ/chủ hộ/số tiền và checkbox xác nhận nhận đủ/trả tiền thừa; khóa submit/đóng trong khi xử lý. Key được giữ trong sessionStorage theo nhân viên+hóa đơn qua lỗi mạng/reload. Thành công cập nhật PAID, bỏ quá hạn, hiển thị mã phiếu thu. Tra cứu/in phiếu thu Phase 14, QR/callback/đối soát, hoàn/hủy, thu từng phần và trang thu tiền riêng nằm ngoài phạm vi.
+
+# Thống kê và Dashboard (Phase 15 — V32)
+
+- `GET /api/invoice-statistics/cash-flow?fromDate=&toDate=` (`ADMIN`, `STAFF`): Tổng hợp dòng tiền thực thu từ `receipts` (`receipt_type='INVOICE'`) theo ngày nộp `paid_at` quy đổi `Asia/Ho_Chi_Minh` (`totalCollected`, `cashAmount`, `qrAmount`, `receiptCount`, `cashCount`, `qrCount`, `dailyBreakdown`), tách biệt khỏi công nợ kỳ hóa đơn và liệt kê riêng `openExceptionCount` từ `payment_events` mà không cộng ngoại lệ vào doanh thu.
+- `GET /api/reports/donations?fromDate=&toDate=&status=` (`ADMIN`, `STAFF`): Thống kê đóng góp tự nguyện từ `donation_campaigns` và `receipts` (`receipt_type='DONATION'`), trả `totalAmount`, `distinctHouseholdCount` (`COUNT(DISTINCT household_id)`), `donationCount`, `campaignCount` và bảng chi tiết theo từng đợt. Trả `403` với `RESIDENT`.
+- `GET /api/reports/residency?asOfDate=&fromDate=&toDate=` (`ADMIN`, `STAFF`): Thống kê căn hộ đang ở/trống, hộ đang cư trú (`move_out_date IS NULL`), nhân khẩu đang hoạt động, đăng ký cư trú còn hiệu lực tại `asOfDate` (`PERMANENT_RESIDENCE`, `TEMPORARY_RESIDENCE`, `TEMPORARY_ABSENCE`) và biến động cư trú (`residence_events`) trong khoảng `[fromDate, toDate]`. Trả `403` với `RESIDENT`.
+- `GET /api/dashboard` (mọi vai trò đăng nhập; kiểm tra `isActive` và `authVersion`):
+  - Với `ADMIN`/`STAFF` (`scope="MANAGEMENT"`): trả việc cần xử lý hôm nay, công nợ & dòng tiền tháng hiện tại, căn hộ & cư trú, đóng góp tháng hiện tại và 5 biến động gần nhất (`resident=null`).
+  - Với `RESIDENT` (`scope="RESIDENT"`): trả hộ gia đình đang cư trú của chính tài khoản (`user_id`), thành viên/đăng ký hiệu lực, yêu cầu `PENDING`, hóa đơn `UNPAID`/quá hạn theo `responsible_user_id` và tối đa 5 phiếu thu gần nhất theo `payer_user_id` (`management=null`), bảo đảm cách ly chủ hộ cũ/hộ khác.

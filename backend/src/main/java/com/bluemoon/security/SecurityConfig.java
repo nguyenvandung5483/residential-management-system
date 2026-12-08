@@ -88,6 +88,8 @@ public class SecurityConfig {
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/payment-reconciliation").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/invoices", "/api/invoices/**").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
                     requests.requestMatchers("/api/invoice-statistics", "/api/invoice-statistics/**").hasAnyRole("ADMIN", "STAFF");
+                    requests.requestMatchers("/api/reports", "/api/reports/**").hasAnyRole("ADMIN", "STAFF");
+                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/dashboard").authenticated();
                     requests.requestMatchers("/api/notifications/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/donations").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/donation-campaigns", "/api/donation-campaigns/**").hasAnyRole("ADMIN", "STAFF", "RESIDENT");

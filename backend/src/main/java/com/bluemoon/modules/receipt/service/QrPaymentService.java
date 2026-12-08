@@ -151,7 +151,7 @@ public class QrPaymentService {
             mark(transactionId, payload, "FAILED", true);
             return Map.of("accepted", true, "disposition", "FAILED");
         }
-        Instant expiry = ((java.sql.Timestamp) transaction.get("expires_at")).toInstant();
+        Instant expiry = asInstant(transaction.get("expires_at"));
         if ("EXPIRED".equals(payload.status()) || expiry.isBefore(Instant.now())) {
             mark(transactionId, payload, "EXPIRED", true);
             return Map.of("accepted", true, "disposition", "EXPIRED");
@@ -188,7 +188,7 @@ public class QrPaymentService {
         var row = db.queryForMap("SELECT id,invoice_id,provider_reference,expected_amount,currency,status,expires_at "
                 + "FROM payment_transactions WHERE id=?", transactionId);
         queries.detail(actor, ((Number) row.get("invoice_id")).longValue());
-        Instant expiry = ((java.sql.Timestamp) row.get("expires_at")).toInstant();
+        Instant expiry = asInstant(row.get("expires_at"));
         String state = (String) row.get("status");
         if ("PENDING".equals(state) && expiry.isBefore(Instant.now())) {
             db.update("UPDATE payment_transactions SET status='EXPIRED' WHERE id=? AND status='PENDING'", transactionId);
@@ -249,6 +249,16 @@ public class QrPaymentService {
             throw fail(HttpStatus.SERVICE_UNAVAILABLE, "QR_PROVIDER_NOT_CONFIGURED",
                     "A real QR payment provider is not configured; mock payments are available in dev only");
         }
+    }
+
+    private static Instant asInstant(Object value) {
+        if (value instanceof java.sql.Timestamp ts) {
+            return ts.toInstant();
+        }
+        if (value instanceof java.time.LocalDateTime ldt) {
+            return ldt.toInstant(java.time.ZoneOffset.UTC);
+        }
+        throw new IllegalStateException("Unsupported timestamp value: " + value);
     }
 
     private static String mockPayload(String reference) {

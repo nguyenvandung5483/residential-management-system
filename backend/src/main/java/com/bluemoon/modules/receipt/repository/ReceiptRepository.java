@@ -14,10 +14,21 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ReceiptRepository extends JpaRepository<Receipt, Long> {
+    public interface DonationStatisticsRow {
+        Number getTotalAmount();
+        long getHouseholdCount();
+        long getReceiptCount();
+    }
+
     boolean existsByRequestId(String requestId);
     boolean existsByPaymentChannelAndSourceTransactionId(String paymentChannel, String sourceTransactionId);
-    @Query("select coalesce(sum(r.amount), 0), count(distinct r.household.id), count(r) from Receipt r where r.receiptType = com.bluemoon.modules.receipt.entity.ReceiptType.DONATION and r.donationCampaignId = :campaignId")
-    Object[] donationStatistics(@Param("campaignId") Long campaignId);
+    @Query("select coalesce(sum(r.amount), 0) as totalAmount, "
+            + "count(distinct r.household.id) as householdCount, "
+            + "count(r) as receiptCount "
+            + "from Receipt r "
+            + "where r.receiptType = com.bluemoon.modules.receipt.entity.ReceiptType.DONATION "
+            + "and r.donationCampaignId = :campaignId")
+    DonationStatisticsRow donationStatistics(@Param("campaignId") Long campaignId);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Receipt r where r.invoiceId = :invoiceId")
     Optional<Receipt> findLockedByInvoiceId(@Param("invoiceId") Long invoiceId);
