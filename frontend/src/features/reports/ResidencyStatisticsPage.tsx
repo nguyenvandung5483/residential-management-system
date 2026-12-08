@@ -179,28 +179,13 @@ export function ResidencyStatisticsPage() {
             </section>
           </div>
 
-          <DataTableCard title="Biến động cư trú trong kỳ" count={data.events.totalEvents} countLabel="biến động">
-            {data.recentEvents.length === 0 ? (
-              <PageState kind="empty" title="Chưa có biến động nào trong khoảng thời gian này" description="Thay đổi bộ lọc ngày để xem lịch sử biến động cư trú khác." />
-            ) : (
-              <Table
-                caption="Danh sách biến động cư trú"
-                rows={data.recentEvents}
-                rowKey={e => e.id}
-                columns={[
-                  { key: 'effectiveDate', title: 'Ngày hiệu lực', render: e => formatDate(e.effectiveDate) },
-                  {
-                    key: 'eventType',
-                    title: 'Loại biến động',
-                    render: e => <Badge tone={EVENT_TYPE_TONES[e.eventType] || 'neutral'}>{EVENT_TYPE_LABELS[e.eventType] || e.eventType}</Badge>,
-                  },
-                  { key: 'apartmentCode', title: 'Căn hộ', render: e => e.apartmentCode || '—' },
-                  { key: 'residentName', title: 'Nhân khẩu', render: e => e.residentName || '—' },
-                  { key: 'reason', title: 'Lý do', render: e => e.reason },
-                  { key: 'recordedAt', title: 'Ghi nhận lúc', render: e => formatDateTime(e.recordedAt) },
-                ]}
-              />
-            )}
+          <DataTableCard
+            title="Biến động cư trú trong kỳ"
+            count={data.events.totalEvents}
+            countLabel="biến động"
+            toolbar={<Link className="btn btn-secondary" to="/residence-events">Xem chi tiết biến động cư trú →</Link>}
+          >
+            <p className="ui-hint">Danh sách chi tiết các biến động cư trú được quản lý tại mục Biến động cư trú. Bấm nút bên trên để xem chi tiết.</p>
           </DataTableCard>
         </>
       )}

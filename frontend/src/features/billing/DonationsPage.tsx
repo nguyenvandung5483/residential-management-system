@@ -135,43 +135,13 @@ export function DonationsPage() {
             />
           </StatCardGroup>
 
-          <DataTableCard title="Tổng hợp theo đợt đóng góp" count={data.campaigns.length} countLabel="đợt đóng góp">
-            {data.campaigns.length === 0 ? (
-              <PageState kind="empty" title="Chưa có đợt đóng góp nào" description="Tạo đợt đóng góp mới tại mục Đóng góp tự nguyện để bắt đầu ghi nhận." />
-            ) : (
-              <Table
-                caption="Thống kê đóng góp từng đợt"
-                rows={data.campaigns}
-                rowKey={c => c.id}
-                columns={[
-                  { key: 'code', title: 'Mã đợt', render: c => c.code },
-                  { key: 'name', title: 'Tên đợt đóng góp', render: c => c.name },
-                  { key: 'window', title: 'Thời gian', render: c => `${formatDate(c.startsOn)} – ${formatDate(c.endsOn)}` },
-                  {
-                    key: 'status',
-                    title: 'Trạng thái',
-                    render: c => <Badge tone={c.status === 'OPEN' ? 'success' : 'neutral'}>{c.status === 'OPEN' ? 'Đang mở' : 'Đã đóng'}</Badge>,
-                  },
-                  { key: 'households', title: 'Số hộ', align: 'right', render: c => c.distinctHouseholdCount.toLocaleString('vi-VN') },
-                  { key: 'donations', title: 'Số phiếu', align: 'right', render: c => c.donationCount.toLocaleString('vi-VN') },
-                  { key: 'totalAmount', title: 'Thực thu', align: 'right', render: c => <strong className="reports-money">{formatMoney(c.totalAmount)}</strong> },
-                  {
-                    key: 'actions',
-                    title: 'Phiếu thu',
-                    render: c => (
-                      <RowActions>
-                        <IconButton
-                          action="view"
-                          label="Xem phiếu thu của đợt"
-                          tooltipLabel="Xem phiếu thu đóng góp của đợt này"
-                          to={`/receipts?receiptType=DONATION&donationCampaignId=${c.id}`}
-                        />
-                      </RowActions>
-                    ),
-                  },
-                ]}
-              />
-            )}
+          <DataTableCard
+            title="Tổng hợp theo đợt đóng góp"
+            count={data.campaigns.length}
+            countLabel="đợt đóng góp"
+            toolbar={<Link className="btn btn-secondary" to="/donation-campaigns">Xem chi tiết đợt đóng góp →</Link>}
+          >
+            <p className="ui-hint">Danh sách chi tiết và thực thu từng đợt đóng góp được quản lý tại mục Đóng góp tự nguyện. Bấm nút bên trên để xem chi tiết.</p>
           </DataTableCard>
         </>
       )}

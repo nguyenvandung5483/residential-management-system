@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../lib/api'
 import { formatDate, formatMoney } from '../../lib/format'
 import { AppIcon } from '../../components/ui/AppIcon'
@@ -99,17 +99,13 @@ export function InvoiceStatisticsPage() {
     {loading ? <PageState kind="loading" title="Đang tải thống kê…" /> : error ? <PageState kind="error" title="Không tải được thống kê" description={error} onRetry={() => setAttempt(n => n + 1)} /> : data && <>
       <InvoiceStatisticsCards totals={data.totals} onBrowse={browse} />
       <FeeCharts data={data} />
-      <DataTableCard title="Thống kê theo đợt thu" count={data.periods.length} countLabel="đợt thu">
-        <p className="ui-hint">Quá hạn được xác định theo ngày {formatDate(data.asOfDate)} tại Việt Nam. Đợt chưa có hóa đơn có số liệu bằng 0.</p>
-        <Table caption="Thống kê hóa đơn từng đợt" rows={data.periods} rowKey={p => p.feePeriodId} columns={[
-          { key: 'period', title: 'Đợt thu', render: p => p.name },
-          { key: 'total', title: 'Phải thu', align: 'right', render: p => amount(p.totals.totalAmount, p.totals.invoiceCount) },
-          { key: 'paid', title: 'Đã thu', align: 'right', render: p => amount(p.totals.paidAmount, p.totals.paidCount) },
-          { key: 'unpaid', title: 'Chưa thu', align: 'right', render: p => amount(p.totals.unpaidAmount, p.totals.unpaidCount) },
-          { key: 'overdue', title: 'Quá hạn', align: 'right', render: p => amount(p.totals.overdueAmount, p.totals.overdueCount) },
-          { key: 'rate', title: 'Tỷ lệ thu', align: 'right', render: p => `${p.totals.collectionRate.replace('.', ',')}%` },
-          { key: 'actions', title: 'Tra cứu', render: p => <IconButton action="view" label="Xem chi tiết" tooltipLabel="Xem hóa đơn của đợt thu" to={`/invoices?feePeriodId=${p.feePeriodId}`} /> },
-        ]} />
+      <DataTableCard
+        title="Thống kê theo đợt thu"
+        count={data.periods.length}
+        countLabel="đợt thu"
+        toolbar={<Link className="btn btn-secondary" to="/fee-periods">Xem chi tiết đợt thu phí →</Link>}
+      >
+        <p className="ui-hint">Danh sách chi tiết từng đợt thu phí được quản lý tại mục Đợt thu phí. Bấm nút bên trên để xem và tra cứu hóa đơn theo đợt.</p>
       </DataTableCard>
     </>}
 
