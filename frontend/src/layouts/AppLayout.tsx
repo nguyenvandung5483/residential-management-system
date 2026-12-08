@@ -7,7 +7,8 @@ import { lockScroll } from '../components/ui/scrollLock'
 
 export function AppLayout({ children }: { children?: ReactNode }) {
   const location = useLocation()
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('bluemoon.sidebar.collapsed') === 'true' } catch { return false } })
+  useEffect(() => { try { localStorage.setItem('bluemoon.sidebar.collapsed', String(collapsed)) } catch { /* Storage may be unavailable. */ } }, [collapsed])
   const [menuOpen, setMenuOpen] = useState(false)
   useEffect(() => { setMenuOpen(false) }, [location.key])
   useEffect(() => {

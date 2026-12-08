@@ -2,12 +2,12 @@
 export function pageTitle(pathname: string, dev = false): string {
   const path = pathname.replace(/\/+$/, '') || '/'
   const titles: Record<string, string> = {
-    '/settings/integrations': 'Cấu hình thanh toán & Gmail',
+    '/settings/integrations': 'Cấu hình hệ thống',
     '/': 'Giới thiệu', '/login': 'Đăng nhập', '/dashboard': 'Tổng quan', '/notifications': 'Thông báo hệ thống',
     '/profile': 'Hồ sơ cá nhân', '/users': 'Quản lý tài khoản',
     '/apartments': 'Căn hộ', '/households': 'Hộ gia đình',
     '/residents': 'Nhân khẩu', '/residence-requests': 'Yêu cầu nhân khẩu',
-    '/residence-registrations': 'Đăng ký cư trú', '/residence-events': 'Biến động cư trú',
+    '/residence-registrations': 'Đăng ký cư trú', '/residence-events': 'Lịch sử cư trú',
     '/my-household': 'Hộ gia đình', '/my-requests': 'Yêu cầu của tôi',
     '/403': 'Không có quyền',
     '/fee-types': 'Danh mục khoản phí',

@@ -5,3 +5,4 @@
 .statistics-nav a[aria-current='page'] { font-weight: 600; }
 .statistics-nav a:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .statistics-section-heading { margin: 0; font-size: 24px; }
+.statistics-nav a { display: inline-flex; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; } .statistics-nav a .ui-icon { width: 20px; height: 20px; flex-shrink: 0; }

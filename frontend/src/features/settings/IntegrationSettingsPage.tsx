@@ -20,6 +20,7 @@ export function IntegrationSettingsPage() {
   const [success, setSuccess] = useState('')
   const [busy, setBusy] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [tab, setTab] = useState<'payment' | 'email'>('payment')
   const [guide, setGuide] = useState<'sepay' | 'webhook' | 'gmail' | null>(null)
   const helpBtn = (kind: 'sepay' | 'webhook' | 'gmail') => (
     <button type="button" onClick={e => { e.preventDefault(); setGuide(kind) }} title="Hướng dẫn lấy mã" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '18px', height: '18px', marginLeft: '6px', verticalAlign: 'middle', borderRadius: '999px', border: '1px solid #cbd5e1', background: '#f8fafc', color: '#2563eb', fontWeight: 700, fontSize: '11px', cursor: 'pointer', padding: 0 }}>?</button>
@@ -59,9 +60,10 @@ export function IntegrationSettingsPage() {
   }
   const secretHint = (configured: boolean) => configured ? undefined : 'Chưa được cấu hình.'
   return <div className="integration-settings">
-    <header><h1>Cấu hình thanh toán & Gmail</h1><p>Quản lý tài khoản nhận chuyển khoản, kết nối dịch vụ thanh toán và Gmail gửi thông báo.</p></header>
-    <form onSubmit={save}>
-      <fieldset disabled={busy}>
+    <header><h1>Cấu hình hệ thống</h1><p>Quản lý tài khoản nhận chuyển khoản, kết nối dịch vụ thanh toán và Gmail gửi thông báo.</p></header>
+    <div className="settings-tabs" role="tablist" aria-label="Cấu hình hệ thống">{([{key:'payment',label:'Thanh toán'},{key:'email',label:'Email'}] as const).map((item, index) => <button key={item.key} type="button" role="tab" id={`settings-tab-${item.key}`} aria-selected={tab === item.key} aria-controls={`settings-panel-${item.key}`} tabIndex={tab === item.key ? 0 : -1} onClick={() => setTab(item.key)} onKeyDown={event => { if (['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) { event.preventDefault(); const next = event.key === 'Home' ? 'payment' : event.key === 'End' ? 'email' : index === 0 ? 'email' : 'payment'; setTab(next); document.getElementById(`settings-tab-${next}`)?.focus() } }}>{item.label}</button>)}</div>
+    <form onSubmit={save} onInvalidCapture={event => { const input = event.target as HTMLInputElement; const panel = input.closest('fieldset'); if (panel?.hidden) { event.preventDefault(); setTab(panel.id.endsWith('payment') ? 'payment' : 'email'); requestAnimationFrame(() => { input.focus(); input.reportValidity() }) } }}>
+      <fieldset disabled={busy} id="settings-panel-payment" role="tabpanel" aria-labelledby="settings-tab-payment" hidden={tab !== 'payment'}>
         <legend>Thanh toán chuyển khoản</legend>
         <p>Áp dụng cho QR tạo sau khi lưu. Giao dịch đã ghi nhận giữ nguyên thông tin.</p>
         <div className="integration-settings-grid">
@@ -78,7 +80,7 @@ export function IntegrationSettingsPage() {
           <Input label={<>Secret webhook{helpBtn('webhook')}</>} type="password" autoComplete="new-password" minLength={32} value={secrets.webhookSecret} maxLength={2048} hint={secretHint(settings.webhookSecretConfigured)} onChange={event => secret('webhookSecret', event.target.value)} />
         </div>
       </fieldset>
-      <fieldset disabled={busy}>
+      <fieldset disabled={busy} id="settings-panel-email" role="tabpanel" aria-labelledby="settings-tab-email" hidden={tab !== 'email'}>
         <legend>Gmail gửi thông báo</legend>
         <label className="integration-settings-toggle"><input type="checkbox" checked={settings.mailEnabled} onChange={event => change('mailEnabled', event.target.checked)} /> Bật gửi email thông báo</label>
         <div className="integration-settings-grid">

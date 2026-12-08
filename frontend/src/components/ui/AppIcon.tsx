@@ -1,4 +1,4 @@
-import { Eye, Pencil, ShieldCheck, LockKeyhole, LockKeyholeOpen, KeyRound, UserRoundPlus, UserRoundMinus,
+import { ChartPie, FolderUsers, MapPinned, SlidersHorizontal, ReceiptText, UserRoundCog, HousePlus, ClipboardCheck, Eye, Pencil, ShieldCheck, LockKeyhole, LockKeyholeOpen, KeyRound, UserRoundPlus, UserRoundMinus,
   Trash2, CircleCheck, CircleX, History, Search, ListFilter, FilterX, RefreshCw, LogOut, Settings, CalendarDays, CalendarCog, CircleMinus,
   QrCode, Banknote, Receipt, Building2, Plus, Ellipsis, ArrowLeft, X, LayoutDashboard, House,
   UsersRound, ClipboardList, ContactRound, UserRound, Wallet, HandHeart, ChartNoAxesColumn, Newspaper, ListTree, GitCompareArrows,
@@ -8,6 +8,8 @@ import './icons.css'
 
 // Only statically imported, verified Lucide exports. No second icon set or runtime icon loading.
 const icons = {
+  collectionShare: ChartPie, residentRecords: FolderUsers, residencyManagement: MapPinned, feeSetup: SlidersHorizontal,
+  paymentReceipt: ReceiptText, accounts: UserRoundCog, residenceRegistration: HousePlus, residenceRequest: ClipboardCheck,
   eye: Eye, pencil: Pencil, role: ShieldCheck, lock: LockKeyhole, unlock: LockKeyholeOpen,
   key: KeyRound, createUser: UserRoundPlus, addMember: UserRoundPlus, moveOut: UserRoundMinus,
   delete: Trash2, approve: CircleCheck, reject: CircleX, history: History, search: Search,

@@ -1,7 +1,7 @@
 import { Tooltip } from '../components/ui/Tooltip'
 import { AppIcon } from '../components/ui/AppIcon'
 import { pageTitle } from '../app/pageTitle'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../features/auth/hooks/AuthProvider'
 import { Link, useLocation } from 'react-router'
 import { Button } from '../components/ui/Button'
@@ -14,8 +14,14 @@ export function Header({ menuOpen, onToggleMenu }: Props) {
   const title = pageTitle(pathname, import.meta.env.DEV)
   const { user, logout } = useAuth()
   const [pending, setPending] = useState(false)
+  const accountMenu = useRef<HTMLDetailsElement>(null)
   const [error, setError] = useState('')
   const sending = useRef(false)
+  useEffect(() => {
+    function dismiss(event: PointerEvent) { if (accountMenu.current && !accountMenu.current.contains(event.target as Node)) accountMenu.current.open = false }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [])
   async function signOut() {
     if (sending.current) return
     sending.current = true
@@ -35,10 +41,10 @@ export function Header({ menuOpen, onToggleMenu }: Props) {
         </button></Tooltip>
         <span className="header-title" title={title}>{title}</span>
         <NotificationBell />
-        <Tooltip label="Hồ sơ cá nhân"><Link className="header-account" to="/profile" aria-label={`Hồ sơ của ${user.fullName}`}>
+        <details className="header-account-menu" ref={accountMenu} onKeyDown={event => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus() } }}><summary className="header-account" aria-label={`Menu tài khoản của ${user.fullName}`}>
           <span className="account-avatar" aria-hidden="true">{user.fullName.trim().charAt(0).toLocaleUpperCase('vi')}</span>
           <div className="header-account-text"><strong>{user.fullName}</strong><span>{user.role === 'ADMIN' ? 'Quản trị viên' : user.role === 'RESIDENT' ? 'Cư dân' : 'Nhân viên'}</span></div>
-        </Link></Tooltip>
+        <AppIcon name="chevronDown" className="account-menu-chevron" /></summary><div className="header-account-dropdown"><Link to="/profile" onClick={() => { if (accountMenu.current) accountMenu.current.open = false }}><AppIcon name="profile" />Hồ sơ cá nhân</Link></div></details>
         <Tooltip label="Đăng xuất" disabled={pending}><Button variant="secondary" className="logout-button" onClick={() => void signOut()} disabled={pending}
           aria-busy={pending || undefined} aria-label={pending ? 'Đang đăng xuất…' : 'Đăng xuất'} title={pending ? 'Đang đăng xuất…' : 'Đăng xuất'}>
           {pending ? <span className="ui-spinner header-logout-spinner" aria-hidden="true" /> :

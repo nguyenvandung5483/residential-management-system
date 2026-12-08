@@ -75,7 +75,7 @@ export function ResidenceEventsPage() {
   return (
     <ListPageLayout>
       <PageHeader
-        title="Biến động cư trú"
+        title="Lịch sử cư trú"
         description="Nhật ký toàn bộ sự kiện chuyển đến, rời hộ, đổi chủ hộ, cập nhật và đăng ký cư trú."
       />
 
