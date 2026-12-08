@@ -8,6 +8,7 @@ import { Link } from 'react-router'
 
 type Tone = 'primary' | 'permission' | 'success' | 'warning' | 'danger' | 'neutral'
 const actions = {
+  statistics: ['statistics', 'primary'],
   view: ['eye', 'primary'], edit: ['pencil', 'primary'], role: ['role', 'permission'],
   lock: ['lock', 'danger'], unlock: ['unlock', 'success'], key: ['key', 'warning'],
   createUser: ['createUser', 'primary'], addMember: ['addMember', 'primary'], moveOut: ['moveOut', 'danger'],
@@ -36,6 +37,7 @@ export function ActionButton({ action, className = '', children, blockedReason, 
 }
 
 const labels: Record<ActionName, string> = {
+  statistics: 'Xem thống kê',
   view: 'Xem chi tiết', edit: 'Chỉnh sửa', role: 'Đổi vai trò', lock: 'Khóa tài khoản', unlock: 'Mở khóa tài khoản',
   key: 'Đặt lại mật khẩu', createUser: 'Cấp tài khoản', addMember: 'Thêm thành viên', moveOut: 'Ghi nhận rời hộ',
   delete: 'Xóa', approve: 'Phê duyệt', reject: 'Từ chối', cancel: 'Hủy', history: 'Lịch sử', search: 'Tìm kiếm',

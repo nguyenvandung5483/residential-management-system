@@ -8,7 +8,7 @@ import { IconButton } from '../../components/ui/ActionButton'
 import { Table } from '../../components/ui/Table'
 import { InvoicePeriodFilter } from '../invoices/components/InvoicePeriodFilter'
 import { InvoiceStatisticsCards } from './InvoiceStatisticsCards'
-import { InvoiceCollectionChart } from './InvoiceCollectionChart'
+import { FeeCharts } from './FeeCharts'
 import type { InvoiceStatistics } from './types'
 import './invoice-statistics.css'
 
@@ -34,13 +34,13 @@ export function InvoiceStatisticsPage() {
   }
   const amount = (value: string, count: number) => <><strong className="invoice-statistics-money">{formatMoney(value)}</strong><div className="ui-hint">{count.toLocaleString('vi-VN')} hóa đơn</div></>
   return <ListPageLayout className="invoice-statistics-page">
-    <header><h2 className="statistics-section-heading">Thống kê chi phí</h2><p className="ui-hint">Công nợ theo đợt hóa đơn, tổng hợp từ số tiền đã phát hành.</p></header>
+    
     <section className="panel invoice-statistics-filter" aria-label="Lọc thống kê"><InvoicePeriodFilter value={periodId} onChange={value => setParams(value ? { feePeriodId: value } : {})} />
     </section>
     {loading ? <PageState kind="loading" title="Đang tải thống kê…" /> : error ? <PageState kind="error" title="Không tải được thống kê" description={error} onRetry={() => setAttempt(n => n + 1)} /> : data && <>
       <InvoiceStatisticsCards totals={data.totals} onBrowse={browse} />
-      <InvoiceCollectionChart totals={data.totals} />
-      <DataTableCard title="Chi tiết theo đợt thu" count={data.periods.length} countLabel="đợt thu">
+      <FeeCharts data={data} />
+      <DataTableCard title="Thống kê theo đợt thu" count={data.periods.length} countLabel="đợt thu">
         <p className="ui-hint">Quá hạn được xác định theo ngày {formatDate(data.asOfDate)} tại Việt Nam. Đợt chưa có hóa đơn có số liệu bằng 0.</p>
         <Table caption="Thống kê hóa đơn từng đợt" rows={data.periods} rowKey={p => p.feePeriodId} columns={[
           { key: 'period', title: 'Đợt thu', render: p => p.name },
