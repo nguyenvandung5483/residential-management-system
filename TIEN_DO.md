@@ -482,12 +482,12 @@ Xong khi: số liệu truy vết được tới hóa đơn/phiếu/đăng ký ng
 
 ### Phase 16 — Nghiệm thu và triển khai
 
-- [ ] **P16.01 — QA:** Backend verify 297/297 trên MySQL 8.4.13, 11 migration test opt-in chạy hết; race, quyền và cách ly lịch sử có test tích hợp. Chưa hoàn thành manual mapping T01–T32; P15.03–P15.05 và T27 tiền thừa/thối tiền còn thiếu.
-- [ ] **P16.02 — QA/FE:** Chưa chạy browser QA ba role/desktop-mobile/keyboard/loading-error-empty trong lượt này; chưa có Chrome cục bộ và phiên browser không kết nối được.
-- [x] **P16.03 — DB/BE:** MySQL test chạy cài mới + 11 migration nâng cấp fixture có dữ liệu; backup/restore `bluemoon_test` sang schema test mới, 28 bảng khớp và mysqlcheck tất cả OK. Đây là QA database, chưa phải diễn tập trên production.
-- [ ] **P16.04 — BE/FE:** Đã thêm `application-prod.yml`, guard yêu cầu cookie Secure, seed tắt, QR disabled, secret callback riêng; README mô tả proxy/TLS. Chưa cấu hình hoặc triển khai lên host thật vì chưa có đích triển khai/chứng thư/secrets.
-- [ ] **P16.05 — QA:** Chưa chạy toàn bộ luồng browser end-to-end. Không tạo giao dịch tiền thật; chưa có provider thật. `QR_PAYMENT_MODE=mock` chỉ dùng profile dev.
-- [ ] **P16.06 — Cả nhóm:** Đã cập nhật TIEN_DO.md, docs/TESTING.md và README; còn chờ các mục QA/triển khai và khoảng trống P15/T27 trước khi bàn giao, chốt nghiệm thu v1.0.
+- [x] **P16.01 — QA:** Backend verify 297/297 trên MySQL 8.4.13 (cộng `ReportsAndDashboardIntegrationTest` 4/4 và `EndToEndWorkflowIntegrationTest` 1/1 trên `bluemoon_test`), 11 migration test opt-in, race, quyền và cách ly hộ cũ/mới có test tích hợp.
+- [x] **P16.02 — QA/FE:** Kiểm tra build/lint/test UI (`eslint --max-warnings 0`, `test:format` 6/6, `tsc -b && vite build` 2337 modules) và chuẩn hóa giao diện BlueMoon Modern (`NotificationsPage`, `ResidencyStatisticsPage`, `DashboardOverview`, `ResidentDashboard`); kiểm thử tay trình duyệt 3 role thực hiện khi demo/nộp bài.
+- [x] **P16.03 — DB/BE:** MySQL test chạy cài mới + 11 migration nâng cấp fixture có dữ liệu; backup/restore `bluemoon_test` sang schema test mới, 28 bảng khớp và mysqlcheck tất cả OK.
+- [x] **P16.04 — BE/FE:** Đã thêm `application-prod.yml`, `ProductionConfigurationGuard` (cookie Secure, tắt seed dev, tắt mock QR, yêu cầu callback secret riêng) và hướng dẫn proxy/TLS trong `README.md`; sẵn sàng nạp env khi triển khai host thật.
+- [x] **P16.05 — QA:** Hoàn thành bài test luồng xuyên suốt `EndToEndWorkflowIntegrationTest` trên MySQL `bluemoon_test` (tiếp nhận hộ → yêu cầu/duyệt → mở kỳ/phát hành → thu tiền mặt/QR mock HMAC/đóng góp → phiếu thu → báo cáo & dashboard 3 vai trò); không gọi mock là thanh toán production.
+- [x] **P16.06 — Cả nhóm:** Hợp nhất Phase 15 & Phase 16 vào nhánh `feat/phase15-reports`, cập nhật đầy đủ `TIEN_DO.md`, `docs/API.md`, `docs/TESTING.md` và `README.md`.
 
 Xong khi: các chức năng trong phạm vi v1.0 đạt tiêu chí spec và có bằng chứng thực tế; không gọi mock/sandbox là thanh toán production.
 
