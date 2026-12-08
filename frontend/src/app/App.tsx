@@ -1,5 +1,6 @@
 import { IntegrationSettingsPage } from '../features/settings/IntegrationSettingsPage'
 import { IntroductionPage } from './IntroductionPage'
+import { ErrorBoundary } from './ErrorBoundary'
 import { NotificationsPage } from '../features/billing/NotificationsPage'
 import { pageTitle } from './pageTitle'
 import { StatisticsLayout, StatisticsRedirect } from '../features/invoice-statistics/StatisticsLayout'
@@ -51,7 +52,7 @@ export function App() {
     main?.scrollTo(0, 0)
     main?.focus({ preventScroll: true })
   }, [location.pathname])
-  return <Routes>
+  return <ErrorBoundary><Routes>
     <Route path="/" element={<IntroductionPage />} />
     <Route path="/403" element={<StatusRoute code={403} />} />
     <Route element={<GuestRoute />}><Route path="/login" element={<LoginPage />} /><Route path="/reset-password" element={<ResetPasswordPage />} /></Route>
@@ -111,7 +112,7 @@ export function App() {
       </Route>
     </Route>
     <Route path="*" element={<StatusRoute code={404} />} />
-  </Routes>
+  </Routes></ErrorBoundary>
 }
 
 function ResidenceRequestsRoute() {

@@ -253,7 +253,7 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
           <button type="button" disabled={busy} className="intake-error-link" onClick={() => showErrors(Object.fromEntries(Object.entries(fields).filter((entry): entry is [string, string] => !!entry[1])), key)}>{intakeFieldLabel(key)}: {message}</button>
         </li>)}</ul>
       </div>}
-      <form id="household-create-form" onSubmit={submit} noValidate aria-busy={busy}>
+      <form id="household-create-form" onSubmit={submit} noValidate autoComplete="off" aria-busy={busy}>
         <fieldset className="intake-fields" disabled={busy}><div className="apartment-form-fields">
           <div hidden={step !== 0}><h2>Thông tin cư trú</h2>
           <div className="ui-field">
@@ -291,14 +291,14 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
             <legend>Tài khoản chủ hộ</legend>
             <div className="apartment-form-row">
               <Input id="household-account-username" label="Tên đăng nhập chủ hộ" value={username} required maxLength={64} disabled={busy}
-                error={fields['account.username']}
+                autoComplete="off" error={fields['account.username']}
                 onChange={event => { setUsername(event.target.value); setFields(c => ({ ...c, 'account.username': undefined })); setError('') }} />
               <Input id="household-account-password" label="Mật khẩu khởi tạo" type="password" autoComplete="new-password" value={password} required disabled={busy}
                 error={fields['account.password']}
                 onChange={event => { setPassword(event.target.value); setFields(c => ({ ...c, 'account.password': undefined })); setError('') }} />
             </div>
             <Input id="household-account-email" label="Email tài khoản chủ hộ" type="email" required value={rep.email}
-              maxLength={254} disabled={busy} error={fields['account.email'] || fields['representative.email']}
+              autoComplete="off" maxLength={254} disabled={busy} error={fields['account.email'] || fields['representative.email']}
               onChange={event => changeRep('email', event.target.value)} />
           </fieldset>
 
@@ -306,7 +306,7 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
             <legend>Chủ hộ gia đình (HEAD)</legend>
 
             <Input id="household-representative-fullName" label="Họ và tên chủ hộ" value={rep.fullName}
-              required maxLength={120} disabled={busy} error={fields['representative.fullName']}
+              required maxLength={120} autoComplete="off" disabled={busy} error={fields['representative.fullName']}
               onChange={event => changeRep('fullName', event.target.value)} />
 
             <div className="apartment-form-row">

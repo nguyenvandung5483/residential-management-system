@@ -1,39 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../../lib/api'
-import { formatDate, formatDateTime } from '../../lib/format'
+import { formatDate } from '../../lib/format'
 import { AppIcon } from '../../components/ui/AppIcon'
-import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
-import { ListPageLayout, StatCardGroup, DataTableCard, FilterBar } from '../../components/ui/ListPageLayout'
+import { ListPageLayout, StatCardGroup, FilterBar } from '../../components/ui/ListPageLayout'
 import { StatCard } from '../../components/ui/StatCard'
 import { PageState } from '../../components/ui/PageState'
-import { Table } from '../../components/ui/Table'
 import type { ResidencyReportResponse } from './types'
 import './reports.css'
-
-const EVENT_TYPE_LABELS: Record<string, string> = {
-  MOVE_IN: 'Chuyển đến',
-  MOVE_OUT: 'Chuyển đi',
-  TRANSFER_HOUSEHOLD: 'Chuyển hộ',
-  TRANSFER_APARTMENT: 'Đổi căn hộ',
-  UPDATE: 'Cập nhật nhân khẩu',
-  CHANGE_REPRESENTATIVE: 'Đổi chủ hộ',
-  REGISTER_RESIDENCE: 'Đăng ký cư trú',
-  END_REGISTRATION: 'Kết thúc đăng ký',
-}
-
-const EVENT_TYPE_TONES: Record<string, 'neutral' | 'success' | 'warning' | 'danger' | 'info'> = {
-  MOVE_IN: 'success',
-  MOVE_OUT: 'danger',
-  TRANSFER_HOUSEHOLD: 'warning',
-  TRANSFER_APARTMENT: 'info',
-  UPDATE: 'neutral',
-  CHANGE_REPRESENTATIVE: 'info',
-  REGISTER_RESIDENCE: 'success',
-  END_REGISTRATION: 'warning',
-}
 
 export function ResidencyStatisticsPage() {
   const navigate = useNavigate()

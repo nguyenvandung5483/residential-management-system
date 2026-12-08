@@ -9,6 +9,16 @@ export function NotificationBell() {
   const [myInvoices, setMyInvoices] = useState<InvoiceDto[]>([]);
   const [logs, setLogs] = useState<NotificationLogDto[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
+  const storageKey = `bluemoon_notif_seen_${user?.username ?? 'guest'}`;
+  const [seenCount, setSeenCount] = useState<number>(() => {
+    const saved = localStorage.getItem(storageKey);
+    return saved ? Number(saved) : 0;
+  });
+
+  useEffect(() => {
+    const saved = localStorage.getItem(storageKey);
+    setSeenCount(saved ? Number(saved) : 0);
+  }, [storageKey]);
 
   useEffect(() => {
     if (!user) return;
@@ -33,12 +43,6 @@ export function NotificationBell() {
 
   const isResident = user.role === 'RESIDENT';
   const totalCount = isResident ? myInvoices.length : logs.length;
-
-  const storageKey = `bluemoon_notif_seen_${user.username}`;
-  const [seenCount, setSeenCount] = useState<number>(() => {
-    const saved = localStorage.getItem(storageKey);
-    return saved ? Number(saved) : 0;
-  });
 
   const badgeCount = Math.max(0, totalCount - seenCount);
 
@@ -144,7 +148,7 @@ export function NotificationBell() {
                     <div style={{ fontSize: '13px', fontWeight: 600, color: '#1e293b' }}>{inv.feePeriodName}</div>
                     {inv.status === 'PAID' ? (
                       <div style={{ fontSize: '12px', color: '#059669', marginTop: '2px', fontWeight: 600 }}>
-                        ✓ Đã thanh toán thành công ({new Intl.NumberFormat('vi-VN').format(inv.paidAmount)} đ)
+                        Đã thanh toán thành công ({new Intl.NumberFormat('vi-VN').format(inv.paidAmount)} đ)
                       </div>
                     ) : (
                       <div style={{ fontSize: '12px', color: '#dc2626', marginTop: '2px', fontWeight: 600 }}>

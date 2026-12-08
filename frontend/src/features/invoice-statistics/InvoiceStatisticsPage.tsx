@@ -90,8 +90,6 @@ export function InvoiceStatisticsPage() {
     setAppliedRange({ fromDate: '', toDate: '' })
   }
 
-  const amount = (value: string, count: number) => <><strong className="invoice-statistics-money">{formatMoney(value)}</strong><div className="ui-hint">{count.toLocaleString('vi-VN')} hóa đơn</div></>
-
   return <ListPageLayout className="invoice-statistics-page">
     
     <section className="panel invoice-statistics-filter" aria-label="Lọc thống kê"><InvoicePeriodFilter value={periodId} onChange={value => setParams(value ? { feePeriodId: value } : {})} />
