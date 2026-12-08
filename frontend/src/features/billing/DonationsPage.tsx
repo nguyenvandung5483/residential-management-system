@@ -134,15 +134,6 @@ export function DonationsPage() {
               onClick={() => navigate('/donation-campaigns')}
             />
           </StatCardGroup>
-
-          <DataTableCard
-            title="Tổng hợp theo đợt đóng góp"
-            count={data.campaigns.length}
-            countLabel="đợt đóng góp"
-            toolbar={<Link className="btn btn-secondary" to="/donation-campaigns">Xem chi tiết đợt đóng góp →</Link>}
-          >
-            <p className="ui-hint">Danh sách chi tiết và thực thu từng đợt đóng góp được quản lý tại mục Đóng góp tự nguyện. Bấm nút bên trên để xem chi tiết.</p>
-          </DataTableCard>
         </>
       )}
     </ListPageLayout>

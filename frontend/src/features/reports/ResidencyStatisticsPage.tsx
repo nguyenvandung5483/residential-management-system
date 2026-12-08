@@ -178,15 +178,6 @@ export function ResidencyStatisticsPage() {
               </dl>
             </section>
           </div>
-
-          <DataTableCard
-            title="Biến động cư trú trong kỳ"
-            count={data.events.totalEvents}
-            countLabel="biến động"
-            toolbar={<Link className="btn btn-secondary" to="/residence-events">Xem chi tiết biến động cư trú →</Link>}
-          >
-            <p className="ui-hint">Danh sách chi tiết các biến động cư trú được quản lý tại mục Biến động cư trú. Bấm nút bên trên để xem chi tiết.</p>
-          </DataTableCard>
         </>
       )}
     </ListPageLayout>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../lib/api'
 import { formatDate, formatMoney } from '../../lib/format'
 import { AppIcon } from '../../components/ui/AppIcon'
@@ -99,14 +99,6 @@ export function InvoiceStatisticsPage() {
     {loading ? <PageState kind="loading" title="Đang tải thống kê…" /> : error ? <PageState kind="error" title="Không tải được thống kê" description={error} onRetry={() => setAttempt(n => n + 1)} /> : data && <>
       <InvoiceStatisticsCards totals={data.totals} onBrowse={browse} />
       <FeeCharts data={data} />
-      <DataTableCard
-        title="Thống kê theo đợt thu"
-        count={data.periods.length}
-        countLabel="đợt thu"
-        toolbar={<Link className="btn btn-secondary" to="/fee-periods">Xem chi tiết đợt thu phí →</Link>}
-      >
-        <p className="ui-hint">Danh sách chi tiết từng đợt thu phí được quản lý tại mục Đợt thu phí. Bấm nút bên trên để xem và tra cứu hóa đơn theo đợt.</p>
-      </DataTableCard>
     </>}
 
     <section className="cash-flow-section" aria-labelledby="cash-flow-heading">
