@@ -1,5 +1,7 @@
 # Tiến độ và phân chia công việc BlueMoon v1.0
 
+**Phase 16 — cập nhật kiểm chứng (07/12/2026):** Đã thêm profile `prod`, chốt fail-fast cookie Secure/seed dev/QR mock/secret callback và hướng dẫn TLS/proxy trong README. Maven verify + package trên MySQL 8.4.13 qua **297/297 test, 0 skip**, gồm cả 11 migration test opt-in chạy trên 21 schema `_test` cô lập. Backup/restore schema kiểm thử qua 28 bảng và `mysqlcheck`; frontend build, ESLint và 16 unit assertions qua. `-CheckOnly` xác nhận DB ứng dụng `bluemoon_invoice_demo` V32, khớp code. Bằng chứng và giới hạn tại `docs/TESTING.md`. Phase 16 vẫn **chưa nghiệm thu**: chưa có browser QA/host production/proxy/chứng thư/provider thật; Phase 15 còn P15.03–P15.05; T27 tiền mặt trong spec chưa được cashier hỗ trợ phần tiền đưa/thối lại.
+
 **Cấu hình tích hợp Admin (05/12/2026):** Thêm trang `/settings/integrations`, liên kết trong sidebar và hồ sơ ADMIN. API GET/PUT chỉ ADMIN, CSRF khi lưu; đổi ngân hàng VietQR, token SePay, secret webhook và Gmail gửi thông báo, áp dụng cho thao tác tiếp theo mà không restart. Bí mật không trả về client, để trống giữ nguyên, lưu file mã hóa trong `.local/integrations` thay vì thay đổi schema. Không đổi nhà cung cấp ngoài VietQR/SePay. Xem API.md về lưu trữ và TESTING.md về kiểm chứng.
 
 **Bổ sung tạm dừng / tiếp tục đợt thu (04/12/2026):** ADMIN/STAFF có icon Tạm dừng/Tiếp tục trực tiếp tại cột Thao tác và trang chi tiết. Thêm PAUSED cho hiển thị/lọc/thống kê, giữ trạng thái lưu OPEN/CLOSED và khóa cấu hình. Pause chặn thanh toán mới và phát hành thêm; resume giữ hóa đơn/ngày bắt đầu/đơn giá/hạn, không phát hành lại. Retry giao dịch đã thu vẫn trả phiếu cũ; khóa period trước invoice để đồng bộ với pause. V27 thêm collection_paused; B28 hiện là baseline từ database.sql, giữ B26/B27 cũ. V27 đã áp ở schema test từ lượt trước; V28 chưa chạy MySQL migration, không áp migration/restart backend ứng dụng. Kiểm tra tập trung và giới hạn xem docs/TESTING.md.
@@ -32,7 +34,7 @@ Cập nhật: **04/12/2026**. Đây là **file duy nhất theo dõi tiến độ
 
 ## 1. Hiện đang ở đâu?
 
-Hiện tại: đã triển khai phạm vi mã Task 01–09, rà soát Task 10, bổ sung thống kê hóa đơn P15.02 ở Task 11, hoàn thiện cash/P12.02 và QR mock/đối soát P12.03–P12.07. Chưa nghiệm thu trình duyệt, chưa có provider tiền thật và chưa hoàn tất QA migration/e2e/race/rollback của P12.08. Các điểm chặn Phase 11 ở mục Task 10; giới hạn PAID và kiểm tra P15.02 ở đầu file. Không áp V28 lên DB ứng dụng.
+Hiện tại: đang làm Phase 16 sau các phần mã Task 01–14 và thống kê hóa đơn P15.02. Backend/full migration QA đã qua trên database thử; DB ứng dụng `bluemoon_invoice_demo` hiện V32. Phase 16 còn browser QA, kiểm tra demo xuyên suốt, triển khai thật và các điểm chặn v1.0 nêu ở đầu file. P15.03–P15.05 và nghiệm thu trình duyệt P15.02 vẫn chưa hoàn tất.
 
 ### Các mốc trước — lịch sử, không phải trạng thái hiện tại
 
@@ -480,12 +482,12 @@ Xong khi: số liệu truy vết được tới hóa đơn/phiếu/đăng ký ng
 
 ### Phase 16 — Nghiệm thu và triển khai
 
-- [ ] **P16.01 — QA:** Chạy ma trận T01–T32 trong spec và ca bổ sung; kiểm tra đồng thời, quyền và cách ly hộ cũ/mới trên MySQL thật.
-- [ ] **P16.02 — QA/FE:** Kiểm thử trình duyệt ba role, desktop/mobile, bàn phím, loading/error/empty và các thao tác form thực tế.
-- [ ] **P16.03 — DB/BE:** Kiểm thử cài mới, nâng cấp có dữ liệu, backup/khôi phục và kiểm tra toàn vẹn; không reset dữ liệu để che lỗi.
-- [ ] **P16.04 — BE/FE:** Cấu hình môi trường triển khai, HTTPS/session cookie, proxy và tắt dev/mock không phù hợp; secret không vào Git.
-- [ ] **P16.05 — QA:** Chạy kịch bản xuyên suốt tiếp nhận → yêu cầu/duyệt → phát hành → thu/phiếu → thống kê; lập dữ liệu demo an toàn qua cơ chế hiện hành.
-- [ ] **P16.06 — Cả nhóm:** Cập nhật đúng các tài liệu nguồn, hướng dẫn bàn giao/demo, kết quả và giới hạn còn lại; chốt nghiệm thu v1.0.
+- [ ] **P16.01 — QA:** Backend verify 297/297 trên MySQL 8.4.13, 11 migration test opt-in chạy hết; race, quyền và cách ly lịch sử có test tích hợp. Chưa hoàn thành manual mapping T01–T32; P15.03–P15.05 và T27 tiền thừa/thối tiền còn thiếu.
+- [ ] **P16.02 — QA/FE:** Chưa chạy browser QA ba role/desktop-mobile/keyboard/loading-error-empty trong lượt này; chưa có Chrome cục bộ và phiên browser không kết nối được.
+- [x] **P16.03 — DB/BE:** MySQL test chạy cài mới + 11 migration nâng cấp fixture có dữ liệu; backup/restore `bluemoon_test` sang schema test mới, 28 bảng khớp và mysqlcheck tất cả OK. Đây là QA database, chưa phải diễn tập trên production.
+- [ ] **P16.04 — BE/FE:** Đã thêm `application-prod.yml`, guard yêu cầu cookie Secure, seed tắt, QR disabled, secret callback riêng; README mô tả proxy/TLS. Chưa cấu hình hoặc triển khai lên host thật vì chưa có đích triển khai/chứng thư/secrets.
+- [ ] **P16.05 — QA:** Chưa chạy toàn bộ luồng browser end-to-end. Không tạo giao dịch tiền thật; chưa có provider thật. `QR_PAYMENT_MODE=mock` chỉ dùng profile dev.
+- [ ] **P16.06 — Cả nhóm:** Đã cập nhật TIEN_DO.md, docs/TESTING.md và README; còn chờ các mục QA/triển khai và khoảng trống P15/T27 trước khi bàn giao, chốt nghiệm thu v1.0.
 
 Xong khi: các chức năng trong phạm vi v1.0 đạt tiêu chí spec và có bằng chứng thực tế; không gọi mock/sandbox là thanh toán production.
 

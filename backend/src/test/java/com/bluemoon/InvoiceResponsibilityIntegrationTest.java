@@ -118,7 +118,10 @@ class InvoiceResponsibilityIntegrationTest {
         LocalDate today=LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
         var h=households.create(admin,new CreateHouseholdRequest(apartmentId,today,null,
                 new CreateHouseholdRequest.RepresentativeInput("Today's head",LocalDate.of(1980,1,1),Gender.MALE,null,Long.toString(IDS.incrementAndGet()),null),account(),List.of()));
-        assertThat(resolver.resolve(admin,apartmentId,Instant.now()).orElseThrow().householdId()).isEqualTo(Long.valueOf(h.id()));
+        LocalDateTime recordedAt=jdbc.queryForObject("SELECT effective_at FROM residence_events WHERE household_id=? AND event_type='MOVE_IN' ORDER BY id LIMIT 1",LocalDateTime.class,Long.valueOf(h.id()));
+        assertThat(recordedAt).isNotNull();
+        Instant justAfterRecordedMoveIn=recordedAt.toInstant(ZoneOffset.UTC).plusMillis(1);
+        assertThat(resolver.resolve(admin,apartmentId,justAfterRecordedMoveIn).orElseThrow().householdId()).isEqualTo(Long.valueOf(h.id()));
         assertThat(resolver.check(admin).issues()).noneMatch(i->i.apartmentId().equals(apartmentId.toString()));
     }
     @Test void previewIdentifiesApartmentAndPendingEventsForLegacyIntakeToday() {

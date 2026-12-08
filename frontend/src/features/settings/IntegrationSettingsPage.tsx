@@ -20,6 +20,10 @@ export function IntegrationSettingsPage() {
   const [success, setSuccess] = useState('')
   const [busy, setBusy] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [guide, setGuide] = useState<'sepay' | 'webhook' | 'gmail' | null>(null)
+  const helpBtn = (kind: 'sepay' | 'webhook' | 'gmail') => (
+    <button type="button" onClick={e => { e.preventDefault(); setGuide(kind) }} title="Hướng dẫn lấy mã" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '18px', height: '18px', marginLeft: '6px', verticalAlign: 'middle', borderRadius: '999px', border: '1px solid #cbd5e1', background: '#f8fafc', color: '#2563eb', fontWeight: 700, fontSize: '11px', cursor: 'pointer', padding: 0 }}>?</button>
+  )
   useEffect(() => {
     const controller = new AbortController()
     api<Settings>('/admin/integration-settings', { signal: controller.signal })
@@ -70,8 +74,8 @@ export function IntegrationSettingsPage() {
           <label className="ui-field">Mẫu QR<select className="ui-input" value={settings.template} onChange={event => change('template', event.target.value)}>
             <option value="compact2">Gọn, có tên tài khoản</option><option value="compact">Gọn</option><option value="qr_only">Chỉ mã QR</option><option value="print">Bản in</option>
           </select></label>
-          <Input label="SePay API token" type="password" autoComplete="new-password" value={secrets.sepayApiToken} maxLength={2048} hint={secretHint(settings.sepayApiTokenConfigured)} onChange={event => secret('sepayApiToken', event.target.value)} />
-          <Input label="Secret webhook" type="password" autoComplete="new-password" minLength={32} value={secrets.webhookSecret} maxLength={2048} hint={secretHint(settings.webhookSecretConfigured)} onChange={event => secret('webhookSecret', event.target.value)} />
+          <Input label={<>SePay API token{helpBtn('sepay')}</>} type="password" autoComplete="new-password" value={secrets.sepayApiToken} maxLength={2048} hint={secretHint(settings.sepayApiTokenConfigured)} onChange={event => secret('sepayApiToken', event.target.value)} />
+          <Input label={<>Secret webhook{helpBtn('webhook')}</>} type="password" autoComplete="new-password" minLength={32} value={secrets.webhookSecret} maxLength={2048} hint={secretHint(settings.webhookSecretConfigured)} onChange={event => secret('webhookSecret', event.target.value)} />
         </div>
       </fieldset>
       <fieldset disabled={busy}>
@@ -80,13 +84,47 @@ export function IntegrationSettingsPage() {
         <div className="integration-settings-grid">
           <Input label="Địa chỉ Gmail gửi đi" type="email" value={settings.mailUsername} required={settings.mailEnabled} maxLength={254} onChange={event => change('mailUsername', event.target.value)} />
           <Input label="Tên người gửi" value={settings.mailFromName} maxLength={120} onChange={event => change('mailFromName', event.target.value)} />
-          <Input label="Mật khẩu ứng dụng Gmail" type="password" autoComplete="new-password" value={secrets.mailPassword} maxLength={2048} hint={secretHint(settings.mailPasswordConfigured)} onChange={event => secret('mailPassword', event.target.value)} />
+          <Input label={<>Mật khẩu ứng dụng Gmail{helpBtn('gmail')}</>} type="password" autoComplete="new-password" value={secrets.mailPassword} maxLength={2048} hint={secretHint(settings.mailPasswordConfigured)} onChange={event => secret('mailPassword', event.target.value)} />
         </div>
         <p className="ui-hint">Dùng mật khẩu ứng dụng Gmail. Kết nối qua smtp.gmail.com:587 với STARTTLS.</p>
       </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
       {success && <p role="status">{success}</p>}
       <Button type="submit" busy={busy} busyLabel="Đang lưu…">Lưu cấu hình</Button>
+      {guide && (
+        <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(15,23,42,0.5)', padding: '16px' }}>
+          <div style={{ width: '100%', maxWidth: '460px', backgroundColor: '#fff', borderRadius: '14px', padding: '22px', boxShadow: '0 20px 25px rgba(0,0,0,0.15)' }}>
+            <h3 style={{ margin: '0 0 10px', fontSize: '17px', fontWeight: 700 }}>
+              {guide === 'sepay' ? 'Hướng dẫn lấy SePay API Token' : guide === 'webhook' ? 'Hướng dẫn cấu hình Secret Webhook' : 'Hướng dẫn lấy Mật khẩu ứng dụng Gmail'}
+            </h3>
+            <div style={{ fontSize: '14px', color: '#334155', lineHeight: 1.6 }}>
+              {guide === 'sepay' && (
+                <ol style={{ paddingLeft: '18px', margin: 0 }}>
+                  <li>Truy cập <a href="https://my.sepay.vn" target="_blank" rel="noreferrer">https://my.sepay.vn</a> và đăng nhập.</li>
+                  <li>Bấm vào tên tài khoản ở góc trên phải (hoặc nhấn <strong>Ctrl + K</strong> gõ <code>API</code>) → chọn <strong>API Access</strong>.</li>
+                  <li>Tạo <strong>API Token</strong> mới rồi copy dán vào ô này (thường gồm <strong>64 ký tự</strong> chữ và số viết liền, vd: <code>LF6O...3ALGOG</code>, không để dư dấu cách).</li>
+                </ol>
+              )}
+              {guide === 'webhook' && (
+                <ol style={{ paddingLeft: '18px', margin: 0 }}>
+                  <li>Tự đặt một chuỗi bí mật bất kỳ có độ dài <strong>tối thiểu 32 ký tự</strong> (vd: <code>bluemoon_webhook_secret_2026_abcd1234</code> — 37 ký tự).</li>
+                  <li>Trên <a href="https://my.sepay.vn" target="_blank" rel="noreferrer">my.sepay.vn</a> → <strong>Tích hợp Webhooks</strong> → nhập URL <code>/api/payments/webhook</code> và header <code>X-Webhook-Secret</code> trùng với chuỗi này.</li>
+                </ol>
+              )}
+              {guide === 'gmail' && (
+                <ol style={{ paddingLeft: '18px', margin: 0 }}>
+                  <li>Bật <strong>Xác minh 2 bước</strong> tại <a href="https://myaccount.google.com/security" target="_blank" rel="noreferrer">myaccount.google.com/security</a>.</li>
+                  <li>Vào <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">myaccount.google.com/apppasswords</a>, nhập tên ứng dụng (vd: <code>BlueMoon</code>) và bấm <strong>Tạo</strong>.</li>
+                  <li>Copy chuỗi đúng <strong>16 ký tự</strong> viết liền không dấu cách dán vào ô này (vd: Google hiện <code>abcd efgh ijkl mnop</code> → nhập <code>abcdefghijklmnop</code>).</li>
+                </ol>
+              )}
+            </div>
+            <div style={{ marginTop: '16px', textAlign: 'right' }}>
+              <Button type="button" onClick={() => setGuide(null)}>Đã hiểu</Button>
+            </div>
+          </div>
+        </div>
+      )}
     </form>
   </div>
 }

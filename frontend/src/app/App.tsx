@@ -1,5 +1,6 @@
 import { IntegrationSettingsPage } from '../features/settings/IntegrationSettingsPage'
 import { IntroductionPage } from './IntroductionPage'
+import { NotificationsPage } from '../features/billing/NotificationsPage'
 import { pageTitle } from './pageTitle'
 import { StatisticsLayout, StatisticsRedirect } from '../features/invoice-statistics/StatisticsLayout'
 import { lazy, Suspense, useEffect } from 'react'
@@ -57,6 +58,7 @@ export function App() {
     <Route element={<ProtectedRoute />}>
       <Route element={<AppLayout />}>
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/news" element={<NewsPage />} />
         <Route path="/news/:id" element={<NewsDetailPage />} />
         <Route path="/profile" element={<ProfilePage />} />

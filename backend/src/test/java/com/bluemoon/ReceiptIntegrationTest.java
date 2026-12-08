@@ -146,6 +146,35 @@ class ReceiptIntegrationTest {
         return String.format("08%010d", IDENTITY_SEQ.incrementAndGet() % 10_000_000_000L);
     }
 
+    void seedInvoice(Long invoiceId, Long householdId, Long apartmentId, Long payerUserId, long amount) {
+        long periodId = 5_000_000_000_000L + invoiceId;
+        int year = 9000;
+        int month = 1;
+        while (jdbc.queryForObject("select count(*) from fee_periods where year=? and month=?", Integer.class, year, month) > 0) {
+            month++;
+            if (month > 12) { month = 1; year--; }
+        }
+        jdbc.update("""
+                insert into fee_periods(id,year,month,name,created_by,due_date,expected_end_date)
+                values(?,?,?,?,?,'2099-01-20','2099-01-31')
+                """, periodId, year, month, prefix + "TEST-RECEIPT-PERIOD-" + invoiceId, staffId);
+        var apartment = jdbc.queryForMap("select code,area from apartments where id=?", apartmentId);
+        jdbc.update("""
+                insert into invoices(id,invoice_no,apartment_id,household_id,fee_period_id,responsible_user_id,
+                    apartment_code_snapshot,apartment_area_snapshot,payer_name_snapshot,total_amount,status,
+                    issued_by,issued_at)
+                values(?,?,?,?,?,?,?,?,?,?,'UNPAID',?,UTC_TIMESTAMP(6))
+                """, invoiceId, prefix + "INV" + invoiceId, apartmentId, householdId, periodId, payerUserId,
+                apartment.get("code"), apartment.get("area"), "Test receipt payer", amount, staffId);
+    }
+
+    void seedDonationCampaign(Long campaignId) {
+        jdbc.update("""
+                insert into donation_campaigns(id,code,name,purpose,starts_on,ends_on,created_by)
+                values(?,?,?,'Receipt integration test','2026-01-01','9999-12-31',?)
+                """, campaignId, prefix + "DC" + campaignId, "Test donation campaign", adminId);
+    }
+
     MockHttpSession login(String username, String password) throws Exception {
         var initial = mvc.perform(get("/api/auth/csrf")).andReturn();
         var session = (MockHttpSession) initial.getRequest().getSession();
@@ -261,8 +290,16 @@ class ReceiptIntegrationTest {
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> assertThat(((BusinessException) ex).code()).isEqualTo("RECEIPT_ALREADY_EXISTS"));
 
+        // QR receipts cannot be created directly without verified bank transaction
+        Long unverifiedQrInvId = createInvoiceForReceipt(apartmentId, householdId, payerUserId, prefix + "INV", "Chủ hộ INV", 960000L);
+        assertThatThrownBy(() -> receiptService.createInvoiceReceipt(new CreateInvoiceReceiptCommand(
+                unverifiedQrInvId, householdId, apartmentId, payerUserId, null, null,
+                "Hóa đơn QR T12", items, 960000L, PaymentMethod.QR, null, "VIETQR_MB", Instant.parse("2026-12-02T17:30:00Z"), null)))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).code()).isEqualTo("VALIDATION_ERROR"));
+
         // QR invoice receipt settles atomically via PaymentCompletionService without confirmedByUserId
-        Long invoiceIdQr = createInvoiceForReceipt(apartmentId, householdId, payerUserId, prefix + "INV", "Chủ hộ INV", 960000L);
+        Long invoiceIdQr = unverifiedQrInvId;
         var qrCompleted = new TransactionTemplate(transactionManager).execute(status ->
                 paymentCompletionService.complete(new CompleteInvoicePaymentCommand(
                         invoiceIdQr, BigDecimal.valueOf(960000L), PaymentMethod.QR,

@@ -33,9 +33,10 @@ class FeePeriodIndependentApiTest {
         write(staff,post("/api/fee-periods"),Map.of("year",2033,"month",1,"name","Invalid order","dueDate","2033-01-25","expectedEndDate","2033-01-24")).andExpect(status().isBadRequest());
         write(staff,post("/api/fee-periods"),Map.of("year",2033,"month",1,"name","Independent","dueDate","2033-02-01","expectedEndDate","2033-02-02")).andExpect(status().isCreated()).andExpect(jsonPath("$.dueDate").value("2033-02-01")).andExpect(jsonPath("$.pricingLockedAt").isEmpty());
     }
-    @Test void retiredCalendarEndpointsAreUnavailableAndRealStartValidatesPeriodSetup()throws Exception {
+    @Test void retiredCalendarEndpointsRemainUnavailableAndRealStartRequiresPricing()throws Exception {
         mvc.perform(get("/api/billing-settings").session(admin)).andExpect(status().isNotFound());mvc.perform(get("/api/fee-periods/"+id+"/schedule").session(admin)).andExpect(status().isNotFound());
-        write(admin,post("/api/fee-periods/"+id+"/schedule"),Map.of("expectedVersionId","1")).andExpect(status().isNotFound());write(admin,post("/api/fee-periods/"+id+"/start"),Map.of()).andExpect(status().isUnprocessableEntity());
+        write(admin,post("/api/fee-periods/"+id+"/schedule"),Map.of("expectedVersionId","1")).andExpect(status().isNotFound());
+        write(admin,post("/api/fee-periods/"+id+"/start"),Map.of()).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("FEE_PERIOD_PRICING_EMPTY"));
     }
     @Test void timingPermissionsCsrfAndActiveDeadlineAreCheckedByBackend()throws Exception {
         String path="/api/fee-periods/"+id+"/timing";
