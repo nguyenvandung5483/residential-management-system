@@ -8,6 +8,8 @@ import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
 import { PageState } from '../../../components/ui/PageState'
 import { Table } from '../../../components/ui/Table'
+import { StatCardGroup } from '../../../components/ui/ListPageLayout'
+import { StatCard } from '../../../components/ui/StatCard'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import { ResidentFormModal } from '../../residents/components/ResidentFormModal'
 import { ResidentMoveOutModal } from '../../residents/components/ResidentMoveOutModal'
@@ -71,7 +73,11 @@ export function HouseholdDetailPage() {
   const inactiveCount = data ? data.members.length - activeMembers.length : 0
 
   return <>
-    <Link className="apartment-back-link" to="/households"><AppIcon name="back" />Danh sách hộ gia đình</Link>
+    <nav className="apartment-breadcrumb" aria-label="Đường dẫn">
+      <Link to="/households"><AppIcon name="back" />Danh sách hộ gia đình</Link>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">{data ? householdTitle(data) : 'Chi tiết hộ gia đình'}</span>
+    </nav>
     {loading ? <PageState kind="loading" title="Đang tải hộ gia đình…" />
       : notFound ? <PageState kind="empty" title="Không tìm thấy hộ gia đình" description="Hộ gia đình không tồn tại hoặc bạn không có quyền truy cập." />
       : error ? <PageState kind="error" title="Không tải được hộ gia đình" description={error} onRetry={() => setAttempt(v => v + 1)} />
@@ -99,6 +105,35 @@ export function HouseholdDetailPage() {
           )}
         </section>
 
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
+          <StatCardGroup label="Thông tin tổng quan hộ gia đình">
+          <StatCard
+            label="Trạng thái cư trú"
+            icon={<AppIcon name="house" />}
+            tone={data.active ? 'success' : 'neutral'}
+            value={data.active ? 'Đang cư trú' : 'Đã chuyển đi'}
+          />
+          <StatCard
+            label="Chủ hộ"
+            icon={<AppIcon name="people" />}
+            tone="primary"
+            value={data.representative?.fullName || 'Chưa cập nhật'}
+          />
+          <StatCard
+            label="Thành viên đang cư trú"
+            icon={<AppIcon name="people" />}
+            tone="primary"
+            value={`${activeMembers.length} người`}
+          />
+            <StatCard
+              label="Ngày chuyển vào"
+              icon={<AppIcon name="history" />}
+              tone="neutral"
+              value={formatDate(data.moveInDate)}
+            />
+          </StatCardGroup>
+        </div>
+
         {notice && <p className="profile-success" role="status">{notice}</p>}
 
         <div className="dashboard-grid apartment-detail-grid">
@@ -119,6 +154,35 @@ export function HouseholdDetailPage() {
               <div><dt>Ngày tạo hồ sơ</dt><dd>{formatDateTime(data.createdAt)}</dd></div>
             </dl>
           </section>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
+          <StatCardGroup label="Thông tin tổng quan hộ gia đình">
+          <StatCard
+            label="Trạng thái cư trú"
+            icon={<AppIcon name="house" />}
+            tone={data.active ? 'success' : 'neutral'}
+            value={data.active ? 'Đang cư trú' : 'Đã chuyển đi'}
+          />
+          <StatCard
+            label="Chủ hộ"
+            icon={<AppIcon name="people" />}
+            tone="primary"
+            value={data.representative?.fullName || 'Chưa cập nhật'}
+          />
+          <StatCard
+            label="Thành viên đang cư trú"
+            icon={<AppIcon name="people" />}
+            tone="primary"
+            value={`${activeMembers.length} người`}
+          />
+            <StatCard
+              label="Ngày chuyển vào"
+              icon={<AppIcon name="history" />}
+              tone="neutral"
+              value={formatDate(data.moveInDate)}
+            />
+          </StatCardGroup>
+        </div>
 
           <section className="panel" aria-labelledby="household-rep-title">
             <div className="panel-heading">
@@ -141,6 +205,35 @@ export function HouseholdDetailPage() {
               </div>
             </dl>
           </section>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
+          <StatCardGroup label="Thông tin tổng quan hộ gia đình">
+          <StatCard
+            label="Trạng thái cư trú"
+            icon={<AppIcon name="house" />}
+            tone={data.active ? 'success' : 'neutral'}
+            value={data.active ? 'Đang cư trú' : 'Đã chuyển đi'}
+          />
+          <StatCard
+            label="Chủ hộ"
+            icon={<AppIcon name="people" />}
+            tone="primary"
+            value={data.representative?.fullName || 'Chưa cập nhật'}
+          />
+          <StatCard
+            label="Thành viên đang cư trú"
+            icon={<AppIcon name="people" />}
+            tone="primary"
+            value={`${activeMembers.length} người`}
+          />
+            <StatCard
+              label="Ngày chuyển vào"
+              icon={<AppIcon name="history" />}
+              tone="neutral"
+              value={formatDate(data.moveInDate)}
+            />
+          </StatCardGroup>
+        </div>
 
           <section className="panel apartment-household-panel" aria-labelledby="household-members-title">
             <div className="panel-heading">
@@ -211,14 +304,74 @@ export function HouseholdDetailPage() {
               ]} />
           </section>
 
-          <div className="apartment-household-panel">
-            <ResidenceEventsSection
-              title="Lịch sử biến động cư trú của hộ"
-              endpoint={`/households/${data.id}/events`}
-              reloadKey={eventReloadKey}
-              showResident
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
+          <StatCardGroup label="Thông tin tổng quan hộ gia đình">
+          <StatCard
+            label="Trạng thái cư trú"
+            icon={<AppIcon name="house" />}
+            tone={data.active ? 'success' : 'neutral'}
+            value={data.active ? 'Đang cư trú' : 'Đã chuyển đi'}
+          />
+          <StatCard
+            label="Chủ hộ"
+            icon={<AppIcon name="people" />}
+            tone="primary"
+            value={data.representative?.fullName || 'Chưa cập nhật'}
+          />
+          <StatCard
+            label="Thành viên đang cư trú"
+            icon={<AppIcon name="people" />}
+            tone="primary"
+            value={`${activeMembers.length} người`}
+          />
+            <StatCard
+              label="Ngày chuyển vào"
+              icon={<AppIcon name="history" />}
+              tone="neutral"
+              value={formatDate(data.moveInDate)}
             />
-          </div>
+          </StatCardGroup>
+        </div>
+
+          <details className="apartment-household-panel" open>
+            <summary style={{ cursor: 'pointer', padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', listStyle: 'none' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                <span style={{ width: '40px', height: '40px', borderRadius: '12px', backgroundColor: '#eff6ff', color: '#2563eb', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <AppIcon name="house" />
+                </span>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '15px', color: '#0f172a' }}>Hồ sơ thường trú / tạm trú / tạm vắng của hộ</div>
+                  <div style={{ fontSize: '13px', color: '#64748b', marginTop: '2px' }}>Quản lý các giấy tờ và lịch sử biến động cư trú liên quan đến hộ gia đình.</div>
+                </div>
+              </div>
+              <span className="btn btn-secondary" style={{ fontSize: '13px', padding: '6px 12px', flexShrink: 0 }}>Mở rộng / Thu gọn</span>
+            </summary>
+            <div style={{ padding: '0 20px 16px' }}>
+              <ResidenceEventsSection
+                title="Lịch sử biến động cư trú của hộ"
+                endpoint={`/households/${data.id}/events`}
+                reloadKey={eventReloadKey}
+                showResident
+              />
+            </div>
+          </details>
+
+          <section className="apartment-household-panel" style={{ padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <span style={{ width: '40px', height: '40px', borderRadius: '12px', backgroundColor: '#eff6ff', color: '#2563eb', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <AppIcon name="history" />
+              </span>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#0f172a' }}>Yêu cầu đang chờ duyệt</h3>
+                <p className="ui-hint" style={{ margin: '2px 0 0' }}>
+                  Danh sách các yêu cầu thay đổi nhân khẩu, tạm trú/tạm vắng đang trong quá trình xử lý.
+                </p>
+              </div>
+            </div>
+            <Link className="btn btn-secondary" to={canManage ? '/residence-requests' : '/my-requests'}>
+              Xem tất cả →
+            </Link>
+          </section>
         </div>
 
         {editingHousehold && (

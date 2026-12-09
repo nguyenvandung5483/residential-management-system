@@ -84,7 +84,7 @@ export function ResidentDashboard({ fullName }: { fullName: string }) {
         </p>
       </section>
 
-      <StatCardGroup label="Thông tin hộ gia đình của tôi" className="resident-dashboard-cards">
+      <div role="region" aria-label="Thông tin hộ gia đình của tôi" className="resident-dashboard-cards" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
         <StatCard
           label="Thành viên hộ"
           value={r.hasActiveHousehold ? r.activeMemberCount.toLocaleString('vi-VN') : '0'}
@@ -113,7 +113,7 @@ export function ResidentDashboard({ fullName }: { fullName: string }) {
           tone="neutral"
           icon={<AppIcon name="requests" />}
         />
-      </StatCardGroup>
+      </div>
 
       <section className="resident-quick-links" aria-label="Thao tác nhanh cư dân">
         <Link to="/my-household" className="overview-task">

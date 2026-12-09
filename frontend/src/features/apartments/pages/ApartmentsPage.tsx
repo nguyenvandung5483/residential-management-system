@@ -2,7 +2,7 @@ import { ActionButton, IconButton } from '../../../components/ui/ActionButton'
 import { ListPageLayout, StatCardGroup, DataTableCard, FilterBar, SearchInput, RowActions } from '../../../components/ui/ListPageLayout'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useSearchParams } from 'react-router'
+import { Navigate, useSearchParams } from 'react-router'
 import { api } from '../../../lib/api'
 import { describeExcelSort, exportToExcel, fetchAllPages } from '../../../lib/excelExport'
 import { formatArea, formatDate } from '../../../lib/format'
@@ -119,6 +119,9 @@ export function ApartmentsPage() {
       ],
       rows,
     })
+  }
+  if (isResident && !loading && !error && data?.items.length === 1) {
+    return <Navigate to={`/apartments/${data.items[0].id}`} replace />
   }
   return <ListPageLayout className="apartment-list-page">
     <PageHeader title={isResident ? 'Căn hộ của tôi' : 'Căn hộ'}

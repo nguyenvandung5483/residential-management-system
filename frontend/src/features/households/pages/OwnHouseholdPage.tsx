@@ -5,6 +5,8 @@ import { AppIcon } from '../../../components/ui/AppIcon'
 import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
 import { RowActions } from '../../../components/ui/ListPageLayout'
+import { StatCardGroup } from '../../../components/ui/ListPageLayout'
+import { StatCard } from '../../../components/ui/StatCard'
 import { PageState } from '../../../components/ui/PageState'
 import { Table } from '../../../components/ui/Table'
 import { Tooltip } from '../../../components/ui/Tooltip'
@@ -81,6 +83,11 @@ export function OwnHouseholdPage() {
 
   return (
     <div className="resident-workspace">
+      <nav className="apartment-breadcrumb" aria-label="Đường dẫn">
+        <Link to="/dashboard"><AppIcon name="house" />Trang chủ</Link>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Hộ gia đình</span>
+      </nav>
       <section className="dashboard-intro apartments-intro">
         <div>
           <h1>Hộ gia đình</h1>
@@ -127,15 +134,38 @@ export function OwnHouseholdPage() {
         <PageState kind="error" title="Không tải được hộ gia đình" description={error} onRetry={() => setAttempt(value => value + 1)} />
       ) : data && (
         <>
-          <section className="panel resident-household-summary" aria-label="Thông tin tổng quan hộ gia đình">
-            <dl>
-              <div><dt>Căn hộ hiện tại</dt><dd>Căn hộ {data.apartment.code}</dd></div>
-              <div><dt>Chủ hộ</dt><dd>{data.representative?.fullName || 'Chưa ghi nhận'}</dd></div>
-              <div><dt>Ngày chuyển vào</dt><dd>{formatDate(data.moveInDate)}</dd></div>
-              <div><dt>Số nhân khẩu đang ở</dt><dd>{data.memberCount} người</dd></div>
-              <div><dt>Yêu cầu chờ duyệt</dt><dd>{requests?.statistics.PENDING ?? 0} yêu cầu</dd></div>
-            </dl>
-          </section>
+          <div role="region" aria-label="Thông tin tổng quan hộ gia đình" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
+            <StatCard
+              label="Căn hộ hiện tại"
+              icon={<AppIcon name="building" />}
+              tone="primary"
+              value={`Căn hộ ${data.apartment.code}`}
+            />
+            <StatCard
+              label="Chủ hộ"
+              icon={<AppIcon name="people" />}
+              tone="primary"
+              value={data.representative?.fullName || 'Chưa ghi nhận'}
+            />
+            <StatCard
+              label="Ngày chuyển vào"
+              icon={<AppIcon name="history" />}
+              tone="neutral"
+              value={formatDate(data.moveInDate)}
+            />
+            <StatCard
+              label="Số nhân khẩu đang ở"
+              icon={<AppIcon name="people" />}
+              tone="success"
+              value={`${data.memberCount} người`}
+            />
+            <StatCard
+              label="Yêu cầu chờ duyệt"
+              icon={<AppIcon name="requests" />}
+              tone={requests?.statistics.PENDING ? 'warning' : 'neutral'}
+              value={`${requests?.statistics.PENDING ?? 0} yêu cầu`}
+            />
+          </div>
 
           <section className="panel">
             <h2 className="apartment-section-heading"><AppIcon name="people" />Danh sách thành viên</h2>
@@ -205,8 +235,20 @@ export function OwnHouseholdPage() {
             </p>
           </section>
 
-          <section className="panel">
-            <h2 className="apartment-section-heading"><AppIcon name="registrations" />Hồ sơ thường trú / tạm trú / tạm vắng của hộ</h2>
+          <details className="panel" open>
+            <summary style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', listStyle: 'none' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                <span style={{ width: '40px', height: '40px', borderRadius: '12px', backgroundColor: '#eff6ff', color: '#2563eb', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <AppIcon name="registrations" />
+                </span>
+                <div>
+                  <h2 className="apartment-section-heading" style={{ margin: 0 }}>Hồ sơ thường trú / tạm trú / tạm vắng của hộ</h2>
+                  <p className="ui-hint" style={{ margin: '2px 0 0' }}>Quản lý các giấy tờ cư trú liên quan đến hộ gia đình.</p>
+                </div>
+              </div>
+              <span className="btn btn-secondary" style={{ fontSize: '13px', padding: '6px 12px', flexShrink: 0 }}>Mở rộng / Thu gọn</span>
+            </summary>
+            <div style={{ marginTop: '16px' }}>
             {registrations?.items.length ? (
               <Table
                 caption="Đăng ký cư trú của hộ gia đình"
@@ -243,13 +285,22 @@ export function OwnHouseholdPage() {
             ) : (
               <p className="description">Hộ gia đình chưa có hồ sơ đăng ký thường trú, tạm trú hoặc tạm vắng nào.</p>
             )}
-          </section>
+            </div>
+          </details>
 
           <section className="panel">
             <div className="panel-heading">
-              <h2 className="apartment-section-heading"><AppIcon name="history" />Yêu cầu đang chờ duyệt</h2>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                <span style={{ width: '40px', height: '40px', borderRadius: '12px', backgroundColor: '#eff6ff', color: '#2563eb', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <AppIcon name="history" />
+                </span>
+                <div>
+                  <h2 className="apartment-section-heading" style={{ margin: 0 }}>Yêu cầu đang chờ duyệt</h2>
+                  <p className="ui-hint" style={{ margin: '2px 0 0' }}>Danh sách các yêu cầu đang trong quá trình xử lý.</p>
+                </div>
+              </div>
               <Link className="apartment-link" to="/my-requests?status=PENDING">
-                Xem yêu cầu của tôi <AppIcon name="next" />
+                Xem tất cả <AppIcon name="next" />
               </Link>
             </div>
             {requests?.items.length ? (

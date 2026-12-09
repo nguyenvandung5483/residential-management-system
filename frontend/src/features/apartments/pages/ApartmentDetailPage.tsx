@@ -61,7 +61,11 @@ export function ApartmentDetailPage() {
 
   const household = data?.household
   return <div className="apartment-workspace apartment-detail-page">
-    <nav className="apartment-breadcrumb" aria-label="Đường dẫn"><Link to={`/apartments${location.search}`}><AppIcon name="back" />Danh sách căn hộ</Link><span aria-hidden="true">/</span><span aria-current="page">{data ? `Căn hộ ${data.code}` : 'Chi tiết'}</span></nav>
+    <nav className="apartment-breadcrumb" aria-label="Đường dẫn">
+      {canManage ? <Link to={`/apartments${location.search}`}><AppIcon name="back" />Danh sách căn hộ</Link> : <Link to="/dashboard"><AppIcon name="house" />Trang chủ</Link>}
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">{data ? `Căn hộ ${data.code}` : 'Chi tiết'}</span>
+    </nav>
     {loading ? <PageState kind="loading" title="Đang tải căn hộ…" /> : error ? <PageState kind="error" title="Không tải được căn hộ" description={error} onRetry={() => setAttempt(value => value + 1)} /> : data && <>
       <section className="apartment-detail-summary">
         <PageHeader eyebrow="QUẢN LÝ TÒA NHÀ" title={`Căn hộ ${data.code}`}
