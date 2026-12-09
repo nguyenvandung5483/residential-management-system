@@ -75,8 +75,7 @@ export function CommunityEventsSection({ isAdmin }: { isAdmin: boolean }) {
   return (
     <section style={{ marginTop: '28px' }}>
       <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-        <h1 style={{ margin: 0, fontSize: '28px', fontWeight: 700, color: '#0f172a' }}>Tin tức & Sự kiện</h1>
-        <div style={{ width: '48px', height: '3px', backgroundColor: '#dc2626', margin: '10px auto' }} />
+        <h1 style={{ margin: '0 0 8px', fontFamily: 'var(--font-body)', fontSize: '28px', fontWeight: 700, color: '#0f172a' }}>Tin tức &amp; Sự kiện</h1>
         <p style={{ margin: 0, fontSize: '14px', color: '#64748b' }}>
           {isAdmin
             ? 'Tạo mới và quản lý các thông báo, lịch bảo trì, sự kiện gửi tới toàn thể cư dân.'
@@ -146,7 +145,20 @@ export function CommunityEventsSection({ isAdmin }: { isAdmin: boolean }) {
                   Xem chi tiết
                 </a>
                 {isAdmin && (
-                  <button type="button" className="btn btn-secondary" onClick={() => handleDelete(item.id)} style={{ padding: '4px 10px', fontSize: '12px', color: '#dc2626' }}>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => handleDelete(item.id)}
+                    style={{
+                      padding: '4px 12px',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      backgroundColor: '#FEE2E2',
+                      color: '#DC2626',
+                      border: '1px solid #FECACA',
+                      borderRadius: '8px',
+                    }}
+                  >
                     Xóa
                   </button>
                 )}

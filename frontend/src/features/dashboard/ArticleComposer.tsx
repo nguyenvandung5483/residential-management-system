@@ -118,7 +118,7 @@ export function ArticleComposer({ author, onPublish }: { author: string; onPubli
                 <button type="button" title="Hoàn tác" aria-label="Hoàn tác" onMouseDown={event => event.preventDefault()} onClick={() => command('undo')}><Undo2 size={17} /></button>
                 <button type="button" title="Làm lại" aria-label="Làm lại" onMouseDown={event => event.preventDefault()} onClick={() => command('redo')}><Redo2 size={17} /></button>
               </div>
-              <div ref={editor} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-labelledby="article-editor-label" className="article-editor article-prose" data-placeholder="Bắt đầu câu chuyện của bạn tại đây…" onInput={event => field('content', event.currentTarget.innerHTML)} onKeyUp={rememberSelection} onMouseUp={rememberSelection} onBlur={rememberSelection} onPaste={event => {
+              <div ref={editor} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-labelledby="article-editor-label" className="article-editor article-prose" data-placeholder="Bắt đầu câu chuyện của bạn tại đây..." onInput={event => field('content', event.currentTarget.innerHTML)} onKeyUp={rememberSelection} onMouseUp={rememberSelection} onBlur={rememberSelection} onPaste={event => {
                 event.preventDefault(); rememberSelection()
                 const html = event.clipboardData.getData('text/html'), text = event.clipboardData.getData('text/plain')
                 command('insertHTML', html ? sanitizeArticleHtml(html) : escapeArticleText(text).replace(/\n/g, '<br>'))

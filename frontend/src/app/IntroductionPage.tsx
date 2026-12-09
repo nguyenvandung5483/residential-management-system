@@ -40,6 +40,6 @@ export function IntroductionPage() {
       <div><p className="bm-intro-eyebrow">DÀNH CHO BAN QUẢN LÝ</p><h2>Nắm bắt công việc, quản lý tập trung.</h2><p>Tra cứu hồ sơ cư dân, xử lý yêu cầu nhân khẩu và theo dõi các khoản thu để hỗ trợ cư dân kịp thời.</p></div>
       <div><p className="bm-intro-eyebrow">DÀNH CHO CƯ DÂN</p><h2>Chủ động thông tin về ngôi nhà của bạn.</h2><p>Xem thông tin hộ gia đình, gửi yêu cầu cập nhật, tra cứu hóa đơn và theo dõi tin tức ngay trên tài khoản của mình.</p></div>
     </section>
-    <footer className="bm-intro-footer"><strong>BlueMoon</strong><span>Cùng xây dựng một cộng đồng sống tốt hơn.</span><Link to="/login">Đăng nhập <AppIcon name="next" /></Link></footer>
+    <footer className="bm-intro-footer"><strong>BlueMoon</strong><span>Cùng xây dựng một cộng đồng sống tốt hơn.</span></footer>
   </main>
 }
