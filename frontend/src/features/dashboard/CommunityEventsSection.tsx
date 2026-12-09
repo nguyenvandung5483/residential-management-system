@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { Button } from '../../components/ui/Button';
+import { AppIcon } from '../../components/ui/AppIcon';
 import { ArticleComposer } from './ArticleComposer';
 import { useAuth } from '../auth/hooks/AuthProvider';
 
@@ -63,6 +65,9 @@ export function CommunityEventsSection({ isAdmin }: { isAdmin: boolean }) {
   const [items, setItems] = useState<CommunityAnnouncement[]>(loadAnnouncements);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerMounted, setComposerMounted] = useState(false);
+  const composerId = useId();
   const saveItems = (next: CommunityAnnouncement[]) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     setItems(next);
@@ -85,9 +90,19 @@ export function CommunityEventsSection({ isAdmin }: { isAdmin: boolean }) {
 
       {feedback && <p className="article-success" role="status">{feedback}</p>}
       {error && <p className="article-error" role="alert">{error}</p>}
-      {isAdmin && <ArticleComposer author={user?.fullName || 'Ban quản lý BlueMoon'} onPublish={(article) => {
-        saveItems([article, ...items]); setError(''); setFeedback('Đã đăng bài viết thành công.');
-      }} />}
+      {isAdmin && <>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '20px' }}>
+          <Button variant={composerOpen ? 'secondary' : 'primary'} aria-expanded={composerOpen} aria-controls={composerId}
+            onClick={() => { setComposerMounted(true); setComposerOpen(open => !open); }}>
+            <AppIcon name={composerOpen ? 'close' : 'pencil'} />{composerOpen ? 'Ẩn trình soạn' : 'Đăng bài'}
+          </Button>
+        </div>
+        <div id={composerId} hidden={!composerOpen}>
+          {composerMounted && <ArticleComposer author={user?.fullName || 'Ban quản lý BlueMoon'} onPublish={(article) => {
+            saveItems([article, ...items]); setError(''); setFeedback('Đã đăng bài viết thành công.'); setComposerOpen(false);
+          }} />}
+        </div>
+      </>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '16px' }}>
         {items.map((item) => (
