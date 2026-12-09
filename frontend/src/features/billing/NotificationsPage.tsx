@@ -41,6 +41,7 @@ export function NotificationsPage() {
   }, [user, isResident, attempt])
 
   const getTargetLink = (log: NotificationLogDto) => {
+    if (log.notificationType === 'DONATION_CAMPAIGN') return '/donation-campaigns'
     const subj = log.subject.toLowerCase()
     if (subj.includes('quyên góp')) return '/statistics/donations'
     if (subj.includes('mật khẩu')) return '/users'
@@ -50,7 +51,7 @@ export function NotificationsPage() {
   const filteredLogs = logs.filter(log => {
     if (filter === 'ALL') return true
     if (filter === 'INVOICE') return log.notificationType === 'INVOICE_ISSUED' || log.notificationType === 'PAYMENT_REMINDER'
-    if (filter === 'PAYMENT') return log.notificationType === 'PAYMENT_SUCCESS'
+    if (filter === 'PAYMENT') return log.notificationType === 'PAYMENT_SUCCESS' || log.notificationType === 'DONATION_CAMPAIGN'
     return true
   })
 

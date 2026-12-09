@@ -1,15 +1,56 @@
-import { useState } from 'react'
+import { SelectControl } from '../../components/ui/SelectControl'
 import { AppIcon } from '../../components/ui/AppIcon'
 import { formatMoney } from '../../lib/format'
+import { moneyChartScale } from './chartScale'
 import type { InvoiceStatistics } from './types'
 
-export function FeeCharts({ data }: { data: InvoiceStatistics }) {
-  const [year, setYear] = useState(Number(data.asOfDate.slice(0, 4)))
-  const years = [...new Set([year, ...data.periods.map(p => p.year)])].sort((a,b) => b-a)
-  const values = Array.from({length:12}, (_, i) => data.periods.filter(p => p.year === year && p.month === i+1).reduce((sum,p) => sum + BigInt(p.totals.paidAmount), 0n))
-  const max = values.reduce((a,b) => a>b?a:b, 0n) || 800000n
-  const total = BigInt(data.totals.totalAmount)
-  const pct = (v: bigint) => total ? Number(v * 10000n / total)/100 : 0
-  const paid = pct(BigInt(data.totals.paidAmount)), overdue = pct(BigInt(data.totals.overdueAmount))
-  return <div className="fee-charts"><section className="panel fee-donut-panel"><h2><AppIcon name="collectionShare" />Tình hình thu phí</h2><div className="fee-donut-content"><div className="fee-donut" role="img" aria-label={`Đã thanh toán ${data.totals.collectionRate}%`} style={{background: total ? `conic-gradient(#36b86a 0 ${paid}%, #ffcc16 ${paid}% ${100-overdue}%, #ff594f ${100-overdue}% 100%)` : '#e4eaf4'}}><div><strong>{data.totals.collectionRate.replace('.', ',')}%</strong><span>Đã thanh toán</span></div></div><ul className="fee-legend"><li><i className="paid" />Đã thanh toán</li><li><i className="unpaid" />Chưa thanh toán</li><li><i className="overdue" />Quá hạn</li></ul></div></section><section className="panel fee-month-panel"><div className="fee-chart-heading"><h2><AppIcon name="statistics" />Số tiền đã thanh toán theo tháng</h2><select aria-label="Năm thống kê" value={year} onChange={e=>setYear(Number(e.target.value))}>{years.map(y=><option key={y} value={y}>Năm {y}</option>)}</select></div><div className="fee-month-chart"><div className="fee-y-axis">{[4,3,2,1,0].map(n=><span key={n}>{formatMoney(String(max*BigInt(n)/4n))}</span>)}</div><div className="fee-bars">{values.map((v,i)=><div className="fee-bar-column" key={i}><div className="fee-bar-space"><div title={formatMoney(String(v))} style={{height:`${Number(v*10000n/max)/100}%`}} /></div><span>Tháng {i+1}</span></div>)}</div></div><p className="fee-chart-note">Theo tháng của đợt thu.</p></section></div>
+export function FeeCharts({ data, year, years, onYearChange }: {
+  data: InvoiceStatistics; year: number; years: number[]; onYearChange: (year: string) => void
+}) {
+  const values = Array.from({ length: 12 }, (_, index) => data.periods
+    .filter(period => period.year === year && period.month === index + 1)
+    .reduce((sum, period) => sum + Number(period.totals.paidAmount), 0))
+  const scale = moneyChartScale(values)
+  const total = Number(data.totals.totalAmount)
+  const pct = (value: string) => total ? Number(value) / total * 100 : 0
+  const paid = pct(data.totals.paidAmount), overdue = pct(data.totals.overdueAmount)
+  const unpaid = pct(data.totals.unpaidAmount)
+  const percent = (value: number) => `${value.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`
+  return <div className="fee-charts">
+    <section className="panel fee-donut-panel">
+      <h2><AppIcon name="collectionShare" />Tình hình thu phí</h2>
+      <div className="fee-donut-content">
+        <div className="fee-donut" role="img" aria-label={`Đã thanh toán ${percent(paid)}, chưa thanh toán ${percent(unpaid)}, quá hạn ${percent(overdue)}`}
+          style={{ background: total ? `conic-gradient(#36b86a 0 ${paid}%, #ffcc16 ${paid}% ${paid + unpaid}%, #ff594f ${paid + unpaid}% 100%)` : '#e4eaf4' }}>
+          <div><strong>{percent(paid)}</strong><span>Đã thanh toán</span></div>
+        </div>
+        <ul className="fee-legend">
+          <li><i className="paid" /><span>Đã thanh toán</span><strong>{percent(paid)}</strong></li>
+          <li><i className="unpaid" /><span>Chưa thanh toán</span><strong>{percent(unpaid)}</strong></li>
+          <li><i className="overdue" /><span>Quá hạn</span><strong>{percent(overdue)}</strong></li>
+        </ul>
+      </div>
+    </section>
+    <section className="panel fee-month-panel">
+      <div className="fee-chart-heading">
+        <h2><AppIcon name="statistics" />Tiền đã thanh toán theo tháng của đợt thu</h2>
+        <div className="fee-chart-year">
+          <SelectControl aria-label="Năm của biểu đồ thu phí" value={year} onChange={event => onYearChange(event.target.value)}>
+            {years.map(value => <option key={value} value={value}>{value}</option>)}
+          </SelectControl>
+        </div>
+      </div>
+        <div className="fee-month-chart-scroll"><div className="fee-month-chart">
+          <div className="fee-y-axis">{scale.ticks.map(value => <span key={value}>{scale.format(value)}</span>)}</div>
+          <div className="fee-bars" style={{ backgroundSize: `100% ${100 / (scale.ticks.length - 1)}%` }}>
+            {values.map((value, index) => <div className="fee-bar-column" key={index}>
+              <div className="fee-bar-space"><div role="img" aria-label={`Tháng ${index + 1}: ${formatMoney(String(value))}`} title={formatMoney(String(value))} style={{ height: `${value / scale.ceiling * 100}%` }} /></div>
+              {value === 0 && <small className="fee-bar-zero">0</small>}
+              <span>Tháng {index + 1}</span>
+            </div>)}
+          </div>
+        </div></div>
+        <p className="fee-chart-note">Đơn vị: {scale.unit} · Theo tháng của đợt thu</p>
+    </section>
+  </div>
 }

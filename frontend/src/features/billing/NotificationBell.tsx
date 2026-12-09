@@ -169,7 +169,7 @@ export function NotificationBell() {
               logs.map((log) => (
                 <Link
                   key={log.id}
-                  to="/invoices"
+                  to={log.notificationType === 'DONATION_CAMPAIGN' ? '/donation-campaigns' : '/invoices'}
                   onClick={() => setOpen(false)}
                   style={{
                     display: 'block',

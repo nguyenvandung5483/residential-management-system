@@ -55,7 +55,7 @@ export interface NotificationLogDto {
   id: number;
   invoiceId: number | null;
   recipientEmail: string;
-  notificationType: 'INVOICE_ISSUED' | 'PAYMENT_REMINDER' | 'PAYMENT_SUCCESS';
+  notificationType: 'INVOICE_ISSUED' | 'PAYMENT_REMINDER' | 'PAYMENT_SUCCESS' | 'DONATION_CAMPAIGN';
   subject: string;
   status: 'SENT' | 'FAILED' | 'SKIPPED';
   errorMessage: string | null;

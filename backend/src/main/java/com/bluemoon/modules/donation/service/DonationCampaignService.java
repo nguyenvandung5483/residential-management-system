@@ -44,19 +44,36 @@ public class DonationCampaignService {
     private final HouseholdRepository households;
     private final ReceiptService receipts;
     private final ReceiptRepository receiptRows;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     public DonationCampaignService(
             DonationCampaignRepository campaigns,
             UserRepository users,
             HouseholdRepository households,
             ReceiptService receipts,
-            ReceiptRepository receiptRows) {
+            ReceiptRepository receiptRows, org.springframework.context.ApplicationEventPublisher events) {
         this.campaigns = campaigns;
         this.users = users;
         this.households = households;
         this.receipts = receipts;
         this.receiptRows = receiptRows;
+        this.events = events;
     }
+
+ @Transactional public int notifyResidents(SessionUser actor,long id){
+  management(actor);
+  DonationCampaign c=campaigns.findLockedById(id).orElseThrow(DonationCampaignService::missing);
+  if(c.getStatus()!=CampaignStatus.OPEN||today().isAfter(c.getEndsOn()))throw conflict("Chỉ gửi thông báo cho đợt đang mở và chưa hết hạn");
+  int queued=0;
+  Set<String> recipients=new java.util.HashSet<>();
+  for(UserAccount user:users.findByRoleAndActiveTrue(Role.RESIDENT)){
+   String email=user.getEmail();
+   if(email==null||email.isBlank()||!recipients.add(email.strip().toLowerCase(Locale.ROOT)))continue;
+   events.publishEvent(new DonationCampaignEmail(email.strip(),user.getFullName(),c.getCode(),c.getName(),c.getPurpose(),c.getStartsOn(),c.getEndsOn()));
+   queued++;
+  }
+  return queued;
+ }
 
     @Transactional(readOnly = true)
     public DonationStatistics statistics(SessionUser actor, long campaignId) {

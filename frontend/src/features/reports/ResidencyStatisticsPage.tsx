@@ -1,161 +1,103 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { api } from '../../lib/api'
-import { formatDate } from '../../lib/format'
 import { AppIcon } from '../../components/ui/AppIcon'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
-import { ListPageLayout, StatCardGroup, FilterBar } from '../../components/ui/ListPageLayout'
+import { Select } from '../../components/ui/Select'
+import { ListPageLayout, StatCardGroup, FilterBar, SearchInput } from '../../components/ui/ListPageLayout'
 import { StatCard } from '../../components/ui/StatCard'
 import { PageState } from '../../components/ui/PageState'
+import { ResidenceEventsList } from '../households/components/ResidenceEventsSection'
+import { EVENT_TYPE_LABELS } from '../residents/types'
+import type { ResidenceEventPage } from '../residents/types'
 import type { ResidencyReportResponse } from './types'
 import './reports.css'
 
 export function ResidencyStatisticsPage() {
   const navigate = useNavigate()
-  const [asOfInput, setAsOfInput] = useState('')
-  const [fromInput, setFromInput] = useState('')
-  const [toInput, setToInput] = useState('')
-  const [applied, setApplied] = useState<{ asOfDate: string; fromDate: string; toDate: string }>({
-    asOfDate: '',
-    fromDate: '',
-    toDate: '',
-  })
   const [data, setData] = useState<ResidencyReportResponse | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [attempt, setAttempt] = useState(0)
+  const [loading, setLoading] = useState(true), [error, setError] = useState(''), [attempt, setAttempt] = useState(0)
+  const [query, setQuery] = useState(''), [search, setSearch] = useState('')
+  const [range, setRange] = useState({ fromDate: '', toDate: '' })
+  const [eventType, setEventType] = useState(''), [page, setPage] = useState(0)
+  const [events, setEvents] = useState<ResidenceEventPage | null>(null)
+  const [eventsLoading, setEventsLoading] = useState(true), [eventsError, setEventsError] = useState('')
+  const [eventsAttempt, setEventsAttempt] = useState(0)
+  const { fromDate, toDate } = range
+  const invalidRange = Boolean(fromDate && toDate && fromDate > toDate)
+  const pageSize = 5
 
   useEffect(() => {
     const controller = new AbortController()
-    setLoading(true)
-    setError('')
-    const query = new URLSearchParams()
-    if (applied.asOfDate) query.set('asOfDate', applied.asOfDate)
-    if (applied.fromDate) query.set('fromDate', applied.fromDate)
-    if (applied.toDate) query.set('toDate', applied.toDate)
-    api<ResidencyReportResponse>('/reports/residency' + (query.size ? '?' + query : ''), { signal: controller.signal })
-      .then(result => {
-        if (!controller.signal.aborted) {
-          setData(result)
-          if (!applied.asOfDate) setAsOfInput(result.asOfDate)
-          if (!applied.fromDate) setFromInput(result.fromDate)
-          if (!applied.toDate) setToInput(result.toDate)
-        }
-      })
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          setError(cause instanceof Error ? cause.message : 'Không tải được thống kê cư trú.')
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false)
-      })
+    setLoading(true); setError('')
+    api<ResidencyReportResponse>('/reports/residency', { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setData(result) })
+      .catch(cause => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Không tải được thống kê cư trú.') })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [applied, attempt])
+  }, [attempt])
 
-  function submitFilter(event: React.FormEvent) {
-    event.preventDefault()
-    if (fromInput && toInput && fromInput > toInput) {
-      setError('Đến ngày phải lớn hơn hoặc bằng từ ngày.')
-      return
-    }
-    setApplied({ asOfDate: asOfInput, fromDate: fromInput, toDate: toInput })
+  useEffect(() => {
+    const timer = setTimeout(() => { setSearch(query.trim()); setPage(0) }, 300)
+    return () => clearTimeout(timer)
+  }, [query])
+
+  useEffect(() => {
+    if (!data || invalidRange) return
+    const controller = new AbortController()
+    setEventsLoading(true); setEventsError('')
+    const params = new URLSearchParams({ q: search, eventType, page: String(page), size: String(pageSize), sort: 'effectiveDate,desc' })
+    if (fromDate) params.set('fromDate', fromDate)
+    if (toDate) params.set('toDate', toDate)
+    if (!fromDate && !toDate) params.set('toDate', data.asOfDate)
+    api<ResidenceEventPage>(`/residence-events?${params}`, { signal: controller.signal })
+      .then(result => {
+        if (controller.signal.aborted) return
+        if (page > 0 && page >= result.totalPages) { setPage(Math.max(0, result.totalPages - 1)); return }
+        setEvents(result)
+      })
+      .catch(cause => { if (!controller.signal.aborted) setEventsError(cause instanceof Error ? cause.message : 'Không tải được biến động cư trú.') })
+      .finally(() => { if (!controller.signal.aborted) setEventsLoading(false) })
+    return () => controller.abort()
+  }, [data, search, eventType, fromDate, toDate, page, eventsAttempt, invalidRange])
+
+  function resetFilters() {
+    setQuery(''); setSearch(''); setRange({ fromDate: '', toDate: '' }); setEventType(''); setPage(0)
   }
 
-  function resetFilter() {
-    setAsOfInput('')
-    setFromInput('')
-    setToInput('')
-    setApplied({ asOfDate: '', fromDate: '', toDate: '' })
-  }
-
-  return (
-    <ListPageLayout className="reports-page">
-      <header className="reports-header-row">
-        <div>
-          <h2 className="statistics-section-heading">Thống kê cư trú</h2>
-          <p className="ui-hint">Tổng hợp căn hộ đang ở/trống, hộ gia đình, nhân khẩu, đăng ký hiệu lực và biến động cư trú.</p>
-        </div>
-        <Link className="ui-button ui-button--secondary" to="/residence-events">
-          <AppIcon name="history" /> Nhật ký biến động
-        </Link>
-      </header>
-
-      <FilterBar onSubmit={submitFilter} className="panel reports-filter">
-        <Input type="date" label="Hiệu lực tại ngày" value={asOfInput} onChange={e => setAsOfInput(e.target.value)} />
-        <Input type="date" label="Biến động từ ngày" value={fromInput} onChange={e => setFromInput(e.target.value)} />
-        <Input type="date" label="Biến động đến ngày" value={toInput} onChange={e => setToInput(e.target.value)} />
-        <div className="reports-filter-actions">
-          <Button type="submit" variant="primary"><AppIcon name="search" /> Áp dụng</Button>
-          <Button type="button" variant="secondary" onClick={resetFilter}><AppIcon name="clearFilters" /> Mặc định</Button>
-        </div>
-      </FilterBar>
-
-      {loading ? (
-        <PageState kind="loading" title="Đang tải thống kê cư trú…" />
-      ) : error ? (
-        <PageState kind="error" title="Không tải được thống kê cư trú" description={error} onRetry={() => setAttempt(n => n + 1)} />
-      ) : data && (
-        <>
-          <StatCardGroup label="Chỉ số cư trú hiện tại" className="reports-stat-cards">
-            <StatCard
-              label="Căn hộ đang ở"
-              value={`${data.apartments.occupied.toLocaleString('vi-VN')} / ${data.apartments.total.toLocaleString('vi-VN')}`}
-              description={`Căn hộ trống: ${data.apartments.vacant.toLocaleString('vi-VN')}`}
-              tone="primary"
-              icon={<AppIcon name="building" />}
-              onClick={() => navigate('/apartments')}
-            />
-            <StatCard
-              label="Hộ đang cư trú"
-              value={data.residingHouseholds.toLocaleString('vi-VN')}
-              description="Chưa chuyển đi (move_out_date IS NULL)"
-              tone="success"
-              icon={<AppIcon name="house" />}
-              onClick={() => navigate('/households')}
-            />
-            <StatCard
-              label="Nhân khẩu đang ở"
-              value={data.activeResidents.toLocaleString('vi-VN')}
-              description="Nhân khẩu đang hoạt động thuộc hộ đang cư trú"
-              tone="primary"
-              icon={<AppIcon name="people" />}
-              onClick={() => navigate('/residents')}
-            />
-            <StatCard
-              label="Đăng ký còn hiệu lực"
-              value={data.registrations.totalActive.toLocaleString('vi-VN')}
-              description={`Tính tại ${formatDate(data.asOfDate)}`}
-              tone="neutral"
-              icon={<AppIcon name="registrations" />}
-              onClick={() => navigate('/residence-registrations')}
-            />
-          </StatCardGroup>
-
-          <div className="reports-summary-grid">
-            <section className="panel reports-summary-panel" aria-label="Phân loại đăng ký cư trú">
-              <h3>Đăng ký còn hiệu lực ({formatDate(data.asOfDate)})</h3>
-              <dl className="reports-summary-list">
-                <div><dt>Thường trú</dt><dd>{data.registrations.permanentResidence.toLocaleString('vi-VN')}</dd></div>
-                <div><dt>Tạm trú</dt><dd>{data.registrations.temporaryResidence.toLocaleString('vi-VN')}</dd></div>
-                <div><dt>Tạm vắng</dt><dd>{data.registrations.temporaryAbsence.toLocaleString('vi-VN')}</dd></div>
-                <div><dt>Căn hộ trống hiện tại</dt><dd>{data.apartments.vacant.toLocaleString('vi-VN')}</dd></div>
-              </dl>
-            </section>
-
-            <section className="panel reports-summary-panel" aria-label="Tổng hợp biến động theo loại">
-              <h3>Biến động ({formatDate(data.fromDate)} – {formatDate(data.toDate)})</h3>
-              <dl className="reports-summary-list">
-                <div><dt>Chuyển đến / Chuyển đi</dt><dd>{data.events.moveIn.toLocaleString('vi-VN')} / {data.events.moveOut.toLocaleString('vi-VN')}</dd></div>
-                <div><dt>Chuyển hộ / Đổi căn hộ</dt><dd>{data.events.transferHousehold.toLocaleString('vi-VN')} / {data.events.transferApartment.toLocaleString('vi-VN')}</dd></div>
-                <div><dt>Đăng ký / Kết thúc đăng ký</dt><dd>{data.events.registerResidence.toLocaleString('vi-VN')} / {data.events.endRegistration.toLocaleString('vi-VN')}</dd></div>
-                <div><dt>Cập nhật / Đổi chủ hộ</dt><dd>{data.events.updateInfo.toLocaleString('vi-VN')} / {data.events.changeRepresentative.toLocaleString('vi-VN')}</dd></div>
-              </dl>
-            </section>
-          </div>
-        </>
-      )}
-    </ListPageLayout>
-  )
+  return <ListPageLayout className="reports-page residency-statistics-page">
+    {loading ? <PageState kind="loading" title="Đang tải thống kê cư trú…" /> : error ? <PageState kind="error" title="Không tải được thống kê cư trú" description={error} onRetry={() => setAttempt(n => n + 1)} /> : data && <>
+        <FilterBar className="panel residency-events-filter statistics-filters" onSubmit={event => { event.preventDefault(); setSearch(query.trim()); setPage(0) }}>
+          <SearchInput label="Tìm kiếm" fieldClassName="residency-events-search" placeholder="Tìm theo tên nhân khẩu, mã căn hộ…" value={query} onChange={event => setQuery(event.target.value)} />
+          <Input label="Từ ngày" type="date" value={fromDate} max={toDate || undefined} onChange={event => { setRange(current => ({ ...current, fromDate: event.target.value })); setPage(0) }} />
+          <Input label="Đến ngày" type="date" value={toDate} min={fromDate || undefined} onChange={event => { setRange(current => ({ ...current, toDate: event.target.value })); setPage(0) }} />
+          <Select label="Loại biến động" fieldClassName="residency-events-type" value={eventType} onChange={event => { setEventType(event.target.value); setPage(0) }}>
+            <option value="">Loại biến động</option>{Object.entries(EVENT_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </Select>
+          <Button type="button" variant="secondary" onClick={resetFilters}><AppIcon name="clearFilters" />Đặt lại</Button>
+        </FilterBar>
+      <StatCardGroup label="Chỉ số cư trú hiện tại" className="residency-statistics-cards statistics-summary">
+        <StatCard label="Căn hộ có người ở" value={data.apartments.occupied.toLocaleString('vi-VN')} icon={<AppIcon name="building" />} onClick={() => navigate('/apartments')} />
+        <StatCard label="Nhân khẩu đang ở" value={data.activeResidents.toLocaleString('vi-VN')} icon={<AppIcon name="people" />} onClick={() => navigate('/residents')} />
+        <StatCard label="Thường trú" value={data.registrations.permanentResidence.toLocaleString('vi-VN')} tone="success" icon={<AppIcon name="fileCheck" />} onClick={() => navigate('/residence-registrations?registrationType=PERMANENT_RESIDENCE&effectiveState=EFFECTIVE')} />
+        <StatCard label="Tạm trú" value={data.registrations.temporaryResidence.toLocaleString('vi-VN')} tone="warning" icon={<AppIcon name="fileClock" />} onClick={() => navigate('/residence-registrations?registrationType=TEMPORARY_RESIDENCE&effectiveState=EFFECTIVE')} />
+        <StatCard label="Tạm vắng" value={data.registrations.temporaryAbsence.toLocaleString('vi-VN')} tone="purple" icon={<AppIcon name="moveOut" />} onClick={() => navigate('/residence-registrations?registrationType=TEMPORARY_ABSENCE&effectiveState=EFFECTIVE')} />
+      </StatCardGroup>
+      <section className="panel residency-events-panel" aria-labelledby="residency-events-title">
+        <h3 id="residency-events-title"><AppIcon name="history" />Biến động cư trú</h3>
+        {invalidRange ? <p role="alert" className="field-error">Đến ngày phải lớn hơn hoặc bằng từ ngày.</p> : <>
+          <ResidenceEventsList compact showResident showApartment events={events?.items ?? []} loading={eventsLoading} error={eventsError} onRetry={() => setEventsAttempt(n => n + 1)} emptyDescription="Không có biến động cư trú phù hợp với bộ lọc." />
+          {!eventsLoading && !eventsError && events && <footer className="residency-events-footer">
+            <p>Hiển thị {events.totalElements ? page * pageSize + 1 : 0}–{Math.min((page + 1) * pageSize, events.totalElements)} / {events.totalElements.toLocaleString('vi-VN')} kết quả</p>
+            {events.totalPages > 1 && <nav aria-label="Phân trang biến động cư trú">
+              <Button variant="secondary" aria-label="Trang trước" disabled={page === 0} onClick={() => setPage(current => current - 1)}><AppIcon name="chevronLeft" /></Button>
+              <span aria-current="page">{page + 1}</span>
+              <Button variant="secondary" aria-label="Trang sau" disabled={page + 1 >= events.totalPages} onClick={() => setPage(current => current + 1)}><AppIcon name="chevronRight" /></Button>
+            </nav>}
+          </footer>}
+        </>}
+      </section>
+    </>}
+  </ListPageLayout>
 }

@@ -1,8 +1,53 @@
-.statistics-page { display: grid; gap: 24px; min-width: 0; }
-.statistics-nav { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--color-border); padding-bottom: 12px; }
-.statistics-nav a { padding: 10px 16px; border-radius: var(--radius-control); color: var(--color-text-secondary); text-decoration: none; font-weight: 500; }
-.statistics-nav a:hover, .statistics-nav a[aria-current='page'] { background: var(--color-primary-subtle); color: var(--color-primary); }
-.statistics-nav a[aria-current='page'] { font-weight: 600; }
+.app-content:has(> .statistics-page) { padding: 16px 24px; }
+.statistics-page { display: grid; gap: 12px; min-width: 0; color: #0b1645; }
+.statistics-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 180px)); gap: 12px; margin: 0; padding: 0; }
+.statistics-nav a { min-width: 0; min-height: 40px; padding: 8px 16px; border: 1px solid #d8e0f3; border-radius: 10px; background: #f8faff; color: #10163f; text-decoration: none; font-size: 14px; font-weight: 600; line-height: 1.4; }
+.statistics-nav a:hover { background: var(--color-primary-subtle); color: var(--color-primary); }
+.statistics-nav a[aria-current='page'] { background: #1765ff; border-color: #1765ff; color: white; }
 .statistics-nav a:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .statistics-section-heading { margin: 0; font-size: 24px; }
+.statistics-page .ui-list-page .statistics-summary { gap: 12px; }
+.statistics-summary .ui-stat-card--primary { --summary-surface: #f5f9ff; --summary-icon-surface: #e7f0ff; --summary-color: #1765ff; }
+.statistics-summary .ui-stat-card--success { --summary-surface: #f4fbf7; --summary-icon-surface: #e2f5ea; --summary-color: #16a34a; }
+.statistics-summary .ui-stat-card--warning { --summary-surface: #fffbf2; --summary-icon-surface: #fff0d1; --summary-color: #d97706; }
+.statistics-summary .ui-stat-card--danger { --summary-surface: #fff6f6; --summary-icon-surface: #ffe4e6; --summary-color: #ef4444; }
+.statistics-summary .ui-stat-card--purple { --summary-surface: #faf7ff; --summary-icon-surface: #eee5ff; --summary-color: #7c3aed; }
+.statistics-summary .ui-stat-card--teal { --summary-surface: #f1fbfa; --summary-icon-surface: #d8f4ef; --summary-color: #0d9488; }
+.statistics-page .ui-list-page .statistics-summary .ui-stat-card { min-height: 112px; padding: 14px 12px; gap: 12px; align-items: center; border: 1px solid #e1e7f1; border-radius: 16px; background: var(--summary-surface); box-shadow: 0 3px 8px #193d8208; }
+.statistics-page .ui-list-page .statistics-summary .ui-stat-card-icon { width: 48px; height: 48px; border-radius: 14px; background: var(--summary-icon-surface); color: var(--summary-color); }
+.statistics-page .ui-list-page .statistics-summary .ui-stat-card-icon svg { width: 26px; height: 26px; stroke-width: 2; }
+.statistics-page .ui-list-page .statistics-summary .ui-stat-card h3 { font-size: 13px; font-weight: 600; line-height: 1.4; }
+.statistics-page .ui-list-page .statistics-summary .ui-stat-card-value { color: #091440; font-size: clamp(18px, 1.65vw, 28px); font-weight: 700; line-height: 1.2; margin: 6px 0; letter-spacing: normal; }
+.statistics-page .ui-list-page .statistics-summary .ui-stat-card-description { font-size: 12px; }
+.statistics-page .ui-list-page .statistics-filters { gap: 16px; padding: 14px 18px; margin: 0; border: 1px solid #dce6fa; border-radius: 16px; align-items: end; }
+.statistics-page .invoice-statistics-page .statistics-filters { grid-template-columns: minmax(110px, 1fr) minmax(110px, 1fr) minmax(180px, 2.5fr) 130px; }
+.statistics-page .donation-statistics .statistics-filters { grid-template-columns: minmax(110px, 1fr) minmax(180px, 1.5fr) minmax(150px, 1.5fr) 130px; }
+.statistics-page .ui-list-page .statistics-filters .ui-field label { margin-bottom: 8px; font-size: 13px; }
+.statistics-page .ui-list-page .statistics-filters .ui-dropdown-trigger { height: 40px; min-height: 40px; border-radius: 10px; }
+.statistics-page .ui-list-page .statistics-filters > .ui-button { height: 40px; min-height: 40px; justify-content: center; }
+.statistics-page .donation-statistics { gap: 18px; }
+.statistics-page .donation-statistics-details { gap: 18px; }
+.statistics-page .donation-statistics-details h3 { display: flex; align-items: center; gap: 10px; font-size: clamp(16px, 1.4vw, 22px); }
+.statistics-page .donation-statistics-details h3 .ui-icon { width: 26px; height: 26px; color: #1765ff; }
+.statistics-chart-empty { min-height: clamp(165px, 25vh, 230px); display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--color-text-secondary); text-align: center; font-size: 14px; }
+.statistics-chart-empty .ui-icon { width: 32px; height: 32px; color: #8297bf; }
+.statistics-page .ui-data-card-heading h2:has(.ui-icon) { display: flex; align-items: center; gap: 10px; }
+.statistics-page .ui-data-card-heading h2 .ui-icon { width: 24px; height: 24px; color: #1765ff; }
+@media (max-width: 1200px) {
+  .statistics-page .ui-list-page .statistics-summary .ui-stat-card { gap: 8px; padding: 12px 10px; }
+  .statistics-page .ui-list-page .statistics-summary .ui-stat-card-icon { width: 36px; height: 44px; border-radius: 12px; }
+  .statistics-page .ui-list-page .statistics-summary .ui-stat-card-value { font-size: 19px; }
+}
+@media (max-width: 900px) {
+  .statistics-page .ui-list-page .statistics-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .statistics-page .ui-list-page .statistics-filters { grid-template-columns: minmax(0, 1fr); }
+  .statistics-page .ui-list-page .statistics-filters .ui-field { grid-column: auto; }
+}
 .statistics-nav a { display: inline-flex; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; } .statistics-nav a .ui-icon { width: 20px; height: 20px; flex-shrink: 0; }
+@media (max-width: 560px) {
+  .app-content:has(> .statistics-page) { padding: 16px; }
+  .statistics-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .statistics-nav a { padding: 8px 6px; gap: 6px; }
+}

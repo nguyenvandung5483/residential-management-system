@@ -11,6 +11,45 @@
 .reports-summary-list dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .reports-money { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .reports-header-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.residency-statistics-page { gap: 18px; color: #0b1645; }
+.residency-statistics-page .residency-statistics-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.residency-events-panel { min-width: 0; padding: 24px 28px; border: 1px solid #e1e7f1; border-radius: 16px; box-shadow: 0 3px 8px #193d8208; background: #ffffffed; }
+.residency-events-panel > h3 { display: flex; align-items: center; gap: 10px; margin: 6px 0 18px; font-size: clamp(18px, 1.4vw, 22px); font-weight: 700; }
+.residency-events-panel > h3 .ui-icon { width: 26px; height: 26px; color: #1765ff; }
+.residency-statistics-page .residency-events-filter { display: grid; grid-template-columns: minmax(220px, 2.1fr) repeat(2, minmax(145px, 1fr)) minmax(170px, 1.3fr) 130px; gap: 16px; align-items: end; margin: 0; }
+.residency-events-panel .ui-table-region { border: 1px solid #e3e9f5; border-radius: 9px; }
+.residency-events-panel .ui-table { min-width: 880px; font-size: 13px; }
+.statistics-page .residency-events-filter .ui-input { height: 40px; min-height: 40px; border-radius: 10px; }
+.residency-statistics-page .residency-events-panel .ui-table th { background: #f2f5fb; height: 36px; color: #0b1645; font-weight: 600; }
+.residency-statistics-page .residency-events-panel .ui-table td { height: 48px; padding: 8px 16px; border-color: #e9edf6; line-height: 1.5; }
+.residency-events-panel .ui-table th { padding: 8px 16px; }
+.residency-events-panel .ui-table td:first-child { white-space: nowrap; }
+.residency-events-panel .ui-table th:first-child { width: 16%; }
+.residency-events-panel .ui-table th:nth-child(2) { width: 19%; }
+.residency-events-panel .ui-table th:nth-child(3) { width: 9%; }
+.residency-events-panel .ui-table th:nth-child(4) { width: 16%; }
+.residency-events-panel .ui-table td:nth-child(5) { width: 34%; }
+.residency-events-panel .event-reason-cell { display: block; overflow-wrap: anywhere; }
+.residency-events-panel .ui-table td:last-child { text-align: right; white-space: nowrap; }
+.residency-events-panel .ui-badge { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; border-radius: 10px; font-size: 12px; font-weight: 500; }
+.residency-events-panel .ui-badge .ui-icon { width: 14px; height: 14px; }
+.residency-events-panel .ui-table .ui-icon-button { width: 36px; height: 36px; min-height: 36px; padding: 0; border: 1px solid #dfe7fb; border-radius: 9px; background: #f9fbff; color: var(--color-primary); }
+.residency-events-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 28px; font-size: 13px; color: #536585; }
+.residency-events-footer p { margin: 0; }
+.residency-events-footer nav { display: flex; gap: 8px; align-items: center; }
+.residency-events-footer nav .ui-button, .residency-events-footer nav > span { display: grid; place-items: center; width: 36px; min-height: 36px; padding: 0; border-radius: 8px; }
+.residency-events-footer nav > span { color: white; background: #1765ff; }
+@media (max-width: 1100px) {
+  .residency-statistics-page .residency-statistics-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .residency-statistics-page .residency-events-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .residency-events-search { grid-column: 1 / -1; }
+}
+@media (max-width: 650px) {
+  .residency-statistics-page .residency-statistics-cards { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .residency-statistics-page .residency-events-filter { grid-template-columns: minmax(0, 1fr); }
+  .residency-events-panel { padding: 16px; }
+  .residency-events-footer { flex-wrap: wrap; }
+}
 @media (max-width: 1100px) {
   .reports-page .reports-stat-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

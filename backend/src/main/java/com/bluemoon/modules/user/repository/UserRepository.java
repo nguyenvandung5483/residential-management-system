@@ -18,6 +18,7 @@ public interface UserRepository extends JpaRepository<UserAccount, Long> {
     Optional<UserAccount> findByUsername(String username);
     boolean existsByUsername(String username);
     long countByRoleAndActiveTrue(Role role);
+    List<UserAccount> findByRoleAndActiveTrue(Role role);
 
     // Lock a permanent row before account-management writes, including creation and promotion.
     @Query(value = "select id from account_management_lock where id=1 for update", nativeQuery = true)

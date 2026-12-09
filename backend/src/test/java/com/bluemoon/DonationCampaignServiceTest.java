@@ -27,11 +27,34 @@ class DonationCampaignServiceTest {
     private final HouseholdRepository households = mock(HouseholdRepository.class);
     private final ReceiptService receipts = mock(ReceiptService.class);
     private final ReceiptRepository receiptRows = mock(ReceiptRepository.class);
-    private final DonationCampaignService service = new DonationCampaignService(campaigns, users, households, receipts, receiptRows);
+    private final org.springframework.context.ApplicationEventPublisher events = mock(org.springframework.context.ApplicationEventPublisher.class);
+    private final DonationCampaignService service = new DonationCampaignService(campaigns, users, households, receipts, receiptRows, events);
     private final UserAccount staffAccount = new UserAccount("donation_staff", "hash", "Staff", Role.STAFF);
     private final SessionUser staff = new SessionUser(5L, "donation_staff", "Staff", Role.STAFF, 0);
 
     @BeforeEach void setup() { when(users.findById(5L)).thenReturn(Optional.of(staffAccount)); }
+
+    @Test void queuesOneEmailPerAddressAndSkipsMissingEmails() {
+        var campaign = new DonationCampaign("DGTEST", "Campaign", "Purpose", LocalDate.now(), LocalDate.now().plusDays(5), staffAccount);
+        when(campaigns.findLockedById(11L)).thenReturn(Optional.of(campaign));
+        var resident = new UserAccount("resident", "hash", "Resident", Role.RESIDENT);
+        resident.updateContact("Resident", "resident@example.com", null);
+        var duplicate = new UserAccount("duplicate", "hash", "Duplicate", Role.RESIDENT);
+        duplicate.updateContact("Duplicate", "RESIDENT@example.com", null);
+        var missing = new UserAccount("missing", "hash", "Missing", Role.RESIDENT);
+        when(users.findByRoleAndActiveTrue(Role.RESIDENT)).thenReturn(java.util.List.of(resident, duplicate, missing));
+        org.assertj.core.api.Assertions.assertThat(service.notifyResidents(staff, 11L)).isEqualTo(1);
+        verify(events).publishEvent(new com.bluemoon.modules.donation.service.DonationCampaignEmail(
+                "resident@example.com", "Resident", "DGTEST", "Campaign", "Purpose", campaign.getStartsOn(), campaign.getEndsOn()));
+    }
+
+    @Test void closedCampaignDoesNotQueueEmail() {
+        var campaign = new DonationCampaign("DGTEST", "Campaign", "Purpose", LocalDate.now(), LocalDate.now().plusDays(5), staffAccount);
+        campaign.close();
+        when(campaigns.findLockedById(11L)).thenReturn(Optional.of(campaign));
+        assertThatThrownBy(() -> service.notifyResidents(staff, 11L)).isInstanceOf(BusinessException.class);
+        verifyNoInteractions(events);
+    }
 
     @Test void rejectsZeroAmountBeforeCampaignLookup() {
         assertThatThrownBy(() -> service.donate(staff, 11L, new DonationRequest(3L, 0L, null)))

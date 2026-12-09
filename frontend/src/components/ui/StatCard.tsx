@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-type Props = { label: string; value: string; description?: string; icon: ReactNode; tone?: 'primary' | 'success' | 'neutral' | 'warning' | 'danger'; onClick?: () => void; selected?: boolean }
+type Props = { label: string; value: string; description?: string; icon: ReactNode; tone?: 'primary' | 'success' | 'neutral' | 'warning' | 'danger' | 'purple' | 'teal'; onClick?: () => void; selected?: boolean }
 
 export function StatCard({ label, value, description, icon, tone = 'primary', onClick, selected }: Props) {
   return <article className={`ui-stat-card ui-stat-card--${tone}`}>

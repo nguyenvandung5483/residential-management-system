@@ -22,6 +22,26 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class CollectionPaymentEmailTest {
+    @Test void donationEmailEscapesContentAndLogsDelivery() throws Exception {
+        var sender = mock(JavaMailSender.class);
+        var logs = mock(NotificationLogRepository.class);
+        var service = mailService(sender, logs);
+        var message = new MimeMessage(Session.getInstance(new Properties()));
+        when(sender.createMimeMessage()).thenReturn(message);
+        service.sendDonationCampaignEmail(new com.bluemoon.modules.donation.service.DonationCampaignEmail(
+                "resident@example.com", "<Resident>", "DGTEST", "Campaign", "<Purpose>",
+                LocalDate.of(2026,12,7), LocalDate.of(2026,12,31)));
+        verify(sender).send(message);
+        var multipart = (jakarta.mail.Multipart) message.getContent();
+        var nested = (jakarta.mail.Multipart) multipart.getBodyPart(0).getContent();
+        assertThat(nested.getBodyPart(0).getContent().toString())
+                .contains("&lt;Resident&gt;", "&lt;Purpose&gt;", "07/12/2026", "31/12/2026", "/donation-campaigns", "không tạo công nợ");
+        var entry = ArgumentCaptor.forClass(NotificationLog.class);
+        verify(logs).save(entry.capture());
+        assertThat(entry.getValue().getNotificationType()).isEqualTo(NotificationType.DONATION_CAMPAIGN);
+        assertThat(entry.getValue().getStatus()).isEqualTo(NotificationStatus.SENT);
+    }
+
     @Test void sendsOnlyAfterCommitAndNeverAfterRollback() {
         var sender = mock(JavaMailSender.class);
         var logs = mock(NotificationLogRepository.class);

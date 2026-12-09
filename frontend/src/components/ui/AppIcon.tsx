@@ -1,8 +1,8 @@
 import { ChartPie, FolderUsers, MapPinned, SlidersHorizontal, ReceiptText, UserRoundCog, HousePlus, ClipboardCheck, Eye, Pencil, ShieldCheck, LockKeyhole, LockKeyholeOpen, KeyRound, UserRoundPlus, UserRoundMinus,
-  Trash2, CircleCheck, CircleX, History, Search, ListFilter, FilterX, RefreshCw, LogOut, Settings, CalendarDays, CalendarCog, CircleMinus,
+  Trash2, CircleCheck, CircleX, History, Search, ListFilter, FilterX, RefreshCw, LogOut, Settings, CalendarDays, CalendarCheck, CalendarCog, CircleMinus,
   QrCode, Banknote, Receipt, Building2, Plus, Ellipsis, ArrowLeft, X, LayoutDashboard, House,
   UsersRound, ClipboardList, ContactRound, UserRound, Wallet, HandHeart, ChartNoAxesColumn, Newspaper, ListTree, GitCompareArrows,
-  ArrowRight, DoorOpen, ChevronDown, ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Menu, Check, EyeOff, Save, CirclePause, CirclePlay, Printer } from 'lucide-react'
+  ArrowRight, DoorOpen, ChevronDown, ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Menu, Check, EyeOff, Save, CirclePause, CirclePlay, Printer, Flag, FileCheck, FileClock, Clock, CircleAlert } from 'lucide-react'
 import type { LucideProps } from 'lucide-react'
 import './icons.css'
 
@@ -23,7 +23,8 @@ const icons = {
   sidebarCollapse: PanelLeftClose, sidebarExpand: PanelLeftOpen,
   check: Check, passwordShow: Eye, passwordHide: EyeOff, save: Save,
   pause: CirclePause, play: CirclePlay,
-  calendar: CalendarDays, calendarCog: CalendarCog, minusCircle: CircleMinus, print: Printer,
+  calendar: CalendarDays, calendarCheck: CalendarCheck, calendarCog: CalendarCog, minusCircle: CircleMinus, print: Printer,
+  flag: Flag, fileCheck: FileCheck, fileClock: FileClock, clock: Clock, alert: CircleAlert,
 } as const
 export type IconName = keyof typeof icons
 

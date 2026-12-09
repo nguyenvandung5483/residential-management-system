@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/donation-campaigns")
 public class DonationCampaignController {
+    @PostMapping("/{id}/notify") public java.util.Map<String,Integer> notifyResidents(@AuthenticationPrincipal SessionUser a,@PathVariable long id){return java.util.Map.of("emailsQueued",service.notifyResidents(a,id));}
     private final DonationCampaignService service;
 
     public DonationCampaignController(DonationCampaignService service) {
