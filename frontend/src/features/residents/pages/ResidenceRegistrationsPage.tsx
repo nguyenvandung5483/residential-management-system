@@ -1,3 +1,4 @@
+import { useAuth } from '../../auth/hooks/AuthProvider'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { ActionButton } from '../../../components/ui/ActionButton'
@@ -12,7 +13,7 @@ import { Pagination } from '../../../components/ui/Pagination'
 import { Select } from '../../../components/ui/Select'
 import { Table } from '../../../components/ui/Table'
 import { api, ApiError } from '../../../lib/api'
-import { exportToExcel, fetchAllPages } from '../../../lib/excelExport'
+import { describeExcelSort, exportToExcel, fetchAllPages } from '../../../lib/excelExport'
 import { formatDate, formatDateTime, maskIdentityNumber } from '../../../lib/format'
 import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
 import type { HouseholdPage } from '../../households/types'
@@ -35,6 +36,7 @@ import type {
 const STATE_OPTIONS = ['EFFECTIVE', 'UPCOMING', 'EXPIRED', 'ENDED', 'CANCELLED'] as const
 
 export function ResidenceRegistrationsPage() {
+  const { user: exportUser } = useAuth()
   const today = todayIsoVietnam()
   const [params, setParams] = useSearchParams()
   const q = params.get('q') || ''
@@ -112,16 +114,20 @@ export function ResidenceRegistrationsPage() {
       return api<ResidenceRegistrationPage>(`/residence-registrations?${searchParams}`)
     })
     exportToExcel({
+      exportedBy: exportUser?.fullName || exportUser?.username || '',
+      summary: [{ label: 'Tổng hồ sơ đăng ký', value: rows.length }, { label: 'Còn hiệu lực', value: rows.filter(row => row.effectiveState === 'EFFECTIVE').length }, { label: 'Thường trú', value: rows.filter(row => row.registrationType === 'PERMANENT_RESIDENCE').length }, { label: 'Tạm trú', value: rows.filter(row => row.registrationType === 'TEMPORARY_RESIDENCE').length }, { label: 'Tạm vắng', value: rows.filter(row => row.registrationType === 'TEMPORARY_ABSENCE').length }],
+      reportTitle: 'Danh sách đăng ký cư trú',
+      filters: { 'Từ khóa': q, 'Loại đăng ký': registrationType ? REGISTRATION_TYPE_LABELS[registrationType as keyof typeof REGISTRATION_TYPE_LABELS] : 'Tất cả', 'Tình trạng': effectiveState ? EFFECTIVE_STATE_LABELS[effectiveState as keyof typeof EFFECTIVE_STATE_LABELS] : 'Tất cả', 'Hiệu lực tại ngày': asOfDate, 'Sắp xếp': describeExcelSort('createdAt,desc') },
       fileName: 'danh-sach-dang-ky-cu-tru',
       sheetName: 'DangKyCuTru',
       columns: [
         { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
         { header: 'Nhân khẩu', value: r => r.residentName, width: 24 },
-        { header: 'Số CCCD', value: r => maskIdentityNumber(r.residentIdentityNumber), width: 16 },
+        { header: 'Số CCCD', value: r => r.residentIdentityNumber, width: 16 },
         { header: 'Căn hộ', value: r => r.apartmentCode, width: 12 },
         { header: 'Loại đăng ký', value: r => REGISTRATION_TYPE_LABELS[r.registrationType], width: 16 },
-        { header: 'Từ ngày', value: r => formatDate(r.startDate), width: 14 },
-        { header: 'Đến ngày', value: r => (r.endDate ? formatDate(r.endDate) : 'Không xác định'), width: 18 },
+        { header: 'Từ ngày', value: r => r.startDate, width: 14 },
+        { header: 'Đến ngày', value: r => (r.endDate || 'Không xác định'), width: 18 },
         { header: 'Tình trạng', value: r => EFFECTIVE_STATE_LABELS[r.effectiveState], width: 16 },
         { header: 'Địa chỉ / Nơi đến', value: r => r.addressOrDestination || '—', width: 26 },
         { header: 'Lý do', value: r => r.reason, width: 28 },
@@ -137,7 +143,7 @@ export function ResidenceRegistrationsPage() {
         description="Quản lý hồ sơ thường trú, tạm trú và khai báo tạm vắng toàn khu chung cư."
         actions={
           <>
-            <ExportExcelButton onExport={exportExcel} />
+
             <Button onClick={() => { setNotice(''); setCreateOpen(true) }}>
               <AppIcon name="plus" />Tạo đăng ký cư trú
             </Button>
@@ -147,6 +153,7 @@ export function ResidenceRegistrationsPage() {
       {notice && <p className="profile-success" role="status">{notice}</p>}
 
       <DataTableCard
+      exportAction={<ExportExcelButton onExport={exportExcel} />}
         title="Danh sách hồ sơ đăng ký"
         count={!loading && !error && data ? data.totalElements : undefined}
         toolbar={

@@ -1,11 +1,12 @@
+import { useAuth } from '../auth/hooks/AuthProvider'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '../../lib/api'
-import { exportToExcel, fetchAllPages } from '../../lib/excelExport'
-import { formatDate } from '../../lib/format'
+import { describeExcelSort, exportToExcel, fetchAllPages } from '../../lib/excelExport'
 import { AppIcon } from '../../components/ui/AppIcon'
 import { Button } from '../../components/ui/Button'
 import { ExportExcelButton } from '../../components/ui/ExportExcelButton'
+import { ExportTableToolbar } from '../../components/ui/ExportTableToolbar'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { ListPageLayout, StatCardGroup, FilterBar, SearchInput } from '../../components/ui/ListPageLayout'
@@ -18,6 +19,7 @@ import type { ResidencyReportResponse } from './types'
 import './reports.css'
 
 export function ResidencyStatisticsPage() {
+  const { user: exportUser } = useAuth()
   const navigate = useNavigate()
   const [data, setData] = useState<ResidencyReportResponse | null>(null)
   const [loading, setLoading] = useState(true), [error, setError] = useState(''), [attempt, setAttempt] = useState(0)
@@ -79,11 +81,15 @@ export function ResidencyStatisticsPage() {
       return api<ResidenceEventPage>(`/residence-events?${params}`)
     })
     exportToExcel({
+      exportedBy: exportUser?.fullName || exportUser?.username || '',
+      summary: [{ label: 'Tổng biến động', value: rows.length }, { label: 'Chuyển đến', value: rows.filter(row => row.eventType === 'MOVE_IN').length }, { label: 'Chuyển đi', value: rows.filter(row => row.eventType === 'MOVE_OUT').length }],
+      reportTitle: 'Thống kê biến động cư trú',
+      filters: { 'Từ khóa': search, 'Loại biến động': eventType ? EVENT_TYPE_LABELS[eventType as keyof typeof EVENT_TYPE_LABELS] : 'Tất cả', 'Từ ngày': fromDate || 'Từ trước đến nay', 'Đến ngày': toDate || (!fromDate ? data.asOfDate : 'Không giới hạn'), 'Sắp xếp': describeExcelSort('effectiveDate,desc') },
       fileName: 'thong-ke-bien-dong-cu-tru',
       sheetName: 'BienDongCuTru',
       columns: [
         { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
-        { header: 'Ngày hiệu lực', value: r => formatDate(r.effectiveDate), width: 16 },
+        { header: 'Ngày hiệu lực', value: r => r.effectiveDate, width: 16 },
         { header: 'Căn hộ', value: r => r.apartmentCode || '—', width: 12 },
         { header: 'Nhân khẩu', value: r => r.residentName || 'Toàn hộ gia đình', width: 24 },
         { header: 'Loại biến động', value: r => EVENT_TYPE_LABELS[r.eventType] || r.eventType, width: 20 },
@@ -104,7 +110,6 @@ export function ResidencyStatisticsPage() {
             <option value="">Loại biến động</option>{Object.entries(EVENT_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Select>
           <Button type="button" variant="secondary" onClick={resetFilters}><AppIcon name="clearFilters" />Đặt lại</Button>
-          <ExportExcelButton disabled={invalidRange} onExport={exportExcel} />
         </FilterBar>
       <StatCardGroup label="Chỉ số cư trú hiện tại" className="residency-statistics-cards statistics-summary">
         <StatCard label="Căn hộ có người ở" value={data.apartments.occupied.toLocaleString('vi-VN')} icon={<AppIcon name="building" />} onClick={() => navigate('/apartments')} />
@@ -115,6 +120,7 @@ export function ResidencyStatisticsPage() {
       </StatCardGroup>
       <section className="panel residency-events-panel" aria-labelledby="residency-events-title">
         <h3 id="residency-events-title"><AppIcon name="history" />Biến động cư trú</h3>
+        <ExportTableToolbar count={!eventsLoading && !eventsError ? events?.totalElements : undefined} countLabel="biến động"><ExportExcelButton disabled={invalidRange || eventsLoading || Boolean(eventsError)} onExport={exportExcel} /></ExportTableToolbar>
         {invalidRange ? <p role="alert" className="field-error">Đến ngày phải lớn hơn hoặc bằng từ ngày.</p> : <>
           <ResidenceEventsList compact showResident showApartment events={events?.items ?? []} loading={eventsLoading} error={eventsError} onRetry={() => setEventsAttempt(n => n + 1)} emptyDescription="Không có biến động cư trú phù hợp với bộ lọc." />
           {!eventsLoading && !eventsError && events && <footer className="residency-events-footer">

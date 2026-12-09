@@ -1,3 +1,4 @@
+import { useAuth } from '../../auth/hooks/AuthProvider'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { ActionButton } from '../../../components/ui/ActionButton'
@@ -7,8 +8,7 @@ import { PageHeader } from '../../../components/ui/PageHeader'
 import { Pagination } from '../../../components/ui/Pagination'
 import { Select } from '../../../components/ui/Select'
 import { api } from '../../../lib/api'
-import { exportToExcel, fetchAllPages } from '../../../lib/excelExport'
-import { formatDate } from '../../../lib/format'
+import { describeExcelSort, exportToExcel, fetchAllPages } from '../../../lib/excelExport'
 import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
 import { ResidenceEventsList } from '../../households/components/ResidenceEventsSection'
 import { EVENT_TYPE_LABELS } from '../types'
@@ -17,6 +17,7 @@ import type { ResidenceEvent, ResidenceEventPage, ResidenceEventType } from '../
 const EVENT_TYPES = Object.keys(EVENT_TYPE_LABELS) as ResidenceEventType[]
 
 export function ResidenceEventsPage() {
+  const { user: exportUser } = useAuth()
   const [params, setParams] = useSearchParams()
   const q = params.get('q') || ''
   const eventType = params.get('eventType') || ''
@@ -81,11 +82,15 @@ export function ResidenceEventsPage() {
       return api<ResidenceEventPage>(`/residence-events?${searchParams}`)
     })
     exportToExcel({
+      exportedBy: exportUser?.fullName || exportUser?.username || '',
+      summary: [{ label: 'Tổng biến động', value: rows.length }, { label: 'Chuyển đến', value: rows.filter(row => row.eventType === 'MOVE_IN').length }, { label: 'Chuyển đi', value: rows.filter(row => row.eventType === 'MOVE_OUT').length }],
+      reportTitle: 'Lịch sử biến động cư trú',
+      filters: { 'Từ khóa': q, 'Loại biến động': eventType ? EVENT_TYPE_LABELS[eventType as keyof typeof EVENT_TYPE_LABELS] : 'Tất cả', 'Từ ngày': fromDate, 'Đến ngày': toDate, 'Sắp xếp': describeExcelSort(sort) },
       fileName: 'lich-su-bien-dong-cu-tru',
       sheetName: 'BienDongCuTru',
       columns: [
         { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
-        { header: 'Ngày hiệu lực', value: r => formatDate(r.effectiveDate), width: 16 },
+        { header: 'Ngày hiệu lực', value: r => r.effectiveDate, width: 16 },
         { header: 'Căn hộ', value: r => r.apartmentCode || '—', width: 12 },
         { header: 'Nhân khẩu', value: r => r.residentName || 'Toàn hộ gia đình', width: 24 },
         { header: 'Loại biến động', value: r => EVENT_TYPE_LABELS[r.eventType] || r.eventType, width: 20 },
@@ -101,10 +106,10 @@ export function ResidenceEventsPage() {
       <PageHeader
         title="Lịch sử cư trú"
         description="Nhật ký toàn bộ sự kiện chuyển đến, rời hộ, đổi chủ hộ, cập nhật và đăng ký cư trú."
-        actions={<ExportExcelButton onExport={exportExcel} />}
       />
 
       <DataTableCard
+      exportAction={<ExportExcelButton onExport={exportExcel} />}
         title="Nhật ký biến động"
         count={!loading && !error && data ? data.totalElements : undefined}
         toolbar={

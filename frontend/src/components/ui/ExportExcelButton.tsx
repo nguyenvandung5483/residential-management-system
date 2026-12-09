@@ -1,6 +1,7 @@
-import { useState } from 'react'
-import { AppIcon } from './AppIcon'
+import { useRef, useState } from 'react'
+import { FileSpreadsheet } from 'lucide-react'
 import { Button } from './Button'
+import './excel-export.css'
 
 export function ExportExcelButton({
   onExport,
@@ -12,28 +13,36 @@ export function ExportExcelButton({
   label?: string
 }) {
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const pending = useRef(false)
 
   async function handleClick() {
-    if (busy || disabled) return
+    if (pending.current || disabled) return
+    pending.current = true
+    setError('')
     setBusy(true)
     try {
       await onExport()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không xuất được Excel. Vui lòng thử lại.')
     } finally {
+      pending.current = false
       setBusy(false)
     }
   }
 
   return (
-    <Button
+    <span className="excel-export-control"><Button
       type="button"
       variant="secondary"
+      className="excel-export-button"
       disabled={disabled}
       busy={busy}
       busyLabel="Đang xuất…"
       onClick={() => void handleClick()}
     >
-      <AppIcon name="download" />
+      <FileSpreadsheet className="ui-icon" aria-hidden="true" strokeWidth={2} />
       {label}
-    </Button>
+    </Button>{error && <span className="excel-export-error" role="alert">{error}</span>}</span>
   )
 }

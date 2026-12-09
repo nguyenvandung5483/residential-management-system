@@ -14,6 +14,7 @@
     "test:format": "node --experimental-strip-types --test tests/format.test.ts",
     "test:intake": "node --experimental-strip-types tests/intake-validation.test.ts",
     "test:periods": "node --experimental-strip-types tests/period-pricing.test.ts",
+    "test:excel": "node --experimental-strip-types tests/excel-export.test.ts && node tests/excel-export-ui.test.mjs",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {

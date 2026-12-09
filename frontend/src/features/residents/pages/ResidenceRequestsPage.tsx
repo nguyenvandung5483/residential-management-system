@@ -1,3 +1,4 @@
+import { useAuth } from '../../auth/hooks/AuthProvider'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { ActionButton } from '../../../components/ui/ActionButton'
@@ -13,7 +14,7 @@ import { Select } from '../../../components/ui/Select'
 import { StatCard } from '../../../components/ui/StatCard'
 import { Table } from '../../../components/ui/Table'
 import { api, ApiError } from '../../../lib/api'
-import { exportToExcel } from '../../../lib/excelExport'
+import { exportToExcel, fetchAllArrayPages } from '../../../lib/excelExport'
 import { formatDateTime } from '../../../lib/format'
 import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
 import { RequestDetailsBody } from '../components/OwnRequestDetails'
@@ -30,6 +31,7 @@ import { todayIsoVietnam } from '../types'
 const REQUEST_TYPES = Object.keys(REQUEST_TYPE_LABELS) as RequestType[]
 
 export function ResidenceRequestsPage() {
+  const { user: exportUser } = useAuth()
   const [params, setParams] = useSearchParams()
   const status = params.get('status') || ''
   const requestType = params.get('requestType') || ''
@@ -178,21 +180,28 @@ export function ResidenceRequestsPage() {
   const totalStats = stats ? Object.values(stats).reduce((sum, n) => sum + n, 0) : null
   const hasFilters = Boolean(status || requestType || q)
 
-  function exportExcel() {
+  async function exportExcel() {
+    const rows = await fetchAllArrayPages<OwnRequest>(p => {
+      const listParams = new URLSearchParams({ status, requestType, q, page: String(p) })
+      return api<OwnRequest[]>(`/residence-requests?${listParams}`)
+    }, 20)
     exportToExcel({
+      exportedBy: exportUser?.fullName || exportUser?.username || '',
+      summary: [{ label: 'Tổng yêu cầu', value: rows.length }, { label: 'Chờ duyệt', value: rows.filter(row => row.status === 'PENDING').length }, { label: 'Đã duyệt', value: rows.filter(row => row.status === 'APPROVED').length }, { label: 'Đã từ chối', value: rows.filter(row => row.status === 'REJECTED').length }],
+      reportTitle: 'Danh sách yêu cầu nhân khẩu',
+      filters: { 'Từ khóa': q, 'Trạng thái': status ? REQUEST_LABELS[status as RequestStatus] : 'Tất cả', 'Loại yêu cầu': requestType ? REQUEST_TYPE_LABELS[requestType as RequestType] : 'Tất cả', 'Sắp xếp': 'Ngày gửi mới nhất' },
       fileName: 'danh-sach-yeu-cau-nhan-khau',
       sheetName: 'YeuCauNhanKhau',
       columns: [
-        { header: 'Mã', value: r => `#${r.id}`, width: 10 },
         { header: 'Căn hộ', value: r => r.apartmentCode || '—', width: 12 },
         { header: 'Chủ hộ / Người gửi', value: r => r.headName || r.requestedByName || '—', width: 24 },
         { header: 'Loại yêu cầu', value: r => REQUEST_TYPE_LABELS[r.requestType] || r.requestType, width: 22 },
         { header: 'Đối tượng', value: r => r.residentName || 'Toàn hộ gia đình', width: 24 },
         { header: 'Lý do', value: r => r.reason, width: 32 },
-        { header: 'Ngày gửi', value: r => formatDateTime(r.createdAt), width: 20 },
+        { header: 'Ngày gửi', value: r => r.createdAt, width: 20 },
         { header: 'Trạng thái', value: r => REQUEST_LABELS[r.status] || r.status, width: 16 },
       ],
-      rows: items,
+      rows,
     })
   }
 
@@ -201,7 +210,6 @@ export function ResidenceRequestsPage() {
       <PageHeader
         title="Yêu cầu nhân khẩu"
         description="Kiểm tra, đối chiếu và xét duyệt đề nghị thay đổi cư trú của hộ gia đình."
-        actions={<ExportExcelButton onExport={exportExcel} />}
       />
       {notice && <p className="profile-success" role="status">{notice}</p>}
 
@@ -223,6 +231,9 @@ export function ResidenceRequestsPage() {
       </StatCardGroup>
 
       <DataTableCard
+      exportAction={<ExportExcelButton onExport={exportExcel} />}
+        count={!loading && !error ? items.length : undefined}
+        countLabel="kết quả trong trang"
         title="Danh sách yêu cầu"
         toolbar={
           <FilterBar onSubmit={e => { e.preventDefault(); updateFilters({ q: queryInput.trim() }) }}>

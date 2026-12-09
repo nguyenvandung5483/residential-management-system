@@ -74,6 +74,7 @@ function todayLocalIso(): string {
 }
 
 export function DonationCampaignsPage() {
+  const { user: exportUser } = useAuth()
   const { user } = useAuth()
   const manage = user?.role === 'ADMIN' || user?.role === 'STAFF'
   const [params, setParams] = useSearchParams()
@@ -354,6 +355,10 @@ export function DonationCampaignsPage() {
       return api<CampaignPage>(`/donation-campaigns?${search}`)
     })
     exportToExcel({
+      exportedBy: exportUser?.fullName || exportUser?.username || '',
+      summary: [{ label: 'Tổng đợt đóng góp', value: rows.length }, { label: 'Đang mở', value: rows.filter(row => row.status === 'OPEN').length }, { label: 'Đã đóng', value: rows.filter(row => row.status === 'CLOSED').length }],
+      reportTitle: 'Danh sách đợt đóng góp',
+      filters: { 'Từ khóa': q, 'Trạng thái': statusFilter === 'OPEN' ? 'Đang mở' : statusFilter === 'CLOSED' ? 'Đã đóng' : 'Tất cả', 'Sắp xếp': 'Thứ tự mặc định của danh sách đợt đóng góp' },
       fileName: 'danh-sach-dot-dong-gop',
       sheetName: 'DotDongGop',
       columns: [
@@ -361,8 +366,8 @@ export function DonationCampaignsPage() {
         { header: 'Mã đợt', value: r => r.code, width: 18 },
         { header: 'Tên đợt đóng góp', value: r => r.name, width: 32 },
         { header: 'Mục đích', value: r => r.purpose, width: 40 },
-        { header: 'Từ ngày', value: r => formatDate(r.startsOn), width: 14 },
-        { header: 'Đến ngày', value: r => formatDate(r.endsOn), width: 14 },
+        { header: 'Từ ngày', value: r => r.startsOn, width: 14 },
+        { header: 'Đến ngày', value: r => r.endsOn, width: 14 },
         { header: 'Trạng thái', value: r => (r.status === 'OPEN' ? 'Đang mở' : 'Đã đóng'), width: 14 },
       ],
       rows,
@@ -445,7 +450,7 @@ export function DonationCampaignsPage() {
         actions={
           manage ? (
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <ExportExcelButton onExport={exportExcel} />
+
               <Button onClick={() => openEditor(null)}>
                 <AppIcon name="plus" />Tạo đợt đóng góp
               </Button>
@@ -455,6 +460,7 @@ export function DonationCampaignsPage() {
       />
 
       <DataTableCard
+      exportAction={manage && <ExportExcelButton onExport={exportExcel} />}
         title={manage ? 'Danh sách đợt đóng góp' : 'Các đợt đóng góp đang mở'}
         count={!loading && !error && data ? data.totalElements : undefined}
         countLabel="đợt"

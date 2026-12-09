@@ -1,3 +1,4 @@
+import { useAuth } from '../auth/hooks/AuthProvider'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { billingApi, type InvoiceDto, type InvoiceStatus, type NotificationLogDto, type PageResponse } from './billingApi'
@@ -17,6 +18,7 @@ import { ExportExcelButton } from '../../components/ui/ExportExcelButton'
 import '../invoices/invoices.css'
 
 export function UnifiedInvoicesPage() {
+  const { user: exportUser } = useAuth()
   const [params, setParams] = useSearchParams()
   const period = params.get('feePeriodId') || '', status = params.get('status') || '', q = params.get('q') || ''
   const page = Math.max(0, Math.trunc(Number(params.get('page')) || 0))
@@ -42,6 +44,10 @@ export function UnifiedInvoicesPage() {
       billingApi.listInvoices({ periodId: period ? Number(period) : undefined, status: status as InvoiceStatus | '', q, page: p, size: 100 }),
     )
     exportToExcel({
+      exportedBy: exportUser?.fullName || exportUser?.username || '',
+      summary: [{ label: 'Tổng hóa đơn', value: rows.length }, { label: 'Tổng phải thu', value: rows.reduce((sum, row) => sum + Number(row.totalAmount), 0), type: 'money' }, { label: 'Tổng đã thanh toán', value: rows.reduce((sum, row) => sum + Number(row.paidAmount), 0), type: 'money' }, { label: 'Tổng còn phải thu', value: rows.reduce((sum, row) => sum + Math.max(0, Number(row.totalAmount) - Number(row.paidAmount)), 0), type: 'money' }],
+      reportTitle: 'Danh sách hóa đơn',
+      filters: { 'Từ khóa': q, 'Đợt thu': period ? rows[0]?.feePeriodName || 'Đã chọn đợt thu' : 'Tất cả', 'Trạng thái': status ? statusLabel(status as InvoiceStatus) : 'Tất cả', 'Sắp xếp': 'Thứ tự mặc định của danh sách hóa đơn' },
       fileName: 'danh-sach-hoa-don',
       sheetName: 'HoaDon',
       columns: [
@@ -52,16 +58,17 @@ export function UnifiedInvoicesPage() {
         { header: 'Đợt thu', value: r => r.feePeriodName, width: 22 },
         { header: 'Tổng tiền (VND)', value: r => r.totalAmount, width: 16 },
         { header: 'Đã thanh toán (VND)', value: r => r.paidAmount, width: 18 },
-        { header: 'Hạn thanh toán', value: r => formatDate(r.dueDate), width: 16 },
+        { header: 'Hạn thanh toán', value: r => r.dueDate, width: 16 },
         { header: 'Trạng thái', value: r => statusLabel(r.status), width: 18 },
       ],
       rows,
     })
   }
   return <ListPageLayout>
-    <PageHeader title="Hóa đơn" description="Tra cứu hóa đơn theo đợt thu, xem chi tiết và theo dõi thanh toán chuyển khoản." actions={<><ExportExcelButton onExport={exportExcel} /><Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>Làm mới</Button></>} />
+    <PageHeader title="Hóa đơn" description="Tra cứu hóa đơn theo đợt thu, xem chi tiết và theo dõi thanh toán chuyển khoản." actions={<><Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>Làm mới</Button></>} />
     <p className="ui-hint">Hóa đơn được phát hành khi bắt đầu đợt thu phí. Mở chi tiết để xem khoản phí, thanh toán QR hoặc gửi email nhắc thanh toán.</p>
-    <DataTableCard title="Danh sách hóa đơn" count={!loading && !error ? data?.totalElements : undefined} countLabel="hóa đơn" toolbar={
+    <DataTableCard
+      exportAction={<ExportExcelButton onExport={exportExcel} />} title="Danh sách hóa đơn" count={!loading && !error ? data?.totalElements : undefined} countLabel="hóa đơn" toolbar={
       <FilterBar onSubmit={event => { event.preventDefault(); filter({ q: search.trim() }) }}>
         <SearchInput id="billing-search" label="Tìm kiếm" placeholder="Mã hóa đơn, căn hộ hoặc chủ hộ" value={search} maxLength={150} onChange={event => setSearch(event.target.value)} />
         <InvoicePeriodFilter value={period} onChange={value => filter({ feePeriodId: value })} />

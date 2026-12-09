@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../../lib/api'
-import { exportToExcel, fetchAllPages } from '../../../lib/excelExport'
+import { describeExcelSort, exportToExcel, fetchAllPages } from '../../../lib/excelExport'
 import { formatDate } from '../../../lib/format'
 import { Button } from '../../../components/ui/Button'
 import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
@@ -22,6 +22,7 @@ import type { HouseholdPage } from '../types'
 import '../households-list.css'
 
 export function HouseholdsPage() {
+  const { user: exportUser } = useAuth()
   const { user } = useAuth()
   const canManage = user?.role === 'ADMIN' || user?.role === 'STAFF'
   const navigate = useNavigate()
@@ -122,6 +123,10 @@ export function HouseholdsPage() {
       return api<HouseholdPage>('/households?' + query)
     })
     exportToExcel({
+      exportedBy: exportUser?.fullName || exportUser?.username || '',
+      summary: [{ label: 'Tổng hộ gia đình', value: rows.length }, { label: 'Hộ đang cư trú', value: rows.filter(row => row.active).length }, { label: 'Tổng nhân khẩu của các hộ', value: rows.reduce((sum, row) => sum + row.memberCount, 0) }],
+      reportTitle: 'Danh sách hộ gia đình',
+      filters: { 'Từ khóa': q, 'Cư trú': active === 'true' ? 'Đang cư trú' : active === 'false' ? 'Đã chuyển đi' : 'Tất cả', 'Sắp xếp': describeExcelSort(sort) },
       fileName: 'danh-sach-ho-gia-dinh',
       sheetName: 'HoGiaDinh',
       columns: [
@@ -130,8 +135,8 @@ export function HouseholdsPage() {
         { header: 'Chủ hộ', value: r => r.representative?.fullName || 'Chưa ghi nhận chủ hộ', width: 26 },
         { header: 'Số điện thoại', value: r => r.representative?.phone || '—', width: 16 },
         { header: 'Số nhân khẩu', value: r => r.memberCount, width: 14 },
-        { header: 'Ngày chuyển vào', value: r => formatDate(r.moveInDate), width: 16 },
-        { header: 'Ngày chuyển đi', value: r => (r.moveOutDate ? formatDate(r.moveOutDate) : '—'), width: 16 },
+        { header: 'Ngày chuyển vào', value: r => r.moveInDate, width: 16 },
+        { header: 'Ngày chuyển đi', value: r => (r.moveOutDate ? r.moveOutDate : '—'), width: 16 },
         { header: 'Trạng thái cư trú', value: r => (r.active ? 'Đang cư trú' : 'Đã chuyển đi'), width: 18 },
       ],
       rows,
@@ -140,14 +145,15 @@ export function HouseholdsPage() {
 
   return <ListPageLayout className="households-list-page">
     <PageHeader title="Hộ gia đình" description="Tra cứu chủ hộ, thành viên và lịch sử cư trú."
-      actions={canManage && <><ExportExcelButton onExport={exportExcel} /><Button onClick={() => { setCreating(true) }}><AppIcon name="house" />Tiếp nhận hộ gia đình</Button></>} />
+      actions={canManage && <><Button onClick={() => { setCreating(true) }}><AppIcon name="house" />Tiếp nhận hộ gia đình</Button></>} />
     <StatCardGroup className="household-statistics" label="Thống kê hộ gia đình">
       <StatCard label="Tổng số hộ gia đình" value={statistics ? statistics.total.toLocaleString('vi-VN') : '—'} icon={<AppIcon name="people" />} />
       <StatCard label="Đang cư trú" value={statistics ? statistics.active.toLocaleString('vi-VN') : '—'} tone="success" icon={<AppIcon name="building" />} />
       <StatCard label="Đã chuyển đi" value={statistics ? statistics.departed.toLocaleString('vi-VN') : '—'} tone="neutral" icon={<AppIcon name="history" />} />
     </StatCardGroup>
     {statisticsError && <div role="alert" className="household-statistics-error">{statisticsError} <ActionButton action="refresh" variant="secondary" onClick={() => setAttempt(value => value + 1)}>Thử lại thống kê</ActionButton></div>}
-    <DataTableCard className="households-list-panel" title="Danh sách hộ gia đình" count={!loading && !error && data ? data.totalElements : undefined}
+    <DataTableCard
+      exportAction={canManage && <ExportExcelButton onExport={exportExcel} />} className="households-list-panel" title="Danh sách hộ gia đình" count={!loading && !error && data ? data.totalElements : undefined}
       toolbar={
       <FilterBar onSubmit={filter} noValidate>
         <div className="ui-filter-fields">

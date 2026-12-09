@@ -641,7 +641,7 @@ public class ResidenceRequestController {
             params.add(normalizedType);
         }
         if (pattern != null) {
-            where.append("""
+            where.append(" ").append("""
                      and (lower(coalesce(a.code, '')) like ? escape '!'
                      or lower(coalesce(r.full_name,
                                 JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.data.fullName')),

@@ -2,6 +2,7 @@ import { AppIcon } from './AppIcon'
 import type { ComponentProps, ReactNode } from 'react'
 import { Input } from './Input'
 import './list-page.css'
+import { ExportTableToolbar } from './ExportTableToolbar'
 
 export function ListPageLayout({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`ui-list-page ${className}`}>{children}</div>
@@ -11,14 +12,18 @@ export function StatCardGroup({ children, label, className = '' }: { children: R
   return <section className={`ui-stat-group ${className}`} aria-label={label}>{children}</section>
 }
 
-export function DataTableCard({ children, title, count, countLabel = 'bản ghi', toolbar, headingIcon, className = '' }: {
-  children: ReactNode; title: string; count?: number; countLabel?: string; toolbar?: ReactNode; headingIcon?: ReactNode; className?: string
+export function DataTableCard({ children, title, count, countLabel = 'bản ghi', toolbar, headingIcon, headingActions, exportAction, className = '' }: {
+  children: ReactNode; title: string; count?: number; countLabel?: string; toolbar?: ReactNode; headingIcon?: ReactNode; headingActions?: ReactNode; exportAction?: ReactNode; className?: string
 }) {
   return <section className={`panel ui-data-card ${className}`} aria-label={title}>
     <div className="ui-data-card-heading"><h2>{headingIcon}{title}</h2>
-      {count !== undefined && <span className="ui-list-count" aria-live="polite">{count.toLocaleString('vi-VN')} {countLabel}</span>}
+      {!exportAction && (headingActions ? <div className="ui-data-card-heading-actions">
+        {count !== undefined && <span className="ui-list-count" aria-live="polite">{count.toLocaleString('vi-VN')} {countLabel}</span>}
+        {headingActions}
+      </div> : count !== undefined && <span className="ui-list-count" aria-live="polite">{count.toLocaleString('vi-VN')} {countLabel}</span>)}
     </div>
     {toolbar}
+    {exportAction && <ExportTableToolbar count={count} countLabel={countLabel}>{exportAction}</ExportTableToolbar>}
     {children}
   </section>
 }

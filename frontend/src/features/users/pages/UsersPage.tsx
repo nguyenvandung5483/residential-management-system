@@ -6,7 +6,7 @@ import { SelectControl } from '../../../components/ui/SelectControl'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../../../lib/api'
-import { exportToExcel, fetchAllPages } from '../../../lib/excelExport'
+import { describeExcelSort, exportToExcel, fetchAllPages } from '../../../lib/excelExport'
 import { formatDateTime } from '../../../lib/format'
 import { Table } from '../../../components/ui/Table'
 import { Pagination } from '../../../components/ui/Pagination'
@@ -22,6 +22,7 @@ import type { ManagedUser, ManagementRole, UserPage } from '../types'
 type Action = { account: ManagedUser; kind: 'role' | 'status' }
 
 export function UsersPage() {
+  const { user: exportUser } = useAuth()
   const { user, updateOwnName, clearSession } = useAuth()
   const isAdmin = user?.role === 'ADMIN'
   const [search, setSearch] = useState('')
@@ -85,6 +86,10 @@ export function UsersPage() {
       return api<UserPage>('/users?' + query)
     })
     exportToExcel({
+      exportedBy: exportUser?.fullName || exportUser?.username || '',
+      summary: [{ label: 'Tổng tài khoản', value: rows.length }, { label: 'Đang hoạt động', value: rows.filter(row => row.active).length }, { label: 'Đã khóa', value: rows.filter(row => !row.active).length }],
+      reportTitle: 'Danh sách tài khoản',
+      filters: { 'Từ khóa': q, 'Vai trò': role ? ROLE_LABELS[role as keyof typeof ROLE_LABELS] : 'Tất cả', 'Trạng thái': status === 'ACTIVE' ? 'Đang hoạt động' : status === 'INACTIVE' ? 'Đã khóa' : 'Tất cả', 'Sắp xếp': describeExcelSort(sort) },
       fileName: 'danh-sach-tai-khoan',
       sheetName: 'TaiKhoan',
       columns: [
@@ -95,15 +100,16 @@ export function UsersPage() {
         { header: 'Số điện thoại', value: r => r.phone || '—', width: 16 },
         { header: 'Vai trò', value: r => ROLE_LABELS[r.role], width: 16 },
         { header: 'Trạng thái', value: r => (r.active ? 'Đang hoạt động' : 'Đã khóa'), width: 16 },
-        { header: 'Ngày tạo', value: r => formatDateTime(r.createdAt), width: 20 },
+        { header: 'Ngày tạo', value: r => r.createdAt, width: 20 },
       ],
       rows,
     })
   }
   return <ListPageLayout>
     <PageHeader title="Quản lý tài khoản" description="Quản lý quyền truy cập và tình trạng tài khoản."
-      actions={<><ExportExcelButton onExport={exportExcel} />{isAdmin && <Button onClick={() => { setNotice(''); setEditor({ account: null }) }}><AppIcon name="createUser" />Cấp tài khoản</Button>}</>} />
-    <DataTableCard title="Danh sách tài khoản" count={!loading && !error && data ? data.totalElements : undefined}
+      actions={<>{isAdmin && <Button onClick={() => { setNotice(''); setEditor({ account: null }) }}><AppIcon name="createUser" />Cấp tài khoản</Button>}</>} />
+    <DataTableCard
+      exportAction={<ExportExcelButton onExport={exportExcel} />} title="Danh sách tài khoản" count={!loading && !error && data ? data.totalElements : undefined}
       toolbar={
       <FilterBar onSubmit={filter}>
         <div className="ui-filter-fields ui-filter-fields--four">

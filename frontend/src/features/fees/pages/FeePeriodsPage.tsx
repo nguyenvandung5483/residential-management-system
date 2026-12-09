@@ -1,8 +1,9 @@
+import { useAuth } from '../../auth/hooks/AuthProvider'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../../lib/api'
-import { exportToExcel, fetchAllPages } from '../../../lib/excelExport'
+import { describeExcelSort, exportToExcel, fetchAllPages } from '../../../lib/excelExport'
 import { formatDate } from '../../../lib/format'
 import { PageHeader } from '../../../components/ui/PageHeader'
 import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
@@ -30,6 +31,7 @@ import '../fees.css'
 type Stats = { total: number; notStarted: number; collecting: number; paused: number; ended: number }
 function rate(price: string | null, state: FeePeriod['serviceFeeState']) { return price ? <span className="period-unit-price"><strong>{formatRate(price)}</strong> <small>đ/m²</small></span> : <span className="ui-hint">{state === 'NOT_APPLICABLE' ? 'Không áp dụng' : 'Chưa thiết lập'}</span> }
 export function FeePeriodsPage() {
+  const { user: exportUser } = useAuth()
   const [params, setParams] = useSearchParams(), navigate = useNavigate()
   const q = params.get('q') || '', year = params.get('year') || '', month = params.get('month') || '', state = params.get('state') || '', sort = params.get('sort') || 'year,desc'
   const page = Math.max(0, Math.trunc(Number(params.get('page')) || 0)), size = [10, 20, 50].includes(Number(params.get('size'))) ? Number(params.get('size')) : 20
@@ -64,23 +66,27 @@ export function FeePeriodsPage() {
       return api<FeePeriodPage>('/fee-periods?' + searchParams)
     })
     exportToExcel({
+      exportedBy: exportUser?.fullName || exportUser?.username || '',
+      summary: [{ label: 'Tổng đợt thu phí', value: rows.length }, { label: 'Đang thu phí', value: rows.filter(row => row.displayState === 'COLLECTING').length }, { label: 'Đã kết thúc', value: rows.filter(row => row.displayState === 'ENDED').length }],
+      reportTitle: 'Danh sách đợt thu phí',
+      filters: { 'Từ khóa': q, 'Năm': year, 'Tháng': month, 'Trạng thái': state ? PERIOD_STATE_LABEL[state as keyof typeof PERIOD_STATE_LABEL] : 'Tất cả', 'Sắp xếp': describeExcelSort(sort) },
       fileName: 'danh-sach-dot-thu-phi',
       sheetName: 'DotThuPhi',
       columns: [
         { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
         { header: 'Tên đợt thu', value: r => r.name, width: 28 },
         { header: 'Kỳ thu', value: r => `Tháng ${r.displayName}`, width: 14 },
-        { header: 'Phí quản lý (đ/m²)', value: r => r.managementUnitPrice ? formatRate(r.managementUnitPrice) : '—', width: 18 },
-        { header: 'Phí dịch vụ (đ/m²)', value: r => r.serviceUnitPrice ? formatRate(r.serviceUnitPrice) : '—', width: 18 },
-        { header: 'Hạn thanh toán', value: r => formatDate(r.dueDate), width: 16 },
-        { header: 'Ngày kết thúc dự kiến', value: r => formatDate(r.expectedEndDate), width: 20 },
+        { header: 'Phí quản lý (đ/m²)', value: r => r.managementUnitPrice === null ? '—' : Number(r.managementUnitPrice), width: 18 },
+        { header: 'Phí dịch vụ (đ/m²)', value: r => r.serviceUnitPrice === null ? '—' : Number(r.serviceUnitPrice), width: 18 },
+        { header: 'Hạn thanh toán', value: r => r.dueDate, width: 16 },
+        { header: 'Ngày kết thúc dự kiến', value: r => r.expectedEndDate, width: 20 },
         { header: 'Trạng thái', value: r => PERIOD_STATE_LABEL[r.displayState], width: 18 },
       ],
       rows,
     })
   }
   return <ListPageLayout className="periods-list-page">
-    <PageHeader title="Đợt thu phí" description="Quản lý các đợt thu phí, đơn giá và thời gian thu phí của chung cư." actions={<><ExportExcelButton onExport={exportExcel} /><Button onClick={() => setEditor({})}><AppIcon name="plus" />Tạo đợt thu</Button></>} />
+    <PageHeader title="Đợt thu phí" description="Quản lý các đợt thu phí, đơn giá và thời gian thu phí của chung cư." actions={<><Button onClick={() => setEditor({})}><AppIcon name="plus" />Tạo đợt thu</Button></>} />
     <StatCardGroup className="period-statistics" label="Thống kê toàn bộ đợt thu phí">
       <StatCard label="Tổng đợt thu" value={stats ? stats.total.toLocaleString('vi-VN') : '—'} icon={<AppIcon name="calendar" />} onClick={() => query({ state: '', page: '0' })} selected={!state} />
       <StatCard label="Chưa bắt đầu" value={stats ? stats.notStarted.toLocaleString('vi-VN') : '—'} tone="neutral" icon={<AppIcon name="calendar" />} onClick={() => query({ state: 'NOT_STARTED', page: '0' })} selected={state === 'NOT_STARTED'} />
@@ -88,7 +94,8 @@ export function FeePeriodsPage() {
       <StatCard label="Tạm dừng" value={stats ? (stats.paused ?? 0).toLocaleString('vi-VN') : '—'} tone="warning" icon={<AppIcon name="pause" />} onClick={() => query({ state: 'PAUSED', page: '0' })} selected={state === 'PAUSED'} />
       <StatCard label="Đã kết thúc" value={stats ? stats.ended.toLocaleString('vi-VN') : '—'} tone="success" icon={<AppIcon name="check" />} onClick={() => query({ state: 'ENDED', page: '0' })} selected={state === 'ENDED'} />
     </StatCardGroup>{statsError && <p role="alert" className="field-error">{statsError} <Button variant="secondary" onClick={() => setAttempt(value => value + 1)}>Thử lại</Button></p>}
-    <DataTableCard title="Danh sách đợt thu phí" countLabel="đợt thu" count={!loading && !error && data ? data.totalElements : undefined} toolbar={<FilterBar onSubmit={filter} noValidate><div className="ui-filter-fields period-filter-fields">
+    <DataTableCard
+      exportAction={<ExportExcelButton onExport={exportExcel} />} title="Danh sách đợt thu phí" countLabel="đợt thu" count={!loading && !error && data ? data.totalElements : undefined} toolbar={<FilterBar onSubmit={filter} noValidate><div className="ui-filter-fields period-filter-fields">
       <SearchInput id="periods-search" label="Tìm kiếm" placeholder="Tên hoặc MM/YYYY" maxLength={150} value={search} onChange={event => setSearch(event.target.value)} />
       <Input id="periods-year" label="Năm" type="number" min={1} max={9999} value={yearInput} placeholder="Tất cả năm" error={filterError} onChange={event => setYearInput(event.target.value)} />
       <div className="ui-field"><label htmlFor="periods-month">Tháng</label><SelectControl id="periods-month" value={month} onChange={event => query({ month: event.target.value, page: '0' })}><option value="">Tất cả</option>{Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>Tháng {i + 1}</option>)}</SelectControl></div>

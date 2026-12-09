@@ -1,8 +1,9 @@
+import { useAuth } from '../../auth/hooks/AuthProvider'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from '../../../lib/api'
-import { exportToExcel, fetchAllPages } from '../../../lib/excelExport'
+import { describeExcelSort, exportToExcel, fetchAllPages } from '../../../lib/excelExport'
 import { formatDateTime } from '../../../lib/format'
 import { PageHeader } from '../../../components/ui/PageHeader'
 import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
@@ -23,6 +24,7 @@ import type { FeeType, FeePage } from '../types'
 import '../fees.css'
 
 export function FeeTypesPage() {
+  const { user: exportUser } = useAuth()
   const [params, setParams] = useSearchParams()
   const q = params.get('q') || ''
   const active = params.get('active') || ''
@@ -97,6 +99,10 @@ export function FeeTypesPage() {
       return api<FeePage>('/fee-types?' + query)
     })
     exportToExcel({
+      exportedBy: exportUser?.fullName || exportUser?.username || '',
+      summary: [{ label: 'Tổng khoản phí', value: rows.length }, { label: 'Đang sử dụng', value: rows.filter(row => row.active).length }],
+      reportTitle: 'Danh mục khoản phí',
+      filters: { 'Từ khóa': q, 'Trạng thái': active === 'true' ? 'Đang sử dụng' : active === 'false' ? 'Ngừng sử dụng' : 'Tất cả', 'Sắp xếp': describeExcelSort('code,asc') },
       fileName: 'danh-muc-khoan-phi',
       sheetName: 'KhoanPhi',
       columns: [
@@ -113,8 +119,9 @@ export function FeeTypesPage() {
 
   return <ListPageLayout className="fees-list-page">
     <PageHeader title="Danh mục khoản phí" description="Quản lý phí dịch vụ và phí quản lý, tính theo diện tích căn hộ mỗi tháng."
-      actions={<><ExportExcelButton onExport={exportExcel} /><Button onClick={() => { setNotice(''); setEditor({ fee: null }) }}><AppIcon name="plus" />Thêm khoản phí</Button></>} />
-    <DataTableCard title="Danh sách khoản phí" countLabel="loại phí" count={!loading && !error && data ? data.totalElements : undefined}
+      actions={<><Button onClick={() => { setNotice(''); setEditor({ fee: null }) }}><AppIcon name="plus" />Thêm khoản phí</Button></>} />
+    <DataTableCard
+      exportAction={<ExportExcelButton onExport={exportExcel} />} title="Danh sách khoản phí" countLabel="loại phí" count={!loading && !error && data ? data.totalElements : undefined}
       toolbar={<FilterBar onSubmit={filter}>
         <div className="ui-filter-fields fees-filter-fields"><SearchInput id="fees-search" label="Tìm khoản phí" value={search} maxLength={120} placeholder="Mã, tên hoặc mô tả khoản phí" onChange={event => setSearch(event.target.value)} />
           <div className="ui-field"><label htmlFor="fees-active">Trạng thái sử dụng</label><SelectControl id="fees-active" value={active} onChange={event => updateQuery({ active: event.target.value, page: '0' })}>

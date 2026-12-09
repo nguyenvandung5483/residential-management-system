@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from '../../../lib/api'
-import { exportToExcel, fetchAllPages } from '../../../lib/excelExport'
+import { describeExcelSort, exportToExcel, fetchAllPages } from '../../../lib/excelExport'
 import { formatArea, formatDate } from '../../../lib/format'
 import { Button } from '../../../components/ui/Button'
 import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
@@ -23,6 +23,7 @@ import type { Apartment, ApartmentPage } from '../types'
 import '../apartments-list.css'
 
 export function ApartmentsPage() {
+  const { user: exportUser } = useAuth()
   const { user } = useAuth()
   const canManage = user?.role === 'ADMIN' || user?.role === 'STAFF'
   const isResident = user?.role === 'RESIDENT'
@@ -100,6 +101,10 @@ export function ApartmentsPage() {
       return api<ApartmentPage>('/apartments?' + query)
     })
     exportToExcel({
+      exportedBy: exportUser?.fullName || exportUser?.username || '',
+      summary: [{ label: 'Tổng căn hộ', value: rows.length }, { label: 'Căn hộ có người ở', value: rows.filter(row => row.occupied && row.household).length }, { label: 'Tổng diện tích (m²)', value: rows.reduce((sum, row) => sum + Number(row.area), 0) }],
+      reportTitle: 'Danh sách căn hộ',
+      filters: { 'Từ khóa': q, 'Tầng': floor, 'Tình trạng': occupancy === 'OCCUPIED' ? 'Có người ở' : occupancy === 'VACANT' ? 'Còn trống' : 'Tất cả', 'Sắp xếp': describeExcelSort(sort) },
       fileName: 'danh-sach-can-ho',
       sheetName: 'CanHo',
       columns: [
@@ -110,7 +115,7 @@ export function ApartmentsPage() {
         { header: 'Tình trạng cư trú', value: r => (r.occupied && r.household ? 'Đang có hộ cư trú' : 'Còn trống'), width: 22 },
         { header: 'Chủ hộ đang cư trú', value: r => r.household?.representative?.fullName || '—', width: 26 },
         { header: 'Số nhân khẩu', value: r => r.household?.memberCount ?? 0, width: 14 },
-        { header: 'Ngày chuyển vào', value: r => formatDate(r.household?.moveInDate), width: 16 },
+        { header: 'Ngày chuyển vào', value: r => r.household?.moveInDate, width: 16 },
       ],
       rows,
     })
@@ -118,7 +123,7 @@ export function ApartmentsPage() {
   return <ListPageLayout className="apartment-list-page">
     <PageHeader title={isResident ? 'Căn hộ của tôi' : 'Căn hộ'}
       description={isResident ? 'Xem thông tin căn hộ của hộ gia đình đang cư trú.' : 'Quản lý mã căn hộ, tầng, diện tích và tình trạng cư trú.'}
-      actions={canManage && <><ExportExcelButton onExport={exportExcel} /><Button onClick={() => { setNotice(''); setEditor({ apartment: null }) }}><AppIcon name="plus" />Thêm căn hộ</Button></>} />
+      actions={canManage && <><Button onClick={() => { setNotice(''); setEditor({ apartment: null }) }}><AppIcon name="plus" />Thêm căn hộ</Button></>} />
     {canManage && <StatCardGroup className="apartment-statistics" label="Thống kê toàn bộ căn hộ">
       {([{ key: 'total', label: 'Tổng căn hộ', icon: 'building', tone: 'primary' }, { key: 'occupied', label: 'Đang có hộ cư trú', icon: 'people', tone: 'success' }, { key: 'vacant', label: 'Căn hộ trống', icon: 'vacant', tone: 'neutral' }] as const).map(item =>
         <StatCard key={item.key} label={item.label} icon={<AppIcon name={item.icon} />} tone={item.tone}
@@ -127,7 +132,8 @@ export function ApartmentsPage() {
           value={statistics ? statistics[item.key].toLocaleString('vi-VN') : '—'} />)}
       {statisticsError && <p className="login-error" role="alert">{statisticsError} <ActionButton action="refresh" variant="secondary" onClick={() => setAttempt(value => value + 1)}>Thử lại</ActionButton></p>}
     </StatCardGroup>}
-    <DataTableCard className="apartments-panel" countLabel="căn hộ" title={isResident ? 'Căn hộ đang cư trú' : 'Danh sách căn hộ'} count={!loading && !error && data ? data.totalElements : undefined}
+    <DataTableCard
+      exportAction={canManage && <ExportExcelButton onExport={exportExcel} />} className="apartments-panel" countLabel="căn hộ" title={isResident ? 'Căn hộ đang cư trú' : 'Danh sách căn hộ'} count={!loading && !error && data ? data.totalElements : undefined}
       toolbar={canManage && (
         <FilterBar className="apartments-filters" onSubmit={filter} noValidate>
           <div className="ui-filter-fields ui-filter-fields--four">

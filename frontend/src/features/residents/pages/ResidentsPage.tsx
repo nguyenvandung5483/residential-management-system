@@ -1,14 +1,13 @@
 import { ActionButton, IconButton } from '../../../components/ui/ActionButton'
 import { ListPageLayout, StatCardGroup, DataTableCard, FilterBar, SearchInput, RowActions } from '../../../components/ui/ListPageLayout'
-import { PageHeader } from '../../../components/ui/PageHeader'
 import { AppIcon } from '../../../components/ui/AppIcon'
 import { SelectControl } from '../../../components/ui/SelectControl'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../../../lib/api'
-import { exportToExcel, fetchAllPages } from '../../../lib/excelExport'
-import { formatDate, maskIdentityNumber } from '../../../lib/format'
+import { describeExcelSort, exportToExcel, fetchAllPages } from '../../../lib/excelExport'
+import { formatDate } from '../../../lib/format'
 import { Button } from '../../../components/ui/Button'
 import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
 import { Badge } from '../../../components/ui/Badge'
@@ -25,6 +24,7 @@ import { GENDER_LABELS } from '../types'
 import type { Resident, ResidentPage } from '../types'
 
 export function ResidentsPage() {
+  const { user: exportUser } = useAuth()
   const { user } = useAuth()
   const canManage = user?.role === 'ADMIN' || user?.role === 'STAFF'
   const [params, setParams] = useSearchParams()
@@ -129,16 +129,20 @@ export function ResidentsPage() {
       return api<ResidentPage>('/residents?' + query)
     })
     exportToExcel({
+      exportedBy: exportUser?.fullName || exportUser?.username || '',
+      summary: [{ label: 'Tổng nhân khẩu', value: rows.length }, { label: 'Đang cư trú', value: rows.filter(row => row.active).length }, { label: 'Đã chuyển đi', value: rows.filter(row => !row.active).length }],
+      reportTitle: 'Danh sách nhân khẩu',
+      filters: { 'Từ khóa': q, 'Căn hộ': apartmentId ? apartments.find(item => item.id === apartmentId)?.code || 'Đã chọn căn hộ' : 'Tất cả', 'Hộ gia đình': householdId ? households.find(item => item.id === householdId)?.representative?.fullName || 'Đã chọn hộ gia đình' : 'Tất cả', 'Cư trú': active === 'true' ? 'Đang cư trú' : active === 'false' ? 'Đã chuyển đi' : 'Tất cả', 'Sắp xếp': describeExcelSort(sort) },
       fileName: 'danh-sach-nhan-khau',
       sheetName: 'NhanKhau',
       columns: [
         { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
         { header: 'Họ và tên', value: r => r.fullName, width: 26 },
-        { header: 'Ngày sinh', value: r => formatDate(r.birthDate), width: 14 },
+        { header: 'Ngày sinh', value: r => r.birthDate, width: 14 },
         { header: 'Giới tính', value: r => (r.gender ? GENDER_LABELS[r.gender] : '—'), width: 12 },
         { header: 'Căn hộ', value: r => r.apartmentCode || '—', width: 12 },
         { header: 'Quan hệ', value: r => (r.relationship === 'HEAD' ? 'Chủ hộ' : r.relationship), width: 14 },
-        { header: 'Số CCCD', value: r => maskIdentityNumber(r.identityNumber), width: 16 },
+        { header: 'Số CCCD', value: r => r.identityNumber, width: 16 },
         { header: 'Số điện thoại', value: r => r.phone || '—', width: 16 },
         { header: 'Trạng thái cư trú', value: r => (r.active ? 'Đang cư trú' : 'Đã chuyển đi'), width: 18 },
       ],
@@ -147,8 +151,10 @@ export function ResidentsPage() {
   }
 
   return <ListPageLayout className="residents-list-page">
-    <PageHeader title="Nhân khẩu" description="Tra cứu nhân khẩu, hộ gia đình và tình trạng cư trú."
-      actions={canManage && <><ExportExcelButton onExport={exportExcel} /><Button onClick={() => { setNotice(''); setEditor({ resident: null }) }}><AppIcon name="addMember" />Thêm nhân khẩu</Button></>} />
+    <div className="residents-page-toolbar">
+      <p>Tra cứu nhân khẩu, hộ gia đình và tình trạng cư trú.</p>
+      {canManage && <Button onClick={() => { setNotice(''); setEditor({ resident: null }) }}><AppIcon name="addMember" />Thêm nhân khẩu</Button>}
+    </div>
     <StatCardGroup label="Thống kê nhân khẩu">
       {statisticsError ? <p className="login-error" role="alert">{statisticsError} <ActionButton action="refresh" onClick={() => setAttempt(v => v + 1)}>Thử lại</ActionButton></p>
         : ([{ label: 'Tổng nhân khẩu', active: '', icon: 'people', tone: 'primary' }, { label: 'Đang cư trú', active: 'true', icon: 'addMember', tone: 'success' }, { label: 'Đã chuyển đi', active: 'false', icon: 'moveOut', tone: 'neutral' }] as const).map((item, index) =>
@@ -156,6 +162,7 @@ export function ResidentsPage() {
             onClick={() => updateQuery({ active: item.active, page: '0' })} selected={active === item.active} />)}
     </StatCardGroup>
     <DataTableCard title="Danh sách nhân khẩu" countLabel="nhân khẩu" count={!loading && !error && data ? data.totalElements : undefined}
+      exportAction={canManage && <ExportExcelButton onExport={exportExcel} />}
       toolbar={
       <FilterBar onSubmit={filter} noValidate>
         <div className="ui-filter-fields residents-filter-fields">

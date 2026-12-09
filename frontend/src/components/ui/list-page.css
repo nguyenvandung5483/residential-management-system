@@ -21,6 +21,7 @@
 .ui-data-card-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .ui-data-card-heading h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .ui-list-count { font-size: 13px; color: var(--color-text-secondary); }
+.ui-data-card-heading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .ui-filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 0 0 16px; }
 .ui-filter-fields { display: grid; grid-template-columns: minmax(220px, 1.5fr) repeat(2, minmax(155px, 1fr)); gap: 12px; flex: 1 1 620px; }
 .ui-filter-fields--four { grid-template-columns: minmax(200px, 1.5fr) minmax(90px, .55fr) repeat(2, minmax(150px, 1fr)); }

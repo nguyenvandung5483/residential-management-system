@@ -1,3 +1,4 @@
+import { useAuth } from '../auth/hooks/AuthProvider'
 import { useEffect, useState } from 'react'
 import { api } from '../../lib/api'
 import { exportToExcel, fetchAllPages } from '../../lib/excelExport'
@@ -34,6 +35,7 @@ type Page = {
 }
 
 export function PaymentReconciliationPage() {
+  const { user: exportUser } = useAuth()
   const [page, setPage] = useState(0)
   const [data, setData] = useState<Page | null>(null)
   const [error, setError] = useState('')
@@ -110,19 +112,21 @@ export function PaymentReconciliationPage() {
         return sortOrder === 'DESC' ? tb - ta : ta - tb
       })
     exportToExcel({
+      exportedBy: exportUser?.fullName || exportUser?.username || '',
+      summary: [{ label: 'Tổng giao dịch đối soát', value: rows.length }, { label: 'Tổng tiền nhận', value: rows.reduce((sum, row) => sum + Number(row.amount || 0), 0), type: 'money' }, { label: 'Tổng tiền kỳ vọng', value: rows.reduce((sum, row) => sum + Number(row.expectedAmount || 0), 0), type: 'money' }],
+      reportTitle: 'Đối soát thanh toán',
+      filters: { 'Từ khóa': appliedQuery, 'Chữ ký': signatureFilter === 'VALID' ? 'Hợp lệ' : signatureFilter === 'INVALID' ? 'Không hợp lệ' : 'Tất cả', 'Sắp xếp': sortOrder === 'DESC' ? 'Ngày nhận mới nhất' : 'Ngày nhận cũ nhất' },
       fileName: 'doi-soat-thanh-toan',
       sheetName: 'DoiSoat',
       columns: [
         { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
-        { header: 'Mã sự kiện', value: r => r.eventId, width: 22 },
-        { header: 'Mã hóa đơn', value: r => r.invoiceId || '—', width: 14 },
         { header: 'Kênh thanh toán', value: r => r.channel, width: 18 },
         { header: 'Mã giao dịch', value: r => r.sourceTransactionId || r.providerReference || '—', width: 24 },
-        { header: 'Số tiền kỳ vọng', value: r => (r.expectedAmount ? formatMoney(r.expectedAmount) : '—'), width: 18 },
-        { header: 'Số tiền nhận', value: r => (r.amount ? formatMoney(r.amount) : '—'), width: 18 },
+        { header: 'Số tiền kỳ vọng', value: r => (r.expectedAmount === null ? '—' : Number(r.expectedAmount)), width: 18 },
+        { header: 'Số tiền nhận', value: r => (r.amount === null ? '—' : Number(r.amount)), width: 18 },
         { header: 'Kết quả đối soát', value: r => r.disposition, width: 18 },
         { header: 'Chữ ký hợp lệ', value: r => (r.signatureValid ? 'Hợp lệ' : 'Không hợp lệ'), width: 16 },
-        { header: 'Thời điểm nhận', value: r => formatDateTime(r.receivedAt), width: 20 },
+        { header: 'Thời điểm nhận', value: r => r.receivedAt, width: 20 },
       ],
       rows,
     })
@@ -133,14 +137,14 @@ export function PaymentReconciliationPage() {
       <PageHeader
         title="Đối soát thanh toán"
         description="Các giao dịch QR sai tiền, trùng, không khớp, đến sau hạn hoặc chữ ký không hợp lệ."
-        actions={<ExportExcelButton onExport={exportExcel} />}
       />
 
       <DataTableCard
+      exportAction={<ExportExcelButton onExport={exportExcel} />}
         title="Giao dịch cần kiểm tra"
         count={data ? filteredItems.length : undefined}
         countLabel="sự kiện"
-      >
+        toolbar={
         <form
           onSubmit={handleSearchSubmit}
           style={{
@@ -225,6 +229,9 @@ export function PaymentReconciliationPage() {
             </button>
           </div>
         </form>
+        }
+      >
+
 
         {error ? (
           <PageState kind="error" title={error} onRetry={() => setAttempt((x) => x + 1)} />

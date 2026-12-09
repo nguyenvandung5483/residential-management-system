@@ -1,5 +1,7 @@
 .residents-list-page .residents-filter-fields { grid-template-columns: minmax(280px, 1.6fr) minmax(170px, 1fr) minmax(170px, 1fr) minmax(200px, 1fr); flex-basis: 100%; }
 .residents-list-page .ui-filter-actions { margin-left: auto; }
+.residents-page-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.residents-page-toolbar p { margin: 0; color: var(--color-text-secondary); font-size: 14px; }
 .residents-advanced { order: 3; flex-basis: 100%; }
 .residents-advanced summary { cursor: pointer; color: var(--color-text-secondary); font-size: 13px; }
 .residents-advanced .ui-field { margin-top: 12px; max-width: 520px; }
