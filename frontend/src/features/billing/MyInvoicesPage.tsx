@@ -2,8 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { QrCode } from 'lucide-react';
 import { billingApi, type InvoiceDto } from './billingApi';
 import { QrPaymentModal } from './QrPaymentModal';
+import { useSearchParams } from 'react-router';
+import { Button } from '../../components/ui/Button';
+import { isResidentInvoiceOverdue } from '../dashboard/residentOverview';
 
 export function MyInvoicesPage() {
+  const [params, setParams] = useSearchParams();
+  const status = params.get('status') || '';
+  const overdue = params.get('overdue') === 'true';
+  const invoiceId = params.get('invoiceId') || '';
   const [invoices, setInvoices] = useState<InvoiceDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -25,15 +32,20 @@ export function MyInvoicesPage() {
   useEffect(() => {
     void loadInvoices();
   }, [loadInvoices]);
+  const visibleInvoices = invoices.filter(invoice =>
+    (!status || (status === 'UNPAID' ? invoice.status !== 'PAID' : invoice.status === status))
+    && (!overdue || isResidentInvoiceOverdue(invoice))
+    && (!invoiceId || String(invoice.id) === invoiceId));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div>
         <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: '#0f172a' }}>Hóa đơn của tôi</h1>
         <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#64748b' }}>
-          Xem chi tiết các khoản phí và quét mã QR để thanh toán trực tuyến.
+          {overdue ? 'Các hóa đơn quá hạn chưa thanh toán của bạn.' : 'Xem chi tiết các khoản phí và quét mã QR để thanh toán trực tuyến.'}
         </p>
       </div>
+      {(status || overdue || invoiceId) && <div><Button variant="secondary" onClick={() => setParams({})}>Xem tất cả hóa đơn</Button></div>}
 
       {error && (
         <div style={{ padding: '12px 16px', borderRadius: '10px', backgroundColor: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', fontSize: '14px' }}>
@@ -45,13 +57,13 @@ export function MyInvoicesPage() {
         <div className="surface-card" style={{ padding: '32px', textAlign: 'center', color: '#64748b', backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
           Đang tải danh sách hóa đơn...
         </div>
-      ) : error ? null : invoices.length === 0 ? (
+      ) : error ? null : visibleInvoices.length === 0 ? (
         <div className="surface-card" style={{ padding: '32px', textAlign: 'center', color: '#64748b', backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          Hiện tại hộ gia đình chưa có hóa đơn nào.
+          {status || overdue || invoiceId ? 'Không có hóa đơn phù hợp với bộ lọc hiện tại.' : 'Hiện tại hộ gia đình chưa có hóa đơn nào.'}
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '16px' }}>
-          {invoices.map((inv) => (
+          {visibleInvoices.map((inv) => (
             <div key={inv.id} className="surface-card" style={{ padding: '20px', backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <div>

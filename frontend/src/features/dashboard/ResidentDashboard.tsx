@@ -1,184 +1,130 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { AppIcon } from '../../components/ui/AppIcon'
-import { Badge } from '../../components/ui/Badge'
-import { IconButton } from '../../components/ui/ActionButton'
-import { StatCard } from '../../components/ui/StatCard'
-import { StatCardGroup, DataTableCard, RowActions } from '../../components/ui/ListPageLayout'
+import { ArrowRight, CalendarDays, ChevronRight, CircleAlert, ClipboardList, Clock, FileText, HandHeart, Heart, Newspaper, Receipt, UsersRound } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { PageState } from '../../components/ui/PageState'
-import { Table } from '../../components/ui/Table'
-import { ReceiptDetailModal } from '../receipts/components/ReceiptDetailModal'
+import { IconButton } from '../../components/ui/ActionButton'
 import { api } from '../../lib/api'
-import { formatDate, formatDateTime, formatMoney } from '../../lib/format'
+import { formatDate, formatMoney } from '../../lib/format'
+import { loadAnnouncements } from './CommunityEventsSection'
+import type { CommunityAnnouncement } from './CommunityEventsSection'
+import { safeArticleUrl } from './articleContent'
+import { getNewsIllustration } from './newsIllustration'
 import type { DashboardResponse } from '../reports/types'
-import './overview.css'
+import type { InvoiceDto } from '../billing/billingApi'
+import { isResidentInvoiceOverdue, pendingResidentInvoices, residentToday } from './residentOverview'
+import './resident-dashboard.css'
 
-export function ResidentDashboard({ fullName }: { fullName: string }) {
-  const [data, setData] = useState<DashboardResponse | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [attempt, setAttempt] = useState(0)
-  const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(null)
+type Campaign = { id: number; code: string; name: string; purpose: string; startsOn: string; endsOn: string; status: 'OPEN' | 'CLOSED' }
+type CampaignPage = { items: Campaign[]; totalPages: number }
 
+function useResidentResource<T>(load: (signal: AbortSignal) => Promise<T>) {
+  const [data, setData] = useState<T | null>(null)
+  const [loading, setLoading] = useState(true), [error, setError] = useState(''), [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
-    setLoading(true)
-    setError('')
-    api<DashboardResponse>('/dashboard', { signal: controller.signal })
-      .then(result => {
-        if (!controller.signal.aborted) setData(result)
-      })
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          setError(cause instanceof Error ? cause.message : 'Không tải được dữ liệu hộ gia đình.')
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false)
-      })
+    setLoading(true); setError('')
+    load(controller.signal).then(result => { if (!controller.signal.aborted) setData(result) })
+      .catch(cause => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Không tải được dữ liệu. Vui lòng thử lại.') })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [attempt])
+  }, [load, attempt])
+  return { data, loading, error, retry: () => setAttempt(value => value + 1) }
+}
 
-  const today = new Intl.DateTimeFormat('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    weekday: 'long',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(new Date())
-
-  if (loading) {
-    return (
-      <div className="overview-dashboard">
-        <p className="overview-greeting">Xin chào {fullName} · {today}</p>
-        <PageState kind="loading" title="Đang tải không gian cư dân…" />
-      </div>
-    )
+const loadOverview = (signal: AbortSignal) => api<DashboardResponse>('/dashboard', { signal })
+const loadInvoices = (signal: AbortSignal) => api<InvoiceDto[]>('/billing/invoices/my', { signal }).then(pendingResidentInvoices)
+async function loadCampaign(signal: AbortSignal): Promise<Campaign | null> {
+  const today = residentToday()
+  for (let page = 0; ; page++) {
+    const result = await api<CampaignPage>(`/donation-campaigns?status=OPEN&page=${page}&size=20`, { signal })
+    const active = result.items.find(item => item.status === 'OPEN' && item.startsOn <= today && item.endsOn >= today)
+    if (active) return active
+    if (page + 1 >= result.totalPages) return null
   }
+}
+function latestNews() {
+  const dateKey = (article: CommunityAnnouncement) => article.date.split('/').reverse().join('-')
+  return [...loadAnnouncements()].sort((a, b) => dateKey(b).localeCompare(dateKey(a))).slice(0, 3)
+}
 
-  if (error || !data?.resident) {
-    return (
-      <div className="overview-dashboard">
-        <p className="overview-greeting">Xin chào {fullName} · {today}</p>
-        <PageState
-          kind="error"
-          title="Chưa tải được dữ liệu cư dân"
-          description={error || 'Không có dữ liệu tổng quan.'}
-          onRetry={() => setAttempt(n => n + 1)}
-        />
-      </div>
-    )
-  }
+function SectionHeading({ icon, title, to }: { icon: ReactNode; title: string; to?: string }) {
+  return <header className="resident-home-panel-heading">
+    <h2><span className="resident-home-section-icon" aria-hidden="true">{icon}</span>{title}</h2>
+    {to && <Link className="resident-home-all" to={to}>Xem tất cả <ArrowRight aria-hidden="true" /></Link>}
+  </header>
+}
 
-  const r = data.resident
+export function ResidentDashboard({ fullName }: { fullName: string }) {
+  const overview = useResidentResource(loadOverview)
+  const invoices = useResidentResource(loadInvoices)
+  const campaign = useResidentResource(loadCampaign)
+  const [news, setNews] = useState(latestNews)
+  useEffect(() => {
+    const refresh = () => setNews(latestNews())
+    window.addEventListener('storage', refresh)
+    return () => window.removeEventListener('storage', refresh)
+  }, [])
+  const resident = overview.data?.resident
 
-  return (
-    <div className="overview-dashboard">
-      <section className="dashboard-intro">
-        <p className="eyebrow">KHÔNG GIAN CƯ DÂN</p>
-        <h1>Xin chào, {fullName}.</h1>
-        <p className="description">
-          {r.hasActiveHousehold
-            ? `Căn hộ ${r.apartmentCode} · Chuyển vào ngày ${formatDate(r.moveInDate)}.`
-            : 'Tài khoản hiện chưa gắn với hộ gia đình đang cư trú.'}
-        </p>
+  const cards = resident ? [
+    { title: 'Thành viên hộ', value: resident.activeMemberCount.toLocaleString('vi-VN'), description: resident.hasActiveHousehold ? `${resident.activeMemberCount.toLocaleString('vi-VN')} thành viên trong hộ` : 'Chưa có hộ đang cư trú', tone: 'blue', icon: <UsersRound />, to: '/my-household' },
+    { title: 'Chưa thanh toán', value: formatMoney(resident.unpaidInvoiceAmount), description: `${resident.unpaidInvoiceCount.toLocaleString('vi-VN')} hóa đơn cần thanh toán`, tone: 'amber', icon: <Receipt />, to: '/my-invoices?status=UNPAID' },
+    { title: 'Quá hạn', value: formatMoney(resident.overdueInvoiceAmount), description: `${resident.overdueInvoiceCount.toLocaleString('vi-VN')} hóa đơn quá hạn`, tone: 'red', icon: <CalendarDays />, to: '/my-invoices?status=UNPAID&overdue=true' },
+    { title: 'Yêu cầu chờ duyệt', value: resident.pendingRequestCount.toLocaleString('vi-VN'), description: resident.pendingRequestCount ? `${resident.pendingRequestCount.toLocaleString('vi-VN')} yêu cầu đang chờ duyệt` : 'Không có yêu cầu chờ duyệt', tone: 'purple', icon: <ClipboardList />, to: '/my-requests?status=PENDING' },
+  ] : []
+
+  return <div className="resident-home">
+    <header className="resident-home-intro">
+      <h1>Xin chào, {fullName}.</h1>
+      {resident && <p>{resident.hasActiveHousehold ? `Căn hộ ${resident.apartmentCode} · Chuyển vào ngày ${formatDate(resident.moveInDate)}` : 'Tài khoản hiện chưa gắn với hộ gia đình đang cư trú.'}</p>}
+    </header>
+    {overview.loading ? <PageState kind="loading" title="Đang tải tổng quan cư dân…" /> : overview.error || !resident ?
+      <PageState kind="error" title="Không tải được tổng quan cư dân" description={overview.error || 'Chưa có dữ liệu tổng quan.'} onRetry={overview.retry} /> :
+      <section className="resident-home-summary" role="region" aria-label="Tổng quan hộ gia đình">
+        {cards.map(card => <Link key={card.title} to={card.to} className={`resident-home-stat resident-home-stat--${card.tone}`}>
+          <span className="resident-home-stat-icon" aria-hidden="true">{card.icon}</span>
+          <div><h2>{card.title}</h2><strong>{card.value}</strong><p>{card.description}</p></div>
+          <ChevronRight className="resident-home-stat-arrow" aria-hidden="true" />
+        </Link>)}
+      </section>}
+
+    <section className="resident-home-panel resident-home-invoices" aria-label="Hóa đơn cần thanh toán">
+      <SectionHeading icon={<FileText />} title="Hóa đơn cần thanh toán" to="/my-invoices?status=UNPAID" />
+      {invoices.loading ? <PageState kind="loading" title="Đang tải hóa đơn…" /> : invoices.error ?
+        <PageState kind="error" title="Không tải được hóa đơn" description={invoices.error} onRetry={invoices.retry} /> : !invoices.data?.length ?
+        <div className="resident-home-empty"><FileText aria-hidden="true" /><p>Hiện bạn không có hóa đơn cần thanh toán.</p></div> :
+        <div className="resident-home-table-scroll" role="region" aria-label="Hóa đơn chưa thanh toán" tabIndex={0}>
+          <table className="resident-home-table"><caption className="ui-visually-hidden">Hóa đơn cần thanh toán của bạn</caption>
+            <thead><tr><th scope="col">Hóa đơn</th><th scope="col">Số tiền</th><th scope="col">Trạng thái</th><th scope="col" className="resident-home-invoice-actions">Chi tiết</th></tr></thead>
+            <tbody>{invoices.data.map(invoice => <tr key={invoice.id}>
+              <td>{invoice.feePeriodName}</td><td className="resident-home-amount">{formatMoney(invoice.totalAmount)}</td>
+              <td><span className={`resident-home-status ${isResidentInvoiceOverdue(invoice) ? 'is-overdue' : ''}`}>{isResidentInvoiceOverdue(invoice) ? <CircleAlert aria-hidden="true" /> : <Clock aria-hidden="true" />}{isResidentInvoiceOverdue(invoice) ? 'Quá hạn' : 'Chưa thanh toán'}</span></td>
+              <td className="resident-home-invoice-actions"><IconButton action="view" label={`Xem hóa đơn ${invoice.feePeriodName}`} tooltipLabel="Xem hóa đơn" to={`/my-invoices?invoiceId=${invoice.id}`} /></td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
+    </section>
+
+    <div className="resident-home-bottom">
+      <section className="resident-home-panel resident-home-news" aria-label="Tin tức mới nhất">
+        <SectionHeading icon={<Newspaper />} title="Tin tức mới nhất" to="/news" />
+        {news.length ? <ul className="resident-home-news-list">{news.map(article => <li key={article.id}>
+          <Link to={`/news/${encodeURIComponent(article.id)}`} className="resident-home-news-item">
+            <span className="resident-home-news-thumbnail" aria-hidden="true"><img src={article.imageUrl && safeArticleUrl(article.imageUrl, true) ? article.imageUrl : getNewsIllustration(`${article.category} ${article.title}`)} alt="" loading="lazy" /></span>
+            <div><h3>{article.title}</h3><span className="resident-home-news-date"><CalendarDays aria-hidden="true" /><time>{article.date}</time></span></div>
+          </Link>
+        </li>)}</ul> : <div className="resident-home-empty"><p>Chưa có tin tức mới.</p></div>}
       </section>
-
-      <div role="region" aria-label="Thông tin hộ gia đình của tôi" className="resident-dashboard-cards" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
-        <StatCard
-          label="Thành viên hộ"
-          value={r.hasActiveHousehold ? r.activeMemberCount.toLocaleString('vi-VN') : '0'}
-          description={r.hasActiveHousehold ? `${r.activeRegistrationCount.toLocaleString('vi-VN')} đăng ký hiệu lực` : 'Chưa có hộ đang ở'}
-          tone="primary"
-          icon={<AppIcon name="people" />}
-        />
-        <StatCard
-          label="Hóa đơn chưa thanh toán"
-          value={formatMoney(r.unpaidInvoiceAmount)}
-          description={`${r.unpaidInvoiceCount.toLocaleString('vi-VN')} hóa đơn đang chờ nộp`}
-          tone={r.unpaidInvoiceCount > 0 ? 'warning' : 'success'}
-          icon={<AppIcon name="invoice" />}
-        />
-        <StatCard
-          label="Hóa đơn quá hạn"
-          value={formatMoney(r.overdueInvoiceAmount)}
-          description={`${r.overdueInvoiceCount.toLocaleString('vi-VN')} hóa đơn quá hạn`}
-          tone={r.overdueInvoiceCount > 0 ? 'danger' : 'neutral'}
-          icon={<AppIcon name="calendar" />}
-        />
-        <StatCard
-          label="Yêu cầu chờ duyệt"
-          value={r.pendingRequestCount.toLocaleString('vi-VN')}
-          description={`${r.openCampaignCount.toLocaleString('vi-VN')} đợt đóng góp đang mở`}
-          tone="neutral"
-          icon={<AppIcon name="requests" />}
-        />
-      </div>
-
-      <section className="resident-quick-links" aria-label="Thao tác nhanh cư dân">
-        <Link to="/my-household" className="overview-task">
-          <span className="overview-task-icon"><AppIcon name="house" /></span>
-          <span className="overview-task-copy"><strong>Hộ gia đình của tôi</strong><span>Xem thành viên &amp; thông tin căn hộ</span></span>
-          <span className="overview-task-action">Mở <AppIcon name="next" /></span>
-        </Link>
-        <Link to="/my-invoices" className="overview-task">
-          <span className="overview-task-icon"><AppIcon name="invoice" /></span>
-          <span className="overview-task-copy"><strong>Hóa đơn &amp; thanh toán QR</strong><span>Theo dõi và thanh toán hóa đơn của hộ</span></span>
-          <span className="overview-task-action">Mở <AppIcon name="next" /></span>
-        </Link>
-        <Link to="/receipts" className="overview-task">
-          <span className="overview-task-icon"><AppIcon name="wallet" /></span>
-          <span className="overview-task-copy"><strong>Phiếu thu của tôi</strong><span>Tra cứu và in chứng từ đã nộp</span></span>
-          <span className="overview-task-action">Mở <AppIcon name="next" /></span>
-        </Link>
-        <Link to="/donation-campaigns" className="overview-task">
-          <span className="overview-task-icon"><AppIcon name="contributions" /></span>
-          <span className="overview-task-copy"><strong>Đóng góp tự nguyện</strong><span>Xem các đợt quyên góp đang mở</span></span>
-          <span className="overview-task-action">Mở <AppIcon name="next" /></span>
-        </Link>
+      <section className="resident-home-panel resident-home-donation" aria-label="Đóng góp tự nguyện">
+        <SectionHeading icon={<HandHeart />} title="Đóng góp tự nguyện" />
+        {campaign.loading ? <PageState kind="loading" title="Đang tải chương trình đóng góp…" /> : campaign.error ?
+          <PageState kind="error" title="Không tải được chương trình đóng góp" description={campaign.error} onRetry={campaign.retry} /> : campaign.data ?
+          <div className="resident-home-campaign">
+            <div className="resident-home-campaign-art" aria-hidden="true"><Heart /><HandHeart /></div>
+            <div><h3>{campaign.data.name}</h3><p>{campaign.data.purpose}</p><Link className="resident-home-campaign-link" to={`/donation-campaigns?q=${encodeURIComponent(campaign.data.code)}`}>Xem chi tiết <ArrowRight aria-hidden="true" /></Link></div>
+          </div> : <div className="resident-home-empty"><HandHeart aria-hidden="true" /><p>Hiện chưa có chương trình đóng góp đang diễn ra.</p><Link className="resident-home-all" to="/donation-campaigns">Xem các đợt đóng góp <ArrowRight aria-hidden="true" /></Link></div>}
       </section>
-
-      <DataTableCard title="Phiếu thu gần đây của tôi" count={r.recentReceipts.length} countLabel="phiếu thu">
-        {r.recentReceipts.length === 0 ? (
-          <PageState kind="empty" title="Chưa có phiếu thu nào" description="Các khoản thanh toán hóa đơn hoặc đóng góp của bạn sẽ hiển thị tại đây." />
-        ) : (
-          <Table
-            caption="Phiếu thu gần đây"
-            rows={r.recentReceipts}
-            rowKey={row => row.id}
-            columns={[
-              { key: 'code', title: 'Mã phiếu', render: row => row.receiptCode },
-              {
-                key: 'type',
-                title: 'Loại',
-                render: row => <Badge tone={row.receiptType === 'DONATION' ? 'success' : 'info'}>{row.receiptType === 'DONATION' ? 'Đóng góp' : 'Hóa đơn'}</Badge>,
-              },
-              { key: 'title', title: 'Nội dung', render: row => row.title },
-              { key: 'method', title: 'Hình thức', render: row => row.paymentMethod === 'QR' ? 'Chuyển khoản QR' : 'Tiền mặt' },
-              { key: 'paidAt', title: 'Thời gian nộp', render: row => formatDateTime(row.paidAt) },
-              { key: 'amount', title: 'Số tiền', align: 'right', render: row => <strong>{formatMoney(row.amount)}</strong> },
-              {
-                key: 'actions',
-                title: 'Chứng từ',
-                render: row => (
-                  <RowActions>
-                    <IconButton
-                      action="view"
-                      label="Xem chứng từ"
-                      tooltipLabel="Xem chi tiết phiếu thu"
-                      onClick={() => setSelectedReceiptId(row.id)}
-                    />
-                  </RowActions>
-                ),
-              },
-            ]}
-          />
-        )}
-      </DataTableCard>
-
-      {selectedReceiptId && (
-        <ReceiptDetailModal receiptId={selectedReceiptId} onClose={() => setSelectedReceiptId(null)} />
-      )}
     </div>
-  )
+  </div>
 }
