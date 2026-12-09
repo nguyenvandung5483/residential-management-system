@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../../lib/api'
+import { exportToExcel, fetchAllPages } from '../../../lib/excelExport'
 import { formatDate } from '../../../lib/format'
 import { PageHeader } from '../../../components/ui/PageHeader'
+import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
 import { ListPageLayout, StatCardGroup, DataTableCard, FilterBar, SearchInput, RowActions } from '../../../components/ui/ListPageLayout'
 import { StatCard } from '../../../components/ui/StatCard'
 import { ActionButton, IconButton } from '../../../components/ui/ActionButton'
@@ -54,8 +56,31 @@ export function FeePeriodsPage() {
     return () => controller.abort()
   }, [attempt])
   function filter(event: FormEvent) { event.preventDefault(); if (yearInput && (!/^\d{1,4}$/.test(yearInput) || Number(yearInput) < 1)) { setFilterError('Năm từ 1 đến 9999.'); return }; setFilterError(''); query({ q: search.trim(), year: yearInput, page: '0' }) }
+  async function exportExcel() {
+    const rows = await fetchAllPages<FeePeriod>(p => {
+      const searchParams = new URLSearchParams({ q, state, sort, page: String(p), size: '100' })
+      if (year) searchParams.set('year', year)
+      if (month) searchParams.set('month', month)
+      return api<FeePeriodPage>('/fee-periods?' + searchParams)
+    })
+    exportToExcel({
+      fileName: 'danh-sach-dot-thu-phi',
+      sheetName: 'DotThuPhi',
+      columns: [
+        { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
+        { header: 'Tên đợt thu', value: r => r.name, width: 28 },
+        { header: 'Kỳ thu', value: r => `Tháng ${r.displayName}`, width: 14 },
+        { header: 'Phí quản lý (đ/m²)', value: r => r.managementUnitPrice ? formatRate(r.managementUnitPrice) : '—', width: 18 },
+        { header: 'Phí dịch vụ (đ/m²)', value: r => r.serviceUnitPrice ? formatRate(r.serviceUnitPrice) : '—', width: 18 },
+        { header: 'Hạn thanh toán', value: r => formatDate(r.dueDate), width: 16 },
+        { header: 'Ngày kết thúc dự kiến', value: r => formatDate(r.expectedEndDate), width: 20 },
+        { header: 'Trạng thái', value: r => PERIOD_STATE_LABEL[r.displayState], width: 18 },
+      ],
+      rows,
+    })
+  }
   return <ListPageLayout className="periods-list-page">
-    <PageHeader title="Đợt thu phí" description="Quản lý các đợt thu phí, đơn giá và thời gian thu phí của chung cư." actions={<Button onClick={() => setEditor({})}><AppIcon name="plus" />Tạo đợt thu</Button>} />
+    <PageHeader title="Đợt thu phí" description="Quản lý các đợt thu phí, đơn giá và thời gian thu phí của chung cư." actions={<><ExportExcelButton onExport={exportExcel} /><Button onClick={() => setEditor({})}><AppIcon name="plus" />Tạo đợt thu</Button></>} />
     <StatCardGroup className="period-statistics" label="Thống kê toàn bộ đợt thu phí">
       <StatCard label="Tổng đợt thu" value={stats ? stats.total.toLocaleString('vi-VN') : '—'} icon={<AppIcon name="calendar" />} onClick={() => query({ state: '', page: '0' })} selected={!state} />
       <StatCard label="Chưa bắt đầu" value={stats ? stats.notStarted.toLocaleString('vi-VN') : '—'} tone="neutral" icon={<AppIcon name="calendar" />} onClick={() => query({ state: 'NOT_STARTED', page: '0' })} selected={state === 'NOT_STARTED'} />

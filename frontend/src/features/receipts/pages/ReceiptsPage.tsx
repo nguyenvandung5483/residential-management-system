@@ -12,7 +12,9 @@ import { Select } from '../../../components/ui/Select'
 import { SelectControl } from '../../../components/ui/SelectControl'
 import { Table } from '../../../components/ui/Table'
 import { api } from '../../../lib/api'
+import { exportToExcel, fetchAllPages } from '../../../lib/excelExport'
 import { formatDateTime, formatMoney } from '../../../lib/format'
+import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import { ReceiptDetailModal } from '../components/ReceiptDetailModal'
 import { DonationReceiptsView } from '../components/DonationReceiptsView'
@@ -127,10 +129,47 @@ export function ReceiptsPage() {
 
   const hasFilters = Boolean(q || fromDate || toDate || receiptType || householdId || donationCampaignId || paymentMethod || sort !== 'paidAt,desc')
 
+  async function exportExcel() {
+    const rows = await fetchAllPages<ReceiptPage['items'][number]>(p => {
+      const searchParams = new URLSearchParams({
+        q,
+        fromDate,
+        toDate,
+        receiptType,
+        householdId,
+        donationCampaignId,
+        paymentMethod,
+        sort,
+        page: String(p),
+        size: '100',
+      })
+      return api<ReceiptPage>(`/receipts?${searchParams}`)
+    })
+    exportToExcel({
+      fileName: donationCampaignId ? `luot-ung-ho-dot-${donationCampaignId}` : 'danh-sach-phieu-thu',
+      sheetName: 'PhieuThu',
+      columns: [
+        { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
+        { header: 'Mã phiếu thu', value: r => r.receiptCode, width: 20 },
+        { header: 'Loại phiếu', value: r => RECEIPT_TYPE_LABELS[r.receiptType], width: 18 },
+        { header: 'Nội dung', value: r => r.title, width: 32 },
+        { header: 'Căn hộ', value: r => r.apartmentCode, width: 12 },
+        { header: 'Người nộp', value: r => r.payerName, width: 24 },
+        { header: 'Phương thức', value: r => PAYMENT_METHOD_LABELS[r.paymentMethod], width: 14 },
+        { header: 'Kênh thanh toán', value: r => paymentChannelLabel(r.paymentChannel, r.paymentMethod), width: 22 },
+        { header: 'Số tiền (VND)', value: r => r.amount, width: 16 },
+        { header: 'Thời điểm thu', value: r => formatDateTime(r.paidAt), width: 20 },
+        { header: 'Người xác nhận', value: r => r.confirmedByName || 'Hệ thống', width: 22 },
+        { header: 'Ghi chú', value: r => r.note || '—', width: 28 },
+      ],
+      rows,
+    })
+  }
+
   if (donationCampaignId && !isResident) return <>
     <DonationReceiptsView campaignId={donationCampaignId} campaignName={campaignName} data={data} loading={loading} error={error}
       onRetry={() => setAttempt(n => n + 1)} query={queryInput} setQuery={setQueryInput} fromDate={fromDate} toDate={toDate}
-      dateError={dateError} paymentMethod={paymentMethod} sort={sort} page={page} size={size} updateFilters={updateFilters} onView={setDetailId} />
+      dateError={dateError} paymentMethod={paymentMethod} sort={sort} page={page} size={size} updateFilters={updateFilters} onView={setDetailId} onExport={exportExcel} />
     {detailId && <ReceiptDetailModal receiptId={detailId} onClose={() => setDetailId(null)} />}
   </>
 
@@ -143,6 +182,7 @@ export function ReceiptsPage() {
             ? 'Tra cứu và in chứng từ thu phí, đóng góp do chính tài khoản của bạn thanh toán.'
             : 'Tra cứu chứng từ bất biến cho các giao dịch thu phí hóa đơn và đóng góp tự nguyện đã hoàn tất.'
         }
+        actions={!isResident ? <ExportExcelButton onExport={exportExcel} /> : undefined}
       />
 
       {donationCampaignId && <div className="panel receipt-campaign-context">

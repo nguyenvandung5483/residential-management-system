@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../lib/api'
-import { formatMoney } from '../../lib/format'
+import { exportToExcel } from '../../lib/excelExport'
+import { formatDate, formatMoney } from '../../lib/format'
 import { AppIcon } from '../../components/ui/AppIcon'
 import { Button } from '../../components/ui/Button'
+import { ExportExcelButton } from '../../components/ui/ExportExcelButton'
 import { Select } from '../../components/ui/Select'
 import { ListPageLayout, StatCardGroup, FilterBar } from '../../components/ui/ListPageLayout'
 import { StatCard } from '../../components/ui/StatCard'
@@ -52,12 +54,30 @@ export function DonationsPage() {
     }
     return `/receipts?${params}`
   }
+  function exportExcel() {
+    exportToExcel({
+      fileName: `thong-ke-quyen-gop${year ? `-${year}` : ''}`,
+      sheetName: 'ThongKeQuyenGop',
+      columns: [
+        { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
+        { header: 'Tên đợt đóng góp', value: r => r.name, width: 32 },
+        { header: 'Từ ngày', value: r => formatDate(r.startsOn), width: 14 },
+        { header: 'Đến ngày', value: r => formatDate(r.endsOn), width: 14 },
+        { header: 'Trạng thái', value: r => (r.status === 'OPEN' ? 'Đang hoạt động' : 'Đã kết thúc'), width: 16 },
+        { header: 'Số hộ đóng góp', value: r => r.distinctHouseholdCount, width: 16 },
+        { header: 'Số lượt ủng hộ', value: r => r.donationCount, width: 16 },
+        { header: 'Tổng số tiền (VND)', value: r => Number(r.totalAmount), width: 20 },
+      ],
+      rows: campaigns,
+    })
+  }
   return <ListPageLayout className="donation-statistics">
     <FilterBar onSubmit={event => event.preventDefault()} className="panel donation-statistics-filter statistics-filters">
       <Select label="Năm" value={year} onChange={event => { setYear(event.target.value); setPage(1) }}><option value="">Tất cả các năm</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</Select>
       <Select label="Đợt đóng góp" value={campaignId} onChange={event => { setCampaignId(event.target.value); setPage(1) }}><option value="">Tất cả các đợt</option>{data?.campaigns.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</Select>
       <Select label="Trạng thái" value={status} onChange={event => { setStatus(event.target.value); setPage(1) }}><option value="">Tất cả trạng thái</option><option value="OPEN">Đang hoạt động</option><option value="CLOSED">Đã kết thúc</option></Select>
       <Button type="button" variant="secondary" onClick={() => { setYear(String(new Date().getFullYear())); setCampaignId(''); setStatus(''); setPage(1) }}><AppIcon name="clearFilters" /> Đặt lại</Button>
+      <ExportExcelButton disabled={loading || !campaigns.length} onExport={exportExcel} />
     </FilterBar>
     {loading ? <PageState kind="loading" title="Đang tải thống kê đóng góp…" /> : error ? <PageState kind="error" title="Không tải được thống kê đóng góp" description={error} onRetry={() => setAttempt(n => n + 1)} /> : data && <>
       <StatCardGroup label="Tổng hợp đóng góp" className="donation-statistics-cards statistics-summary">

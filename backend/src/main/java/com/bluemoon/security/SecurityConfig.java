@@ -93,6 +93,7 @@ public class SecurityConfig {
                     requests.requestMatchers("/api/notifications/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/donations").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/donation-campaigns", "/api/donation-campaigns/**").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
+                    requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/donation-campaigns/*/qr-mock-settle").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
                     requests.requestMatchers("/api/donation-campaigns", "/api/donation-campaigns/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/receipts", "/api/receipts/**").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
                     if (environment.acceptsProfiles(Profiles.of("dev"))) {

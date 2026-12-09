@@ -156,6 +156,11 @@ public class ReceiptService {
 
     @Transactional
     public ReceiptResponse createDonationReceipt(CreateDonationReceiptCommand command) {
+        return createDonationReceipt(command, null);
+    }
+
+    @Transactional
+    public ReceiptResponse createDonationReceipt(CreateDonationReceiptCommand command, String sourceTransactionId) {
         if (command == null) {
             throw QueryUtils.invalid("receipt", "Thiếu thông tin tạo phiếu thu đóng góp");
         }
@@ -168,22 +173,30 @@ public class ReceiptService {
         if (command.amount() <= 0) {
             throw QueryUtils.invalid("amount", "Số tiền đóng góp phải lớn hơn 0");
         }
-        if (command.paymentMethod() != PaymentMethod.CASH) {
+        PaymentMethod method = command.paymentMethod();
+        if (method != PaymentMethod.CASH && method != PaymentMethod.QR) {
             throw new BusinessException(
                     HttpStatus.BAD_REQUEST,
                     "INVALID_PAYMENT_METHOD",
-                    "Đóng góp tự nguyện chỉ hỗ trợ xác nhận thu tiền mặt (CASH)",
-                    Map.of("paymentMethod", "Chỉ hỗ trợ phương thức tiền mặt (CASH)"));
+                    "Đóng góp tự nguyện chỉ hỗ trợ tiền mặt (CASH) hoặc chuyển khoản QR (QR)",
+                    Map.of("paymentMethod", "Chỉ hỗ trợ phương thức tiền mặt (CASH) hoặc QR"));
         }
-        if (command.confirmedByUserId() == null) {
-            throw QueryUtils.invalid("confirmedByUserId", "Thu đóng góp tiền mặt bắt buộc có nhân viên xác nhận");
+        UserAccount confirmedBy = null;
+        if (method == PaymentMethod.CASH) {
+            if (command.confirmedByUserId() == null) {
+                throw QueryUtils.invalid("confirmedByUserId", "Thu đóng góp tiền mặt bắt buộc có nhân viên xác nhận");
+            }
+            confirmedBy = requireManagementAccount(command.confirmedByUserId());
+        } else if (command.confirmedByUserId() != null) {
+            confirmedBy = requireManagementAccount(command.confirmedByUserId());
         }
-        UserAccount confirmedBy = requireManagementAccount(command.confirmedByUserId());
 
         String title = requireBoundedText(command.titleSnapshot(), 200, "titleSnapshot",
                 "Tiêu đề chứng từ không được để trống và tối đa 200 ký tự");
         String note = validateNote(command.note());
-        String channel = validatePaymentChannel(command.paymentChannel(), "CASH_COUNTER");
+        String channel = validatePaymentChannel(
+                command.paymentChannel(),
+                method == PaymentMethod.CASH ? "CASH_COUNTER" : "QR_BANK_TRANSFER");
 
         Household household = households.findByIdForUpdate(command.householdId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "HOUSEHOLD_NOT_FOUND",
@@ -201,11 +214,16 @@ public class ReceiptService {
                 : List.of(new ReceiptItemSnapshot(title, "VND", "1 lần", null, command.amount()));
         Instant paidAt = resolvePaidAt(command.paidAt());
         String code = generateUniqueReceiptCode(paidAt);
+        String resolvedSourceTxId = method == PaymentMethod.QR
+                ? ((sourceTransactionId != null && !sourceTransactionId.isBlank())
+                        ? sourceTransactionId.strip()
+                        : "QR-" + code)
+                : null;
 
         Receipt saved = receipts.saveAndFlush(new Receipt(
                 code,
                 ReceiptType.DONATION,
-                PaymentMethod.CASH,
+                method,
                 null,
                 command.donationCampaignId(),
                 household,
@@ -219,7 +237,7 @@ public class ReceiptService {
                 confirmedBy,
                 channel,
                 paidAt,
-                note, "receipt-" + code, null));
+                note, "receipt-" + code, resolvedSourceTxId));
         return ReceiptResponse.from(saved);
     }
 

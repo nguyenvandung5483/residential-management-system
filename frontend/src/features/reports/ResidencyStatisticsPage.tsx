@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '../../lib/api'
+import { exportToExcel, fetchAllPages } from '../../lib/excelExport'
+import { formatDate } from '../../lib/format'
 import { AppIcon } from '../../components/ui/AppIcon'
 import { Button } from '../../components/ui/Button'
+import { ExportExcelButton } from '../../components/ui/ExportExcelButton'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { ListPageLayout, StatCardGroup, FilterBar, SearchInput } from '../../components/ui/ListPageLayout'
@@ -66,6 +69,31 @@ export function ResidencyStatisticsPage() {
     setQuery(''); setSearch(''); setRange({ fromDate: '', toDate: '' }); setEventType(''); setPage(0)
   }
 
+  async function exportExcel() {
+    if (!data || invalidRange) return
+    const rows = await fetchAllPages<ResidenceEventPage['items'][number]>(p => {
+      const params = new URLSearchParams({ q: search, eventType, page: String(p), size: '100', sort: 'effectiveDate,desc' })
+      if (fromDate) params.set('fromDate', fromDate)
+      if (toDate) params.set('toDate', toDate)
+      if (!fromDate && !toDate) params.set('toDate', data.asOfDate)
+      return api<ResidenceEventPage>(`/residence-events?${params}`)
+    })
+    exportToExcel({
+      fileName: 'thong-ke-bien-dong-cu-tru',
+      sheetName: 'BienDongCuTru',
+      columns: [
+        { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
+        { header: 'Ngày hiệu lực', value: r => formatDate(r.effectiveDate), width: 16 },
+        { header: 'Căn hộ', value: r => r.apartmentCode || '—', width: 12 },
+        { header: 'Nhân khẩu', value: r => r.residentName || 'Toàn hộ gia đình', width: 24 },
+        { header: 'Loại biến động', value: r => EVENT_TYPE_LABELS[r.eventType] || r.eventType, width: 20 },
+        { header: 'Chi tiết', value: r => r.reason, width: 34 },
+        { header: 'Người ghi nhận', value: r => r.recordedByName, width: 22 },
+      ],
+      rows,
+    })
+  }
+
   return <ListPageLayout className="reports-page residency-statistics-page">
     {loading ? <PageState kind="loading" title="Đang tải thống kê cư trú…" /> : error ? <PageState kind="error" title="Không tải được thống kê cư trú" description={error} onRetry={() => setAttempt(n => n + 1)} /> : data && <>
         <FilterBar className="panel residency-events-filter statistics-filters" onSubmit={event => { event.preventDefault(); setSearch(query.trim()); setPage(0) }}>
@@ -76,6 +104,7 @@ export function ResidencyStatisticsPage() {
             <option value="">Loại biến động</option>{Object.entries(EVENT_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Select>
           <Button type="button" variant="secondary" onClick={resetFilters}><AppIcon name="clearFilters" />Đặt lại</Button>
+          <ExportExcelButton disabled={invalidRange} onExport={exportExcel} />
         </FilterBar>
       <StatCardGroup label="Chỉ số cư trú hiện tại" className="residency-statistics-cards statistics-summary">
         <StatCard label="Căn hộ có người ở" value={data.apartments.occupied.toLocaleString('vi-VN')} icon={<AppIcon name="building" />} onClick={() => navigate('/apartments')} />

@@ -1,10 +1,12 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { QRCodeSVG } from 'qrcode.react'
 import { ActionButton } from '../../components/ui/ActionButton'
 import { AppIcon } from '../../components/ui/AppIcon'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
+import { ExportExcelButton } from '../../components/ui/ExportExcelButton'
 import { Input } from '../../components/ui/Input'
 import { DataTableCard, FilterBar, ListPageLayout, RowActions, SearchInput } from '../../components/ui/ListPageLayout'
 import { ConfirmDialog, Modal } from '../../components/ui/Modal'
@@ -16,6 +18,7 @@ import { Select } from '../../components/ui/Select'
 import { Table } from '../../components/ui/Table'
 import { Toast } from '../../components/ui/Toast'
 import { api } from '../../lib/api'
+import { exportToExcel, fetchAllPages } from '../../lib/excelExport'
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format'
 import { useAuth } from '../auth/hooks/AuthProvider'
 import { ReceiptDetailModal } from '../receipts/components/ReceiptDetailModal'
@@ -46,6 +49,22 @@ type HouseholdOption = {
   id: string
   apartment: { code: string }
   representative: { fullName: string } | null
+}
+
+type DonationQrInfo = {
+  campaignId: string
+  campaignCode: string
+  campaignName: string
+  householdId: string
+  apartmentCode: string
+  bankId: string
+  accountNo: string
+  accountName: string
+  amount: number
+  transferContent: string
+  qrUrl: string
+  mockPayload: string
+  mockEnabled: boolean
 }
 
 
@@ -84,9 +103,18 @@ export function DonationCampaignsPage() {
   const [saving, setSaving] = useState(false)
 
   const [donateTarget, setDonateTarget] = useState<Campaign | null>(null)
-  const [donateForm, setDonateForm] = useState({ householdId: '', amount: '', note: '' })
+  const [donateForm, setDonateForm] = useState({ householdId: '', amount: '', note: '', paymentMethod: 'CASH' as 'CASH' | 'QR' })
   const [donateError, setDonateError] = useState('')
   const [donating, setDonating] = useState(false)
+  const [adminQr, setAdminQr] = useState<DonationQrInfo | null>(null)
+  const [adminQrLoading, setAdminQrLoading] = useState(false)
+
+  const [qrTarget, setQrTarget] = useState<Campaign | null>(null)
+  const [qrForm, setQrForm] = useState({ amount: '100000', note: '' })
+  const [residentQr, setResidentQr] = useState<DonationQrInfo | null>(null)
+  const [qrError, setQrError] = useState('')
+  const [qrBusy, setQrBusy] = useState(false)
+  const [copiedTransfer, setCopiedTransfer] = useState(false)
 
   const [closeTarget, setCloseTarget] = useState<Campaign | null>(null)
   const [closing, setClosing] = useState(false)
@@ -238,7 +266,107 @@ export function DonationCampaignsPage() {
     setHouseholdsError('')
     setHouseholds([])
     setDonateTarget(campaign)
-    setDonateForm({ householdId: '', amount: '', note: '' })
+    setDonateForm({ householdId: '', amount: '', note: '', paymentMethod: 'CASH' })
+    setAdminQr(null)
+  }
+
+  async function loadAdminQrPreview() {
+    if (!donateTarget) return
+    if (!donateForm.householdId) {
+      setDonateError('Vui lòng chọn hộ gia đình trước khi tạo mã QR.')
+      return
+    }
+    const amountNum = Number(donateForm.amount)
+    if (!Number.isInteger(amountNum) || amountNum <= 0) {
+      setDonateError('Số tiền đóng góp phải là số nguyên dương (lớn hơn 0).')
+      return
+    }
+    setAdminQrLoading(true)
+    setDonateError('')
+    try {
+      const info = await api<DonationQrInfo>(
+        `/donation-campaigns/${donateTarget.id}/qr?householdId=${encodeURIComponent(donateForm.householdId)}&amount=${amountNum}`,
+      )
+      setAdminQr(info)
+    } catch (cause) {
+      setDonateError(cause instanceof Error ? cause.message : 'Không tạo được mã QR đóng góp.')
+    } finally {
+      setAdminQrLoading(false)
+    }
+  }
+
+  function openResidentQr(campaign: Campaign) {
+    setQrTarget(campaign)
+    setQrForm({ amount: '100000', note: '' })
+    setResidentQr(null)
+    setQrError('')
+    setCopiedTransfer(false)
+  }
+
+  async function generateResidentQr(event: FormEvent) {
+    event.preventDefault()
+    if (!qrTarget) return
+    const amountNum = Number(qrForm.amount)
+    if (!Number.isInteger(amountNum) || amountNum <= 0) {
+      setQrError('Số tiền đóng góp phải là số nguyên dương (lớn hơn 0).')
+      return
+    }
+    setQrBusy(true)
+    setQrError('')
+    try {
+      const info = await api<DonationQrInfo>(`/donation-campaigns/${qrTarget.id}/qr?amount=${amountNum}`)
+      setResidentQr(info)
+    } catch (cause) {
+      setQrError(cause instanceof Error ? cause.message : 'Không tạo được mã QR đóng góp.')
+    } finally {
+      setQrBusy(false)
+    }
+  }
+
+  async function simulateResidentQr() {
+    if (!qrTarget || !residentQr) return
+    setQrBusy(true)
+    setQrError('')
+    try {
+      const csrf = await api<{ headerName: string; token: string }>('/auth/csrf')
+      const created = await api<Receipt>(`/donation-campaigns/${qrTarget.id}/qr-mock-settle`, {
+        method: 'POST',
+        headers: { [csrf.headerName]: csrf.token },
+        body: JSON.stringify({
+          amount: residentQr.amount,
+          note: qrForm.note.trim() || null,
+        }),
+      })
+      setQrTarget(null)
+      setResidentQr(null)
+      setCreatedReceipt({ id: created.id, code: created.receiptCode, amount: created.amount })
+      setMyAttempt(n => n + 1)
+    } catch (cause) {
+      setQrError(cause instanceof Error ? cause.message : 'Mô phỏng thanh toán QR thất bại.')
+    } finally {
+      setQrBusy(false)
+    }
+  }
+
+  async function exportExcel() {
+    const rows = await fetchAllPages<Campaign>(p => {
+      const search = new URLSearchParams({ status: statusFilter, q, page: String(p), size: '100' })
+      return api<CampaignPage>(`/donation-campaigns?${search}`)
+    })
+    exportToExcel({
+      fileName: 'danh-sach-dot-dong-gop',
+      sheetName: 'DotDongGop',
+      columns: [
+        { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
+        { header: 'Mã đợt', value: r => r.code, width: 18 },
+        { header: 'Tên đợt đóng góp', value: r => r.name, width: 32 },
+        { header: 'Mục đích', value: r => r.purpose, width: 40 },
+        { header: 'Từ ngày', value: r => formatDate(r.startsOn), width: 14 },
+        { header: 'Đến ngày', value: r => formatDate(r.endsOn), width: 14 },
+        { header: 'Trạng thái', value: r => (r.status === 'OPEN' ? 'Đang mở' : 'Đã đóng'), width: 14 },
+      ],
+      rows,
+    })
   }
 
   async function submitDonation(event: FormEvent) {
@@ -268,6 +396,7 @@ export function DonationCampaignsPage() {
           householdId: Number(donateForm.householdId),
           amount: amountNum,
           note: donateForm.note.trim() || null,
+          paymentMethod: donateForm.paymentMethod,
         }),
       })
       setDonateTarget(null)
@@ -310,14 +439,17 @@ export function DonationCampaignsPage() {
         title="Đóng góp tự nguyện"
         description={
           manage
-            ? 'Quản lý các đợt vận động, ghi nhận đóng góp tiền mặt và theo dõi số liệu thực thu.'
-            : 'Theo dõi các đợt đóng góp đang mở và lịch sử chứng từ đóng góp của hộ gia đình bạn.'
+            ? 'Quản lý các đợt vận động, ghi nhận đóng góp tiền mặt/chuyển khoản QR và theo dõi số liệu thực thu.'
+            : 'Theo dõi các đợt đóng góp đang mở, thanh toán qua mã QR và xem lịch sử chứng từ của hộ gia đình bạn.'
         }
         actions={
           manage ? (
-            <Button onClick={() => openEditor(null)}>
-              <AppIcon name="plus" />Tạo đợt đóng góp
-            </Button>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <ExportExcelButton onExport={exportExcel} />
+              <Button onClick={() => openEditor(null)}>
+                <AppIcon name="plus" />Tạo đợt đóng góp
+              </Button>
+            </div>
           ) : undefined
         }
       />
@@ -434,7 +566,7 @@ export function DonationCampaignsPage() {
                             <>
                               <Button variant="secondary" disabled={sending !== null} onClick={() => void notify(c)}>{sending === c.id ? 'Đang gửi…' : 'Gửi thông báo Gmail'}</Button>
                               <ActionButton action="cash" onClick={() => openDonate(c)}>
-                                Ghi nhận tiền mặt
+                                Ghi nhận đóng góp
                               </ActionButton>
                               <ActionButton action="edit" onClick={() => openEditor(c)}>
                                 Sửa
@@ -448,7 +580,19 @@ export function DonationCampaignsPage() {
                       ),
                     },
                   ]
-                : []),
+                : [
+                    {
+                      key: 'actions',
+                      title: 'Thao tác',
+                      render: (c: Campaign) => (
+                        <RowActions>
+                          <ActionButton action="qr" onClick={() => openResidentQr(c)}>
+                            Đóng góp QR
+                          </ActionButton>
+                        </RowActions>
+                      ),
+                    },
+                  ]),
             ]}
           />
         )}
@@ -593,10 +737,10 @@ export function DonationCampaignsPage() {
 
       <Modal
         open={Boolean(donateTarget)}
-        title="Ghi nhận đóng góp tiền mặt"
+        title="Ghi nhận đóng góp"
         onClose={() => !donating && setDonateTarget(null)}
       >
-        <form onSubmit={submitDonation} className="ui-modal-form" noValidate>
+        <form onSubmit={submitDonation} autoComplete="off" className="ui-modal-form" noValidate>
           <p className="muted">
             {donateTarget?.name} · Đóng góp tự nguyện, không tạo công nợ hay hóa đơn.
           </p>
@@ -608,7 +752,7 @@ export function DonationCampaignsPage() {
             required
             disabled={householdsLoading || Boolean(householdsError) || !households.length || donating}
             value={donateForm.householdId}
-            onChange={e => setDonateForm({ ...donateForm, householdId: e.target.value })}
+            onChange={e => { setDonateForm({ ...donateForm, householdId: e.target.value }); setAdminQr(null) }}
           >
             <option value="">{householdsLoading ? 'Đang tải hộ gia đình…' : 'Chọn hộ gia đình'}</option>
             {households.map(h => (
@@ -617,6 +761,15 @@ export function DonationCampaignsPage() {
               </option>
             ))}
           </Select>
+          <Select
+            label="Phương thức thanh toán"
+            value={donateForm.paymentMethod}
+            disabled={donating}
+            onChange={e => { setDonateForm({ ...donateForm, paymentMethod: e.target.value as 'CASH' | 'QR' }); setAdminQr(null) }}
+          >
+            <option value="CASH">Tiền mặt (CASH)</option>
+            <option value="QR">Chuyển khoản mã QR (VietQR / SePay)</option>
+          </Select>
           <Input
             label="Số tiền đóng góp (VND)"
             required
@@ -624,7 +777,7 @@ export function DonationCampaignsPage() {
             min="1"
             step="1"
             value={donateForm.amount}
-            onChange={e => setDonateForm({ ...donateForm, amount: e.target.value })}
+            onChange={e => { setDonateForm({ ...donateForm, amount: e.target.value }); setAdminQr(null) }}
           />
           <Input
             label="Ghi chú"
@@ -632,15 +785,117 @@ export function DonationCampaignsPage() {
             value={donateForm.note}
             onChange={e => setDonateForm({ ...donateForm, note: e.target.value })}
           />
+          {donateForm.paymentMethod === 'QR' && (
+            <div style={{ display: 'grid', gap: '10px' }}>
+              <Button type="button" variant="secondary" busy={adminQrLoading} onClick={() => void loadAdminQrPreview()}>
+                <AppIcon name="qr" />Tạo / Xem mã QR cho hộ
+              </Button>
+              {adminQr && (
+                <div className="donation-qr-box">
+                  {adminQr.qrUrl ? (
+                    <img src={adminQr.qrUrl} alt={`Mã QR đóng góp ${adminQr.transferContent}`} />
+                  ) : (
+                    <QRCodeSVG value={adminQr.mockPayload} size={192} level="M" aria-label="Mã QR đóng góp" />
+                  )}
+                  <div className="donation-qr-details">
+                    {adminQr.bankId && <div><span>Ngân hàng</span><strong>{adminQr.bankId}</strong></div>}
+                    {adminQr.accountNo && <div><span>Số tài khoản</span><strong>{adminQr.accountNo}</strong></div>}
+                    {adminQr.accountName && <div><span>Chủ tài khoản</span><strong>{adminQr.accountName}</strong></div>}
+                    <div><span>Số tiền</span><strong>{formatMoney(adminQr.amount)}</strong></div>
+                    <div><span>Nội dung CK</span><strong>{adminQr.transferContent}</strong></div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           <div className="ui-modal-actions">
             <Button type="button" variant="secondary" disabled={donating} onClick={() => setDonateTarget(null)}>
               Hủy
             </Button>
             <Button type="submit" disabled={donating || householdsLoading || Boolean(householdsError) || !households.length}>
-              {donating ? 'Đang ghi nhận…' : 'Xác nhận đã nhận tiền mặt'}
+              {donating
+                ? 'Đang ghi nhận…'
+                : donateForm.paymentMethod === 'QR'
+                  ? 'Xác nhận đã nhận chuyển khoản QR'
+                  : 'Xác nhận đã nhận tiền mặt'}
             </Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(qrTarget)}
+        title="Đóng góp tự nguyện qua mã QR"
+        onClose={() => !qrBusy && setQrTarget(null)}
+      >
+        {qrTarget && (
+          <form onSubmit={generateResidentQr} autoComplete="off" className="ui-modal-form" noValidate>
+            <p className="muted">
+              Đợt: <strong>{qrTarget.name}</strong> · Quét mã QR bên dưới hoặc nhập số tiền để tạo mã chuyển khoản.
+            </p>
+            {qrError && <p className="field-error" role="alert">{qrError}</p>}
+            <Input
+              label="Số tiền đóng góp (VND)"
+              required
+              type="number"
+              min="1"
+              step="1"
+              disabled={qrBusy}
+              value={qrForm.amount}
+              onChange={e => { setQrForm({ ...qrForm, amount: e.target.value }); setResidentQr(null) }}
+            />
+            <Input
+              label="Lời nhắn / Ghi chú (tùy chọn)"
+              maxLength={500}
+              disabled={qrBusy}
+              value={qrForm.note}
+              onChange={e => setQrForm({ ...qrForm, note: e.target.value })}
+            />
+            {residentQr && (
+              <div className="donation-qr-box">
+                {residentQr.qrUrl ? (
+                  <img src={residentQr.qrUrl} alt={`Mã QR đóng góp ${residentQr.transferContent}`} />
+                ) : (
+                  <QRCodeSVG value={residentQr.mockPayload} size={192} level="M" aria-label="Mã QR đóng góp" />
+                )}
+                <div className="donation-qr-details">
+                  {residentQr.bankId && <div><span>Ngân hàng</span><strong>{residentQr.bankId}</strong></div>}
+                  {residentQr.accountNo && <div><span>Số tài khoản</span><strong>{residentQr.accountNo}</strong></div>}
+                  {residentQr.accountName && <div><span>Chủ tài khoản</span><strong>{residentQr.accountName}</strong></div>}
+                  <div><span>Căn hộ</span><strong>{residentQr.apartmentCode}</strong></div>
+                  <div><span>Số tiền</span><strong>{formatMoney(residentQr.amount)}</strong></div>
+                  <div className="donation-qr-code-row">
+                    <span>Nội dung CK: <strong>{residentQr.transferContent}</strong></span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(residentQr.transferContent)
+                        setCopiedTransfer(true)
+                        window.setTimeout(() => setCopiedTransfer(false), 2000)
+                      }}
+                    >
+                      {copiedTransfer ? 'Đã sao chép' : 'Sao chép'}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+            <div className="ui-modal-actions">
+              <Button type="button" variant="secondary" disabled={qrBusy} onClick={() => setQrTarget(null)}>
+                Đóng
+              </Button>
+              <Button type="submit" variant={residentQr ? 'secondary' : 'primary'} busy={qrBusy}>
+                <AppIcon name="qr" />{residentQr ? 'Cập nhật mã QR' : 'Tạo mã QR'}
+              </Button>
+              {residentQr?.mockEnabled && (
+                <Button type="button" busy={qrBusy} onClick={() => void simulateResidentQr()}>
+                  Mô phỏng đã chuyển khoản QR
+                </Button>
+              )}
+            </div>
+          </form>
+        )}
       </Modal>
 
       <ConfirmDialog

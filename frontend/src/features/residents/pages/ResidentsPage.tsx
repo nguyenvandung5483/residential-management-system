@@ -7,8 +7,10 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../../../lib/api'
-import { formatDate } from '../../../lib/format'
+import { exportToExcel, fetchAllPages } from '../../../lib/excelExport'
+import { formatDate, maskIdentityNumber } from '../../../lib/format'
 import { Button } from '../../../components/ui/Button'
+import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
 import { Badge } from '../../../components/ui/Badge'
 import { Table } from '../../../components/ui/Table'
 import { Pagination } from '../../../components/ui/Pagination'
@@ -118,9 +120,35 @@ export function ResidentsPage() {
     updateQuery({ q: search.trim(), page: '0' })
   }
 
+  async function exportExcel() {
+    const rows = await fetchAllPages<Resident>(p => {
+      const query = new URLSearchParams({ q, page: String(p), size: '100', sort })
+      if (active) query.set('active', active)
+      if (apartmentId) query.set('apartmentId', apartmentId)
+      if (householdId) query.set('householdId', householdId)
+      return api<ResidentPage>('/residents?' + query)
+    })
+    exportToExcel({
+      fileName: 'danh-sach-nhan-khau',
+      sheetName: 'NhanKhau',
+      columns: [
+        { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
+        { header: 'Họ và tên', value: r => r.fullName, width: 26 },
+        { header: 'Ngày sinh', value: r => formatDate(r.birthDate), width: 14 },
+        { header: 'Giới tính', value: r => (r.gender ? GENDER_LABELS[r.gender] : '—'), width: 12 },
+        { header: 'Căn hộ', value: r => r.apartmentCode || '—', width: 12 },
+        { header: 'Quan hệ', value: r => (r.relationship === 'HEAD' ? 'Chủ hộ' : r.relationship), width: 14 },
+        { header: 'Số CCCD', value: r => maskIdentityNumber(r.identityNumber), width: 16 },
+        { header: 'Số điện thoại', value: r => r.phone || '—', width: 16 },
+        { header: 'Trạng thái cư trú', value: r => (r.active ? 'Đang cư trú' : 'Đã chuyển đi'), width: 18 },
+      ],
+      rows,
+    })
+  }
+
   return <ListPageLayout className="residents-list-page">
     <PageHeader title="Nhân khẩu" description="Tra cứu nhân khẩu, hộ gia đình và tình trạng cư trú."
-      actions={canManage && <Button onClick={() => { setNotice(''); setEditor({ resident: null }) }}><AppIcon name="addMember" />Thêm nhân khẩu</Button>} />
+      actions={canManage && <><ExportExcelButton onExport={exportExcel} /><Button onClick={() => { setNotice(''); setEditor({ resident: null }) }}><AppIcon name="addMember" />Thêm nhân khẩu</Button></>} />
     <StatCardGroup label="Thống kê nhân khẩu">
       {statisticsError ? <p className="login-error" role="alert">{statisticsError} <ActionButton action="refresh" onClick={() => setAttempt(v => v + 1)}>Thử lại</ActionButton></p>
         : ([{ label: 'Tổng nhân khẩu', active: '', icon: 'people', tone: 'primary' }, { label: 'Đang cư trú', active: 'true', icon: 'addMember', tone: 'success' }, { label: 'Đã chuyển đi', active: 'false', icon: 'moveOut', tone: 'neutral' }] as const).map((item, index) =>

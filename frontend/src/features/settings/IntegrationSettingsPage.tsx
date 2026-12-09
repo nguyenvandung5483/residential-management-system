@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../lib/api'
 import { Input } from '../../components/ui/Input'
+import { Select } from '../../components/ui/Select'
 import { Button } from '../../components/ui/Button'
 import { PageState } from '../../components/ui/PageState'
 import './settings.css'
@@ -23,7 +24,7 @@ export function IntegrationSettingsPage() {
   const [tab, setTab] = useState<'payment' | 'email'>('payment')
   const [guide, setGuide] = useState<'sepay' | 'webhook' | 'gmail' | null>(null)
   const helpBtn = (kind: 'sepay' | 'webhook' | 'gmail') => (
-    <button type="button" onClick={e => { e.preventDefault(); setGuide(kind) }} title="Hướng dẫn lấy mã" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '18px', height: '18px', marginLeft: '6px', verticalAlign: 'middle', borderRadius: '999px', border: '1px solid #cbd5e1', background: '#f8fafc', color: '#2563eb', fontWeight: 700, fontSize: '11px', cursor: 'pointer', padding: 0 }}>?</button>
+    <button type="button" aria-label="Hướng dẫn lấy mã" onClick={e => { e.preventDefault(); setGuide(kind) }} title="Hướng dẫn lấy mã" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '18px', height: '18px', borderRadius: '999px', border: '1px solid #cbd5e1', background: '#f8fafc', color: '#2563eb', fontWeight: 700, fontSize: '11px', cursor: 'pointer', padding: 0 }}>?</button>
   )
   useEffect(() => {
     const controller = new AbortController()
@@ -62,31 +63,31 @@ export function IntegrationSettingsPage() {
   return <div className="integration-settings">
     <header><h1>Cấu hình hệ thống</h1><p>Quản lý tài khoản nhận chuyển khoản, kết nối dịch vụ thanh toán và Gmail gửi thông báo.</p></header>
     <div className="settings-tabs" role="tablist" aria-label="Cấu hình hệ thống">{([{key:'payment',label:'Thanh toán'},{key:'email',label:'Email'}] as const).map((item, index) => <button key={item.key} type="button" role="tab" id={`settings-tab-${item.key}`} aria-selected={tab === item.key} aria-controls={`settings-panel-${item.key}`} tabIndex={tab === item.key ? 0 : -1} onClick={() => setTab(item.key)} onKeyDown={event => { if (['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) { event.preventDefault(); const next = event.key === 'Home' ? 'payment' : event.key === 'End' ? 'email' : index === 0 ? 'email' : 'payment'; setTab(next); document.getElementById(`settings-tab-${next}`)?.focus() } }}>{item.label}</button>)}</div>
-    <form onSubmit={save} onInvalidCapture={event => { const input = event.target as HTMLInputElement; const panel = input.closest('fieldset'); if (panel?.hidden) { event.preventDefault(); setTab(panel.id.endsWith('payment') ? 'payment' : 'email'); requestAnimationFrame(() => { input.focus(); input.reportValidity() }) } }}>
+    <form onSubmit={save} autoComplete="off" onInvalidCapture={event => { const input = event.target as HTMLInputElement; const panel = input.closest('fieldset'); if (panel?.hidden) { event.preventDefault(); setTab(panel.id.endsWith('payment') ? 'payment' : 'email'); requestAnimationFrame(() => { input.focus(); input.reportValidity() }) } }}>
       <fieldset disabled={busy} id="settings-panel-payment" role="tabpanel" aria-labelledby="settings-tab-payment" hidden={tab !== 'payment'}>
         <legend>Thanh toán chuyển khoản</legend>
         <p>Áp dụng cho QR tạo sau khi lưu. Giao dịch đã ghi nhận giữ nguyên thông tin.</p>
         <div className="integration-settings-grid">
-          <label className="ui-field">Nhà cung cấp thanh toán<select className="ui-input" defaultValue="SEPAY" aria-describedby="payment-provider-hint">
+          <Select id="settings-payment-provider" label="Nhà cung cấp thanh toán" defaultValue="SEPAY" hint="Hiện hỗ trợ SePay để tự động ghi nhận giao dịch chuyển khoản.">
             <option value="SEPAY">SePay</option>
-          </select><span className="ui-hint" id="payment-provider-hint">Hiện hỗ trợ SePay để tự động ghi nhận giao dịch chuyển khoản.</span></label>
-          <Input label="Mã ngân hàng" value={settings.bankId} required maxLength={20} hint="Ví dụ: MB, VCB, BIDV hoặc mã BIN ngân hàng." onChange={event => change('bankId', event.target.value)} />
-          <Input label="Số tài khoản nhận tiền" value={settings.accountNo} required inputMode="numeric" pattern="[0-9]{6,30}" onChange={event => change('accountNo', event.target.value)} />
-          <Input label="Tên chủ tài khoản" value={settings.accountName} required maxLength={120} onChange={event => change('accountName', event.target.value)} />
-          <label className="ui-field">Mẫu QR<select className="ui-input" value={settings.template} onChange={event => change('template', event.target.value)}>
+          </Select>
+          <Input id="settings-bank-id" label="Mã ngân hàng" autoComplete="off" value={settings.bankId ?? ''} required maxLength={20} hint="Ví dụ: MB, VCB, BIDV hoặc mã BIN ngân hàng." onChange={event => change('bankId', event.target.value)} />
+          <Input id="settings-account-no" label="Số tài khoản nhận tiền" autoComplete="off" value={settings.accountNo ?? ''} required inputMode="numeric" pattern="[0-9]{6,30}" onChange={event => change('accountNo', event.target.value)} />
+          <Input id="settings-account-name" label="Tên chủ tài khoản" autoComplete="off" value={settings.accountName ?? ''} required maxLength={120} onChange={event => change('accountName', event.target.value)} />
+          <Select id="settings-qr-template" label="Mẫu QR" value={settings.template ?? 'compact2'} onChange={event => change('template', event.target.value)}>
             <option value="compact2">Gọn, có tên tài khoản</option><option value="compact">Gọn</option><option value="qr_only">Chỉ mã QR</option><option value="print">Bản in</option>
-          </select></label>
-          <Input label={<>SePay API token{helpBtn('sepay')}</>} type="password" autoComplete="new-password" value={secrets.sepayApiToken} maxLength={2048} hint={secretHint(settings.sepayApiTokenConfigured)} onChange={event => secret('sepayApiToken', event.target.value)} />
-          <Input label={<>Secret webhook{helpBtn('webhook')}</>} type="password" autoComplete="new-password" minLength={32} value={secrets.webhookSecret} maxLength={2048} hint={secretHint(settings.webhookSecretConfigured)} onChange={event => secret('webhookSecret', event.target.value)} />
+          </Select>
+          <Input id="settings-sepay-token" label="SePay API token" labelAction={helpBtn('sepay')} type="password" autoComplete="one-time-code" data-lpignore="true" data-1p-ignore="true" value={secrets.sepayApiToken} maxLength={2048} hint={secretHint(settings.sepayApiTokenConfigured)} onChange={event => secret('sepayApiToken', event.target.value)} />
+          <Input id="settings-webhook-secret" label="Secret webhook" labelAction={helpBtn('webhook')} type="password" autoComplete="one-time-code" data-lpignore="true" data-1p-ignore="true" minLength={32} value={secrets.webhookSecret} maxLength={2048} hint={secretHint(settings.webhookSecretConfigured)} onChange={event => secret('webhookSecret', event.target.value)} />
         </div>
       </fieldset>
       <fieldset disabled={busy} id="settings-panel-email" role="tabpanel" aria-labelledby="settings-tab-email" hidden={tab !== 'email'}>
         <legend>Gmail gửi thông báo</legend>
         <label className="integration-settings-toggle"><input type="checkbox" checked={settings.mailEnabled} onChange={event => change('mailEnabled', event.target.checked)} /> Bật gửi email thông báo</label>
         <div className="integration-settings-grid">
-          <Input label="Địa chỉ Gmail gửi đi" type="email" value={settings.mailUsername} required={settings.mailEnabled} maxLength={254} onChange={event => change('mailUsername', event.target.value)} />
-          <Input label="Tên người gửi" value={settings.mailFromName} maxLength={120} onChange={event => change('mailFromName', event.target.value)} />
-          <Input label={<>Mật khẩu ứng dụng Gmail{helpBtn('gmail')}</>} type="password" autoComplete="new-password" value={secrets.mailPassword} maxLength={2048} hint={secretHint(settings.mailPasswordConfigured)} onChange={event => secret('mailPassword', event.target.value)} />
+          <Input id="settings-mail-username" label="Địa chỉ Gmail gửi đi" type="email" autoComplete="off" value={settings.mailUsername ?? ''} required={settings.mailEnabled} maxLength={254} onChange={event => change('mailUsername', event.target.value)} />
+          <Input id="settings-mail-from-name" label="Tên người gửi" autoComplete="off" value={settings.mailFromName ?? ''} maxLength={120} onChange={event => change('mailFromName', event.target.value)} />
+          <Input id="settings-mail-password" label="Mật khẩu ứng dụng Gmail" labelAction={helpBtn('gmail')} type="password" autoComplete="one-time-code" data-lpignore="true" data-1p-ignore="true" value={secrets.mailPassword} maxLength={2048} hint={secretHint(settings.mailPasswordConfigured)} onChange={event => secret('mailPassword', event.target.value)} />
         </div>
         <p className="ui-hint">Dùng mật khẩu ứng dụng Gmail. Kết nối qua smtp.gmail.com:587 với STARTTLS.</p>
       </fieldset>

@@ -37,6 +37,9 @@ public interface HouseholdRepository extends JpaRepository<Household, Long> {
     @Query("select h from Household h join fetch h.apartment a join fetch h.user u where h.apartment.id = :apartmentId and h.moveOutDate is null")
     Optional<Household> findActiveByApartmentId(@Param("apartmentId") Long apartmentId);
 
+    @Query("select h from Household h join fetch h.apartment a join fetch h.user u where upper(a.code) = upper(:apartmentCode) and h.moveOutDate is null")
+    Optional<Household> findActiveByApartmentCodeIgnoreCase(@Param("apartmentCode") String apartmentCode);
+
     @Query("select h from Household h join fetch h.apartment a join fetch h.user u where h.apartment.id in :apartmentIds and h.moveOutDate is null")
     List<Household> findActiveByApartmentIds(@Param("apartmentIds") Collection<Long> apartmentIds);
 

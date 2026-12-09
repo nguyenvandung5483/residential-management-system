@@ -3,6 +3,8 @@ package com.bluemoon.modules.donation.controller;
 import com.bluemoon.common.dto.PageResponse;
 import com.bluemoon.modules.donation.dto.CampaignRequest;
 import com.bluemoon.modules.donation.dto.CampaignResponse;
+import com.bluemoon.modules.donation.dto.DonationQrConfirmRequest;
+import com.bluemoon.modules.donation.dto.DonationQrResponse;
 import com.bluemoon.modules.donation.dto.DonationRequest;
 import com.bluemoon.modules.donation.dto.DonationStatistics;
 import com.bluemoon.modules.donation.service.DonationCampaignService;
@@ -67,6 +69,23 @@ public class DonationCampaignController {
             @PathVariable long id,
             @Valid @RequestBody DonationRequest request) {
         return service.donate(actor, id, request);
+    }
+
+    @GetMapping("/{id}/qr")
+    public DonationQrResponse qrInfo(
+            @AuthenticationPrincipal SessionUser actor,
+            @PathVariable long id,
+            @RequestParam(required = false) Long householdId,
+            @RequestParam long amount) {
+        return service.qrInfo(actor, id, householdId, amount);
+    }
+
+    @PostMapping("/{id}/qr-mock-settle")
+    public ReceiptResponse mockQrSettle(
+            @AuthenticationPrincipal SessionUser actor,
+            @PathVariable long id,
+            @Valid @RequestBody DonationQrConfirmRequest request) {
+        return service.mockQrSettle(actor, id, request);
     }
 
     @GetMapping("/{id}/donations")

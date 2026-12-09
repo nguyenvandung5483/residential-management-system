@@ -68,7 +68,10 @@ export function paymentChannelLabel(channel: string | null | undefined, method: 
     case 'QR_BANK_TRANSFER':
       return 'Chuyển khoản QR tự động'
     case 'QR_SANDBOX':
+    case 'MOCK_QR':
       return 'Chuyển khoản QR (Mô phỏng)'
+    case 'SEPAY_QR':
+      return 'Chuyển khoản QR (SePay)'
     default:
       return channel
   }

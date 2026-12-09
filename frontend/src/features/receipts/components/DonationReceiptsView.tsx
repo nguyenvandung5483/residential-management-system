@@ -1,6 +1,7 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AppIcon } from '../../../components/ui/AppIcon'
 import { Button } from '../../../components/ui/Button'
+import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
 import { Input } from '../../../components/ui/Input'
 import { DataTableCard, FilterBar, ListPageLayout, SearchInput } from '../../../components/ui/ListPageLayout'
 import { Select } from '../../../components/ui/Select'
@@ -28,9 +29,10 @@ type Props = {
   size: number
   updateFilters: (patch: Record<string, string>) => void
   onView: (id: string) => void
+  onExport?: () => Promise<void>
 }
 
-export function DonationReceiptsView({ campaignId, campaignName, data, loading, error, onRetry, query, setQuery, fromDate, toDate, dateError, paymentMethod, sort, page, size, updateFilters, onView }: Props) {
+export function DonationReceiptsView({ campaignId, campaignName, data, loading, error, onRetry, query, setQuery, fromDate, toDate, dateError, paymentMethod, sort, page, size, updateFilters, onView, onExport }: Props) {
   const [summary, setSummary] = useState<DonationCampaignReportRow | null>(null)
   const [summaryError, setSummaryError] = useState('')
   const [summaryAttempt, setSummaryAttempt] = useState(0)
@@ -83,6 +85,7 @@ export function DonationReceiptsView({ campaignId, campaignName, data, loading, 
         <div className="donation-receipts-select"><AppIcon name="wallet" /><Select label="Phương thức" value={paymentMethod} onChange={event => updateFilters({ paymentMethod: event.target.value })}><option value="">Phương thức</option><option value="QR">Chuyển khoản</option><option value="CASH">Tiền mặt</option></Select></div>
         <div className="donation-receipts-select"><AppIcon name="reconciliation" /><Select label="Sắp xếp" value={sort} onChange={event => updateFilters({ sort: event.target.value })}><option value="paidAt,desc">Mới nhất</option><option value="paidAt,asc">Cũ nhất</option><option value="amount,desc">Số tiền giảm dần</option><option value="amount,asc">Số tiền tăng dần</option></Select></div>
         <Button variant="secondary" onClick={() => { setQuery(''); setCustomDates(false); updateFilters({ q: '', fromDate: '', toDate: '', paymentMethod: '', sort: '', householdId: '', receiptType: 'DONATION' }) }}><AppIcon name="clearFilters" />Xóa bộ lọc</Button>
+        {onExport && <ExportExcelButton onExport={onExport} />}
         {(customDates || dateError) && <div className="donation-receipts-date-range"><Input label="Từ ngày" type="date" value={fromDate} onChange={event => updateFilters({ fromDate: event.target.value })} /><Input label="Đến ngày" type="date" value={toDate} error={dateError} onChange={event => updateFilters({ toDate: event.target.value })} /></div>}
       </FilterBar>
     }>

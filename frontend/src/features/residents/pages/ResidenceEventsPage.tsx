@@ -7,9 +7,12 @@ import { PageHeader } from '../../../components/ui/PageHeader'
 import { Pagination } from '../../../components/ui/Pagination'
 import { Select } from '../../../components/ui/Select'
 import { api } from '../../../lib/api'
+import { exportToExcel, fetchAllPages } from '../../../lib/excelExport'
+import { formatDate } from '../../../lib/format'
+import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
 import { ResidenceEventsList } from '../../households/components/ResidenceEventsSection'
 import { EVENT_TYPE_LABELS } from '../types'
-import type { ResidenceEventPage, ResidenceEventType } from '../types'
+import type { ResidenceEvent, ResidenceEventPage, ResidenceEventType } from '../types'
 
 const EVENT_TYPES = Object.keys(EVENT_TYPE_LABELS) as ResidenceEventType[]
 
@@ -72,11 +75,33 @@ export function ResidenceEventsPage() {
 
   const hasFilters = Boolean(q || eventType || fromDate || toDate || sort !== 'effectiveDate,desc')
 
+  async function exportExcel() {
+    const rows = await fetchAllPages<ResidenceEvent>(p => {
+      const searchParams = new URLSearchParams({ q, eventType, fromDate, toDate, sort, page: String(p), size: '100' })
+      return api<ResidenceEventPage>(`/residence-events?${searchParams}`)
+    })
+    exportToExcel({
+      fileName: 'lich-su-bien-dong-cu-tru',
+      sheetName: 'BienDongCuTru',
+      columns: [
+        { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
+        { header: 'Ngày hiệu lực', value: r => formatDate(r.effectiveDate), width: 16 },
+        { header: 'Căn hộ', value: r => r.apartmentCode || '—', width: 12 },
+        { header: 'Nhân khẩu', value: r => r.residentName || 'Toàn hộ gia đình', width: 24 },
+        { header: 'Loại biến động', value: r => EVENT_TYPE_LABELS[r.eventType] || r.eventType, width: 20 },
+        { header: 'Chi tiết / Lý do', value: r => r.reason, width: 34 },
+        { header: 'Người ghi nhận', value: r => r.recordedByName, width: 22 },
+      ],
+      rows,
+    })
+  }
+
   return (
     <ListPageLayout>
       <PageHeader
         title="Lịch sử cư trú"
         description="Nhật ký toàn bộ sự kiện chuyển đến, rời hộ, đổi chủ hộ, cập nhật và đăng ký cư trú."
+        actions={<ExportExcelButton onExport={exportExcel} />}
       />
 
       <DataTableCard

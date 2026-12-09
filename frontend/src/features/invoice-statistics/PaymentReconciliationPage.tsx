@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../lib/api'
+import { exportToExcel, fetchAllPages } from '../../lib/excelExport'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { ExportExcelButton } from '../../components/ui/ExportExcelButton'
 import { ListPageLayout, DataTableCard } from '../../components/ui/ListPageLayout'
 import { Table } from '../../components/ui/Table'
 import { PageState } from '../../components/ui/PageState'
@@ -86,11 +88,52 @@ export function PaymentReconciliationPage() {
       return sortOrder === 'DESC' ? tb - ta : ta - tb
     })
 
+  async function exportExcel() {
+    const all = await fetchAllPages<Row>(p => api<Page>(`/payment-reconciliation?page=${p}&size=100`))
+    const rows = all
+      .filter(r => {
+        if (signatureFilter === 'VALID' && !r.signatureValid) return false
+        if (signatureFilter === 'INVALID' && r.signatureValid) return false
+        if (appliedQuery) {
+          const invoice = (r.invoiceId || '').toLowerCase()
+          const tx = (r.sourceTransactionId || r.providerReference || '').toLowerCase()
+          const disp = (r.disposition || '').toLowerCase()
+          if (!invoice.includes(appliedQuery) && !tx.includes(appliedQuery) && !disp.includes(appliedQuery)) {
+            return false
+          }
+        }
+        return true
+      })
+      .sort((a, b) => {
+        const ta = new Date(a.receivedAt).getTime()
+        const tb = new Date(b.receivedAt).getTime()
+        return sortOrder === 'DESC' ? tb - ta : ta - tb
+      })
+    exportToExcel({
+      fileName: 'doi-soat-thanh-toan',
+      sheetName: 'DoiSoat',
+      columns: [
+        { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
+        { header: 'Mã sự kiện', value: r => r.eventId, width: 22 },
+        { header: 'Mã hóa đơn', value: r => r.invoiceId || '—', width: 14 },
+        { header: 'Kênh thanh toán', value: r => r.channel, width: 18 },
+        { header: 'Mã giao dịch', value: r => r.sourceTransactionId || r.providerReference || '—', width: 24 },
+        { header: 'Số tiền kỳ vọng', value: r => (r.expectedAmount ? formatMoney(r.expectedAmount) : '—'), width: 18 },
+        { header: 'Số tiền nhận', value: r => (r.amount ? formatMoney(r.amount) : '—'), width: 18 },
+        { header: 'Kết quả đối soát', value: r => r.disposition, width: 18 },
+        { header: 'Chữ ký hợp lệ', value: r => (r.signatureValid ? 'Hợp lệ' : 'Không hợp lệ'), width: 16 },
+        { header: 'Thời điểm nhận', value: r => formatDateTime(r.receivedAt), width: 20 },
+      ],
+      rows,
+    })
+  }
+
   return (
     <ListPageLayout>
       <PageHeader
         title="Đối soát thanh toán"
         description="Các giao dịch QR sai tiền, trùng, không khớp, đến sau hạn hoặc chữ ký không hợp lệ."
+        actions={<ExportExcelButton onExport={exportExcel} />}
       />
 
       <DataTableCard

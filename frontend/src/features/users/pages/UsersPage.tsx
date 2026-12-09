@@ -6,11 +6,13 @@ import { SelectControl } from '../../../components/ui/SelectControl'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../../../lib/api'
+import { exportToExcel, fetchAllPages } from '../../../lib/excelExport'
 import { formatDateTime } from '../../../lib/format'
 import { Table } from '../../../components/ui/Table'
 import { Pagination } from '../../../components/ui/Pagination'
 import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
+import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
 import { ConfirmDialog } from '../../../components/ui/Modal'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import { UserEditor } from '../components/UserEditor'
@@ -77,9 +79,30 @@ export function UsersPage() {
     setAttempt(value => value + 1)
   }
   const ownAction = action?.account.id === String(user?.id)
+  async function exportExcel() {
+    const rows = await fetchAllPages<ManagedUser>(p => {
+      const query = new URLSearchParams({ q, role, status, page: String(p), size: '100', sort })
+      return api<UserPage>('/users?' + query)
+    })
+    exportToExcel({
+      fileName: 'danh-sach-tai-khoan',
+      sheetName: 'TaiKhoan',
+      columns: [
+        { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
+        { header: 'Tên đăng nhập', value: r => r.username, width: 20 },
+        { header: 'Họ và tên', value: r => r.fullName, width: 26 },
+        { header: 'Email', value: r => r.email || '—', width: 28 },
+        { header: 'Số điện thoại', value: r => r.phone || '—', width: 16 },
+        { header: 'Vai trò', value: r => ROLE_LABELS[r.role], width: 16 },
+        { header: 'Trạng thái', value: r => (r.active ? 'Đang hoạt động' : 'Đã khóa'), width: 16 },
+        { header: 'Ngày tạo', value: r => formatDateTime(r.createdAt), width: 20 },
+      ],
+      rows,
+    })
+  }
   return <ListPageLayout>
     <PageHeader title="Quản lý tài khoản" description="Quản lý quyền truy cập và tình trạng tài khoản."
-      actions={isAdmin && <Button onClick={() => { setNotice(''); setEditor({ account: null }) }}><AppIcon name="createUser" />Cấp tài khoản</Button>} />
+      actions={<><ExportExcelButton onExport={exportExcel} />{isAdmin && <Button onClick={() => { setNotice(''); setEditor({ account: null }) }}><AppIcon name="createUser" />Cấp tài khoản</Button>}</>} />
     <DataTableCard title="Danh sách tài khoản" count={!loading && !error && data ? data.totalElements : undefined}
       toolbar={
       <FilterBar onSubmit={filter}>

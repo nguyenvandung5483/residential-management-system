@@ -3,8 +3,12 @@ package com.bluemoon.modules.donation.service;
 import com.bluemoon.common.QueryUtils;
 import com.bluemoon.common.dto.PageResponse;
 import com.bluemoon.common.exception.BusinessException;
+import com.bluemoon.config.IntegrationSettings;
+import com.bluemoon.modules.billing.service.VietQrService;
 import com.bluemoon.modules.donation.dto.CampaignRequest;
 import com.bluemoon.modules.donation.dto.CampaignResponse;
+import com.bluemoon.modules.donation.dto.DonationQrConfirmRequest;
+import com.bluemoon.modules.donation.dto.DonationQrResponse;
 import com.bluemoon.modules.donation.dto.DonationRequest;
 import com.bluemoon.modules.donation.dto.DonationStatistics;
 import com.bluemoon.modules.donation.entity.CampaignStatus;
@@ -29,12 +33,16 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Service quản lý đợt đóng góp tự nguyện, ghi nhận thu tiền mặt và thống kê thực thu. */
+/** Service quản lý đợt đóng góp tự nguyện, ghi nhận thu tiền mặt/QR và thống kê thực thu. */
 @Service
 public class DonationCampaignService {
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
@@ -45,6 +53,10 @@ public class DonationCampaignService {
     private final ReceiptService receipts;
     private final ReceiptRepository receiptRows;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final IntegrationSettings integrationSettings;
+    private final VietQrService vietQrService;
+    private final boolean devProfile;
+    private final String qrMode;
 
     public DonationCampaignService(
             DonationCampaignRepository campaigns,
@@ -52,12 +64,31 @@ public class DonationCampaignService {
             HouseholdRepository households,
             ReceiptService receipts,
             ReceiptRepository receiptRows, org.springframework.context.ApplicationEventPublisher events) {
+        this(campaigns, users, households, receipts, receiptRows, events, null, null, null, "mock");
+    }
+
+    @Autowired
+    public DonationCampaignService(
+            DonationCampaignRepository campaigns,
+            UserRepository users,
+            HouseholdRepository households,
+            ReceiptService receipts,
+            ReceiptRepository receiptRows,
+            org.springframework.context.ApplicationEventPublisher events,
+            IntegrationSettings integrationSettings,
+            VietQrService vietQrService,
+            Environment environment,
+            @Value("${app.payment.qr.mode:mock}") String qrMode) {
         this.campaigns = campaigns;
         this.users = users;
         this.households = households;
         this.receipts = receipts;
         this.receiptRows = receiptRows;
         this.events = events;
+        this.integrationSettings = integrationSettings;
+        this.vietQrService = vietQrService;
+        this.devProfile = environment != null && environment.acceptsProfiles(Profiles.of("dev"));
+        this.qrMode = qrMode;
     }
 
  @Transactional public int notifyResidents(SessionUser actor,long id){
@@ -169,6 +200,10 @@ public class DonationCampaignService {
         if (req.note() != null && req.note().length() > 500) {
             throw QueryUtils.invalid("note", "Ghi chú tối đa 500 ký tự");
         }
+        PaymentMethod method = req.paymentMethod() != null ? req.paymentMethod() : PaymentMethod.CASH;
+        if (method != PaymentMethod.CASH && method != PaymentMethod.QR) {
+            throw QueryUtils.invalid("paymentMethod", "Phương thức đóng góp phải là CASH hoặc QR");
+        }
         DonationCampaign c = campaigns.findLockedById(campaignId).orElseThrow(DonationCampaignService::missing);
         LocalDate today = today();
         if (c.getStatus() != CampaignStatus.OPEN || today.isBefore(c.getStartsOn()) || today.isAfter(c.getEndsOn())) {
@@ -183,17 +218,126 @@ public class DonationCampaignService {
                     Map.of("householdId", "Hộ gia đình đã chuyển đi"));
         }
         String title = c.getName();
+        String channel = method == PaymentMethod.QR ? "QR_BANK_TRANSFER" : "CASH_COUNTER";
         return receipts.createDonationReceipt(new CreateDonationReceiptCommand(
                 c.getId(),
                 h.getId(),
                 title,
                 List.of(new ReceiptItemSnapshot(title, "VND", "1 lần", null, req.amount())),
                 req.amount(),
-                PaymentMethod.CASH,
+                method,
                 staff.getId(),
-                "CASH_COUNTER",
+                channel,
                 null,
                 req.note()));
+    }
+
+    @Transactional(readOnly = true)
+    public DonationQrResponse qrInfo(SessionUser actor, long campaignId, Long householdId, long amount) {
+        UserAccount current = requireActor(actor);
+        if (amount <= 0) {
+            throw QueryUtils.invalid("amount", "Số tiền đóng góp phải lớn hơn 0");
+        }
+        DonationCampaign c = campaigns.findById(campaignId).orElseThrow(DonationCampaignService::missing);
+        LocalDate today = today();
+        if (c.getStatus() != CampaignStatus.OPEN || today.isBefore(c.getStartsOn()) || today.isAfter(c.getEndsOn())) {
+            throw conflict("Đợt đóng góp chưa mở, đã hết hạn hoặc đã đóng");
+        }
+        Household target = resolveTargetHousehold(current, householdId);
+        String aptCode = target.getApartment().getCode();
+        String transferContent = "UNG HO " + c.getId() + " " + aptCode;
+        String bankId = integrationSettings == null ? "" : integrationSettings.value("bankId");
+        String accountNo = integrationSettings == null ? "" : integrationSettings.value("accountNo");
+        String accountName = integrationSettings == null ? "" : integrationSettings.value("accountName");
+        String qrUrl = (vietQrService != null && !bankId.isBlank() && !accountNo.isBlank())
+                ? vietQrService.buildQrImageUrl(amount, transferContent)
+                : "";
+        String mockPayload = "BLUEMOON-DONATION://CAMPAIGN/" + c.getId() + "/HOUSEHOLD/" + target.getId() + "/" + amount;
+        return new DonationQrResponse(
+                Long.toString(c.getId()),
+                c.getCode(),
+                c.getName(),
+                Long.toString(target.getId()),
+                aptCode,
+                bankId,
+                accountNo,
+                accountName,
+                amount,
+                transferContent,
+                qrUrl,
+                mockPayload,
+                mockEnabled());
+    }
+
+    @Transactional
+    public ReceiptResponse mockQrSettle(SessionUser actor, long campaignId, DonationQrConfirmRequest req) {
+        if (!mockEnabled()) {
+            throw new BusinessException(HttpStatus.SERVICE_UNAVAILABLE, "QR_PROVIDER_NOT_CONFIGURED",
+                    "Chỉ hỗ trợ mô phỏng thanh toán QR ở môi trường dev", Map.of());
+        }
+        UserAccount current = requireActor(actor);
+        if (req == null || req.amount() == null || req.amount() <= 0) {
+            throw QueryUtils.invalid("amount", "Số tiền đóng góp phải lớn hơn 0");
+        }
+        if (req.note() != null && req.note().length() > 500) {
+            throw QueryUtils.invalid("note", "Ghi chú tối đa 500 ký tự");
+        }
+        DonationCampaign c = campaigns.findLockedById(campaignId).orElseThrow(DonationCampaignService::missing);
+        LocalDate today = today();
+        if (c.getStatus() != CampaignStatus.OPEN || today.isBefore(c.getStartsOn()) || today.isAfter(c.getEndsOn())) {
+            throw conflict("Đợt đóng góp chưa mở, đã hết hạn hoặc đã đóng");
+        }
+        Household target = resolveTargetHousehold(current, req.householdId());
+        Household locked = households.findByIdForUpdate(target.getId())
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "HOUSEHOLD_NOT_FOUND",
+                        "Không tìm thấy hộ gia đình", Map.of("householdId", "Không tìm thấy hộ gia đình")));
+        if (!locked.isResiding()) {
+            throw new BusinessException(HttpStatus.CONFLICT, "HOUSEHOLD_MOVED_OUT",
+                    "Hộ gia đình đã chuyển đi, không thể ghi nhận đóng góp mới",
+                    Map.of("householdId", "Hộ gia đình đã chuyển đi"));
+        }
+        Long confirmedBy = (current.getRole() == Role.ADMIN || current.getRole() == Role.STAFF) ? current.getId() : null;
+        String title = c.getName();
+        return receipts.createDonationReceipt(new CreateDonationReceiptCommand(
+                c.getId(),
+                locked.getId(),
+                title,
+                List.of(new ReceiptItemSnapshot(title, "VND", "1 lần", null, req.amount())),
+                req.amount(),
+                PaymentMethod.QR,
+                confirmedBy,
+                "MOCK_QR",
+                null,
+                req.note()));
+    }
+
+    private boolean mockEnabled() {
+        return devProfile && "mock".equalsIgnoreCase(qrMode);
+    }
+
+    private Household resolveTargetHousehold(UserAccount current, Long requestedHouseholdId) {
+        if (current.getRole() == Role.RESIDENT) {
+            Household own = households.findActiveByUserId(current.getId())
+                    .orElseThrow(() -> new BusinessException(HttpStatus.CONFLICT, "HOUSEHOLD_MOVED_OUT",
+                            "Chỉ hộ gia đình đang cư trú mới có thể tạo mã QR đóng góp", Map.of()));
+            if (requestedHouseholdId != null && !requestedHouseholdId.equals(own.getId())) {
+                throw new BusinessException(HttpStatus.FORBIDDEN, "FORBIDDEN",
+                        "Bạn không có quyền tạo mã QR cho hộ gia đình khác", Map.of());
+            }
+            return own;
+        }
+        if (requestedHouseholdId == null) {
+            throw QueryUtils.invalid("householdId", "Vui lòng chọn hộ gia đình đóng góp");
+        }
+        Household h = households.findByIdWithDetails(requestedHouseholdId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "HOUSEHOLD_NOT_FOUND",
+                        "Không tìm thấy hộ gia đình", Map.of("householdId", "Không tìm thấy hộ gia đình")));
+        if (!h.isResiding()) {
+            throw new BusinessException(HttpStatus.CONFLICT, "HOUSEHOLD_MOVED_OUT",
+                    "Hộ gia đình đã chuyển đi, không thể tạo mã QR đóng góp",
+                    Map.of("householdId", "Hộ gia đình đã chuyển đi"));
+        }
+        return h;
     }
 
     private String resolveCreateCode(String requestedCode) {

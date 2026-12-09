@@ -1,4 +1,4 @@
-﻿import { SelectControl } from '../../../components/ui/SelectControl'
+import { SelectControl } from '../../../components/ui/SelectControl'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, ApiError } from '../../../lib/api'
@@ -117,7 +117,7 @@ export function ChangeRepresentativeModal({ household, onClose, onSaved }: Props
 
   return (
     <Modal open title={`Đổi chủ hộ — ${householdTitle(household)}`} onClose={onClose} busy={busy} initialFocus={cancelBtn}>
-      <form onSubmit={save} noValidate aria-busy={busy}>
+      <form onSubmit={save} noValidate autoComplete="off" aria-busy={busy}>
         <div className="resident-modal-context">
           <strong>Căn hộ {household.apartment.code}</strong>
           <span>Chủ hộ hiện tại: {household.representative?.fullName || 'Chưa ghi nhận'}</span>
@@ -177,14 +177,14 @@ export function ChangeRepresentativeModal({ household, onClose, onSaved }: Props
             <legend>3. Tài khoản riêng cho chủ hộ mới</legend>
             <p className="ui-hint">Không bàn giao tài khoản cá nhân cũ. Hệ thống sẽ khóa tài khoản cũ và thu hồi phiên đăng nhập cũ ngay sau khi lưu.</p>
             <div className="apartment-form-row">
-              <Input id="new-head-username" label="Tên đăng nhập mới" value={username} required maxLength={64} disabled={busy}
+              <Input id="new-head-username" label="Tên đăng nhập mới" autoComplete="off" value={username} required maxLength={64} disabled={busy}
                 error={fields['account.username']}
                 onChange={event => { setUsername(event.target.value); setFields(c => ({ ...c, 'account.username': undefined })); setError('') }} />
-              <Input id="new-head-password" label="Mật khẩu khởi tạo" type="password" autoComplete="new-password" required value={password} disabled={busy}
+              <Input id="new-head-password" label="Mật khẩu khởi tạo" type="password" autoComplete="new-password" data-lpignore="true" required value={password} disabled={busy}
                 error={fields['account.password']}
                 onChange={event => { setPassword(event.target.value); setFields(c => ({ ...c, 'account.password': undefined })); setError('') }} />
             </div>
-            <Input id="new-head-email" label="Email tài khoản mới (tùy chọn)" type="email" value={email} maxLength={254} disabled={busy}
+            <Input id="new-head-email" label="Email tài khoản mới (tùy chọn)" type="email" autoComplete="off" value={email} maxLength={254} disabled={busy}
               error={fields['account.email']}
               onChange={event => { setEmail(event.target.value); setFields(c => ({ ...c, 'account.email': undefined })); setError('') }} />
           </fieldset>
@@ -195,7 +195,7 @@ export function ChangeRepresentativeModal({ household, onClose, onSaved }: Props
               min={household.moveInDate || undefined} max={todayIsoVietnam()} value={effectiveDate} disabled={busy}
               error={fields.effectiveDate}
               onChange={event => { setEffectiveDate(event.target.value); setFields(c => ({ ...c, effectiveDate: undefined })); setError('') }} />
-            <Input id="change-rep-reason" label="Lý do đổi chủ hộ" required maxLength={500} value={reason} disabled={busy}
+            <Input id="change-rep-reason" label="Lý do đổi chủ hộ" autoComplete="off" required maxLength={500} value={reason} disabled={busy}
               placeholder="Ví dụ: Chuyển quyền chủ hộ, chủ hộ cũ chuyển đi..."
               error={fields.reason}
               onChange={event => { setReason(event.target.value); setFields(c => ({ ...c, reason: undefined })); setError('') }} />

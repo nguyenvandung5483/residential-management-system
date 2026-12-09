@@ -307,12 +307,43 @@ class ReportsAndDashboardIntegrationTest {
                 .isEqualTo(baseline.path("residingHouseholds").asLong() + 1L);
         assertThat(after.path("activeResidents").asLong())
                 .isEqualTo(baseline.path("activeResidents").asLong() + 2L);
+        assertThat(after.path("registrations").path("permanentResidence").asLong())
+                .isEqualTo(baseline.path("registrations").path("permanentResidence").asLong() + 2L);
         assertThat(after.path("registrations").path("temporaryAbsence").asLong())
                 .isEqualTo(baseline.path("registrations").path("temporaryAbsence").asLong() + 1L);
         assertThat(after.path("registrations").path("temporaryResidence").asLong())
                 .isEqualTo(baseline.path("registrations").path("temporaryResidence").asLong());
         assertThat(after.path("events").path("moveIn").asLong())
                 .isEqualTo(baseline.path("events").path("moveIn").asLong() + 1L);
+
+        // Register a new temporary-residence guest on 2087-05-15 -> increments activeResidents & temporaryResidence ONLY, NOT permanentResidence
+        write(admin, post("/api/residence-registrations"), Map.of(
+                "householdId", householdId,
+                "registrationType", "TEMPORARY_RESIDENCE",
+                "startDate", "2087-05-01",
+                "endDate", "2087-06-30",
+                "addressOrDestination", "Khách tạm trú test",
+                "reason", "Đăng ký tạm trú mới",
+                "newResident", Map.of(
+                        "fullName", "Khách Tạm Trú",
+                        "birthDate", "1995-07-12",
+                        "gender", "FEMALE",
+                        "relationship", "Khác",
+                        "identityNumber", nextIdentity())))
+                .andExpect(status().isCreated());
+
+        JsonNode withGuest = mapper.readTree(mvc.perform(get("/api/reports/residency").session(staff)
+                .param("asOfDate", "2087-05-15")
+                .param("fromDate", "2087-05-01")
+                .param("toDate", "2087-05-31"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray());
+        assertThat(withGuest.path("activeResidents").asLong())
+                .isEqualTo(baseline.path("activeResidents").asLong() + 3L);
+        assertThat(withGuest.path("registrations").path("permanentResidence").asLong())
+                .isEqualTo(baseline.path("registrations").path("permanentResidence").asLong() + 2L);
+        assertThat(withGuest.path("registrations").path("temporaryResidence").asLong())
+                .isEqualTo(baseline.path("registrations").path("temporaryResidence").asLong() + 1L);
 
         var residentSession = login(prefix + "UOCC", "secret123");
         mvc.perform(get("/api/reports/residency").session(residentSession)).andExpect(status().isForbidden());

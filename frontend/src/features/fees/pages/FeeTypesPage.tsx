@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from '../../../lib/api'
+import { exportToExcel, fetchAllPages } from '../../../lib/excelExport'
 import { formatDateTime } from '../../../lib/format'
 import { PageHeader } from '../../../components/ui/PageHeader'
+import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
 import { ListPageLayout, DataTableCard, FilterBar, SearchInput, RowActions } from '../../../components/ui/ListPageLayout'
 import { ActionButton, IconButton } from '../../../components/ui/ActionButton'
 import { AppIcon } from '../../../components/ui/AppIcon'
@@ -89,9 +91,29 @@ export function FeeTypesPage() {
     setAttempt(value => value + 1)
   }
 
+  async function exportExcel() {
+    const rows = await fetchAllPages<FeeType>(p => {
+      const query = new URLSearchParams({ q, active, page: String(p), size: '100', sort: 'code,asc' })
+      return api<FeePage>('/fee-types?' + query)
+    })
+    exportToExcel({
+      fileName: 'danh-muc-khoan-phi',
+      sheetName: 'KhoanPhi',
+      columns: [
+        { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
+        { header: 'Mã loại phí', value: r => r.code, width: 16 },
+        { header: 'Tên khoản phí', value: r => r.name, width: 26 },
+        { header: 'Mô tả', value: r => r.description || '—', width: 36 },
+        { header: 'Đơn vị tính', value: () => FEE_UNIT, width: 16 },
+        { header: 'Trạng thái', value: r => (r.active ? 'Đang sử dụng' : 'Ngừng sử dụng'), width: 16 },
+      ],
+      rows,
+    })
+  }
+
   return <ListPageLayout className="fees-list-page">
     <PageHeader title="Danh mục khoản phí" description="Quản lý phí dịch vụ và phí quản lý, tính theo diện tích căn hộ mỗi tháng."
-      actions={<Button onClick={() => { setNotice(''); setEditor({ fee: null }) }}><AppIcon name="plus" />Thêm khoản phí</Button>} />
+      actions={<><ExportExcelButton onExport={exportExcel} /><Button onClick={() => { setNotice(''); setEditor({ fee: null }) }}><AppIcon name="plus" />Thêm khoản phí</Button></>} />
     <DataTableCard title="Danh sách khoản phí" countLabel="loại phí" count={!loading && !error && data ? data.totalElements : undefined}
       toolbar={<FilterBar onSubmit={filter}>
         <div className="ui-filter-fields fees-filter-fields"><SearchInput id="fees-search" label="Tìm khoản phí" value={search} maxLength={120} placeholder="Mã, tên hoặc mô tả khoản phí" onChange={event => setSearch(event.target.value)} />

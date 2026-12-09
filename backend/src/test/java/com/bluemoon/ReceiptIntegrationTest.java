@@ -344,12 +344,14 @@ class ReceiptIntegrationTest {
         Long householdId = h.path("id").asLong();
         Long campaignId = createDonationCampaignForReceipt("DONC");
 
-        // Voluntary donation rejects QR
-        assertThatThrownBy(() -> receiptService.createDonationReceipt(new CreateDonationReceiptCommand(
+        // Voluntary donation supports both QR and CASH
+        ReceiptResponse qrDonation = receiptService.createDonationReceipt(new CreateDonationReceiptCommand(
                 campaignId, householdId, "Quỹ Vì người nghèo", List.of(), 200000L,
-                PaymentMethod.QR, staffId, "VIETQR", null, null)))
-                .isInstanceOf(BusinessException.class)
-                .satisfies(ex -> assertThat(((BusinessException) ex).code()).isEqualTo("INVALID_PAYMENT_METHOD"));
+                PaymentMethod.QR, null, "VIETQR", null, "Ủng hộ qua QR"));
+        assertThat(qrDonation.paymentMethod()).isEqualTo("QR");
+        assertThat(qrDonation.paymentChannel()).isEqualTo("VIETQR");
+        assertThat(qrDonation.confirmedById()).isNull();
+        assertThat(qrDonation.payerUserId()).isNotNull();
 
         // Multiple CASH donations for same (household, campaign) are allowed and produce default item snapshot
         ReceiptResponse first = receiptService.createDonationReceipt(new CreateDonationReceiptCommand(

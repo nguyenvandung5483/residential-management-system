@@ -13,7 +13,9 @@ import { Select } from '../../../components/ui/Select'
 import { StatCard } from '../../../components/ui/StatCard'
 import { Table } from '../../../components/ui/Table'
 import { api, ApiError } from '../../../lib/api'
+import { exportToExcel } from '../../../lib/excelExport'
 import { formatDateTime } from '../../../lib/format'
+import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
 import { RequestDetailsBody } from '../components/OwnRequestDetails'
 import {
   parseRequestPayload,
@@ -176,11 +178,30 @@ export function ResidenceRequestsPage() {
   const totalStats = stats ? Object.values(stats).reduce((sum, n) => sum + n, 0) : null
   const hasFilters = Boolean(status || requestType || q)
 
+  function exportExcel() {
+    exportToExcel({
+      fileName: 'danh-sach-yeu-cau-nhan-khau',
+      sheetName: 'YeuCauNhanKhau',
+      columns: [
+        { header: 'Mã', value: r => `#${r.id}`, width: 10 },
+        { header: 'Căn hộ', value: r => r.apartmentCode || '—', width: 12 },
+        { header: 'Chủ hộ / Người gửi', value: r => r.headName || r.requestedByName || '—', width: 24 },
+        { header: 'Loại yêu cầu', value: r => REQUEST_TYPE_LABELS[r.requestType] || r.requestType, width: 22 },
+        { header: 'Đối tượng', value: r => r.residentName || 'Toàn hộ gia đình', width: 24 },
+        { header: 'Lý do', value: r => r.reason, width: 32 },
+        { header: 'Ngày gửi', value: r => formatDateTime(r.createdAt), width: 20 },
+        { header: 'Trạng thái', value: r => REQUEST_LABELS[r.status] || r.status, width: 16 },
+      ],
+      rows: items,
+    })
+  }
+
   return (
     <ListPageLayout>
       <PageHeader
         title="Yêu cầu nhân khẩu"
         description="Kiểm tra, đối chiếu và xét duyệt đề nghị thay đổi cư trú của hộ gia đình."
+        actions={<ExportExcelButton onExport={exportExcel} />}
       />
       {notice && <p className="profile-success" role="status">{notice}</p>}
 

@@ -12,6 +12,8 @@ import { Table } from '../../components/ui/Table'
 import { Pagination } from '../../components/ui/Pagination'
 import { ConfirmDialog } from '../../components/ui/Modal'
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format'
+import { exportToExcel, fetchAllPages } from '../../lib/excelExport'
+import { ExportExcelButton } from '../../components/ui/ExportExcelButton'
 import '../invoices/invoices.css'
 
 export function UnifiedInvoicesPage() {
@@ -35,8 +37,29 @@ export function UnifiedInvoicesPage() {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [period, status, q, page, attempt])
+  async function exportExcel() {
+    const rows = await fetchAllPages<InvoiceDto>(p =>
+      billingApi.listInvoices({ periodId: period ? Number(period) : undefined, status: status as InvoiceStatus | '', q, page: p, size: 100 }),
+    )
+    exportToExcel({
+      fileName: 'danh-sach-hoa-don',
+      sheetName: 'HoaDon',
+      columns: [
+        { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
+        { header: 'Mã hóa đơn / CK', value: r => r.paymentCode, width: 22 },
+        { header: 'Căn hộ', value: r => r.apartmentCode, width: 12 },
+        { header: 'Chủ hộ', value: r => r.recipientName, width: 24 },
+        { header: 'Đợt thu', value: r => r.feePeriodName, width: 22 },
+        { header: 'Tổng tiền (VND)', value: r => r.totalAmount, width: 16 },
+        { header: 'Đã thanh toán (VND)', value: r => r.paidAmount, width: 18 },
+        { header: 'Hạn thanh toán', value: r => formatDate(r.dueDate), width: 16 },
+        { header: 'Trạng thái', value: r => statusLabel(r.status), width: 18 },
+      ],
+      rows,
+    })
+  }
   return <ListPageLayout>
-    <PageHeader title="Hóa đơn" description="Tra cứu hóa đơn theo đợt thu, xem chi tiết và theo dõi thanh toán chuyển khoản." actions={<Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>Làm mới</Button>} />
+    <PageHeader title="Hóa đơn" description="Tra cứu hóa đơn theo đợt thu, xem chi tiết và theo dõi thanh toán chuyển khoản." actions={<><ExportExcelButton onExport={exportExcel} /><Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>Làm mới</Button></>} />
     <p className="ui-hint">Hóa đơn được phát hành khi bắt đầu đợt thu phí. Mở chi tiết để xem khoản phí, thanh toán QR hoặc gửi email nhắc thanh toán.</p>
     <DataTableCard title="Danh sách hóa đơn" count={!loading && !error ? data?.totalElements : undefined} countLabel="hóa đơn" toolbar={
       <FilterBar onSubmit={event => { event.preventDefault(); filter({ q: search.trim() }) }}>

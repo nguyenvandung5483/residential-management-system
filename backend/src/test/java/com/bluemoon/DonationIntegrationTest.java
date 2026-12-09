@@ -394,4 +394,48 @@ class DonationIntegrationTest {
         mvc.perform(get("/api/receipts/" + recBId).session(residentA))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void supportsQrGenerationMockSettleAndAdminQrDonation() throws Exception {
+        var hA = intakeHousehold("QRA");
+        var hB = intakeHousehold("QRB");
+        long hAId = hA.path("id").asLong();
+        long hBId = hB.path("id").asLong();
+        LocalDate today = LocalDate.now(VN_ZONE);
+
+        var openCampaign = createCampaign(admin, null, prefix + " Quỹ QR", today, today.plusDays(10));
+        long campaignId = openCampaign.path("id").asLong();
+        var residentA = login(prefix + "QRA", "secret123");
+
+        mvc.perform(get("/api/donation-campaigns/" + campaignId + "/qr").session(residentA)
+                .param("amount", "150000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.campaignId").value(String.valueOf(campaignId)))
+                .andExpect(jsonPath("$.householdId").value(String.valueOf(hAId)))
+                .andExpect(jsonPath("$.amount").value(150000))
+                .andExpect(jsonPath("$.mockEnabled").value(true));
+
+        mvc.perform(get("/api/donation-campaigns/" + campaignId + "/qr").session(residentA)
+                .param("householdId", String.valueOf(hBId))
+                .param("amount", "150000"))
+                .andExpect(status().isForbidden());
+
+        write(residentA, post("/api/donation-campaigns/" + campaignId + "/qr-mock-settle"), Map.of(
+                "amount", 150000L,
+                "note", "Cư dân chuyển khoản QR"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.receiptType").value("DONATION"))
+                .andExpect(jsonPath("$.paymentMethod").value("QR"))
+                .andExpect(jsonPath("$.amount").value(150000));
+
+        write(staff, post("/api/donation-campaigns/" + campaignId + "/donations"), Map.of(
+                "householdId", hBId,
+                "amount", 300000L,
+                "paymentMethod", "QR",
+                "note", "Nhân viên xác nhận chuyển khoản QR"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.receiptType").value("DONATION"))
+                .andExpect(jsonPath("$.paymentMethod").value("QR"))
+                .andExpect(jsonPath("$.amount").value(300000));
+    }
 }

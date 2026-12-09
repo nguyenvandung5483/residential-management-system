@@ -5,8 +5,10 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../../lib/api'
+import { exportToExcel, fetchAllPages } from '../../../lib/excelExport'
 import { formatDate } from '../../../lib/format'
 import { Button } from '../../../components/ui/Button'
+import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
 import { Badge } from '../../../components/ui/Badge'
 import { Table } from '../../../components/ui/Table'
 import { Pagination } from '../../../components/ui/Pagination'
@@ -113,9 +115,32 @@ export function HouseholdsPage() {
     if (createForApartmentId) updateQuery({ createForApartmentId: '' })
   }
 
+  async function exportExcel() {
+    const rows = await fetchAllPages<HouseholdPage['items'][number]>(p => {
+      const query = new URLSearchParams({ q, page: String(p), size: '100', sort })
+      if (active) query.set('active', active)
+      return api<HouseholdPage>('/households?' + query)
+    })
+    exportToExcel({
+      fileName: 'danh-sach-ho-gia-dinh',
+      sheetName: 'HoGiaDinh',
+      columns: [
+        { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
+        { header: 'Căn hộ', value: r => r.apartment.code, width: 14 },
+        { header: 'Chủ hộ', value: r => r.representative?.fullName || 'Chưa ghi nhận chủ hộ', width: 26 },
+        { header: 'Số điện thoại', value: r => r.representative?.phone || '—', width: 16 },
+        { header: 'Số nhân khẩu', value: r => r.memberCount, width: 14 },
+        { header: 'Ngày chuyển vào', value: r => formatDate(r.moveInDate), width: 16 },
+        { header: 'Ngày chuyển đi', value: r => (r.moveOutDate ? formatDate(r.moveOutDate) : '—'), width: 16 },
+        { header: 'Trạng thái cư trú', value: r => (r.active ? 'Đang cư trú' : 'Đã chuyển đi'), width: 18 },
+      ],
+      rows,
+    })
+  }
+
   return <ListPageLayout className="households-list-page">
     <PageHeader title="Hộ gia đình" description="Tra cứu chủ hộ, thành viên và lịch sử cư trú."
-      actions={canManage && <Button onClick={() => { setCreating(true) }}><AppIcon name="house" />Tiếp nhận hộ gia đình</Button>} />
+      actions={canManage && <><ExportExcelButton onExport={exportExcel} /><Button onClick={() => { setCreating(true) }}><AppIcon name="house" />Tiếp nhận hộ gia đình</Button></>} />
     <StatCardGroup className="household-statistics" label="Thống kê hộ gia đình">
       <StatCard label="Tổng số hộ gia đình" value={statistics ? statistics.total.toLocaleString('vi-VN') : '—'} icon={<AppIcon name="people" />} />
       <StatCard label="Đang cư trú" value={statistics ? statistics.active.toLocaleString('vi-VN') : '—'} tone="success" icon={<AppIcon name="building" />} />

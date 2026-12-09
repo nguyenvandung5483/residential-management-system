@@ -1,7 +1,18 @@
 package com.bluemoon.modules.billing.service;
 
+import com.bluemoon.modules.donation.entity.CampaignStatus;
+import com.bluemoon.modules.donation.repository.DonationCampaignRepository;
+import com.bluemoon.modules.household.repository.HouseholdRepository;
+import com.bluemoon.modules.receipt.dto.CreateDonationReceiptCommand;
+import com.bluemoon.modules.receipt.dto.ReceiptItemSnapshot;
+import com.bluemoon.modules.receipt.entity.PaymentMethod;
+import com.bluemoon.modules.receipt.repository.ReceiptRepository;
+import com.bluemoon.modules.receipt.service.ReceiptService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -44,6 +55,14 @@ public class SePayPollingService {
     private String sepayApiToken;
     @org.springframework.beans.factory.annotation.Autowired
     private com.bluemoon.config.IntegrationSettings settings;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DonationCampaignRepository donationCampaigns;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private HouseholdRepository households;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ReceiptRepository receiptRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ReceiptService receiptService;
 
     public SePayPollingService(BillingService billingService,
                                EmailNotificationService emailNotificationService,
@@ -87,6 +106,7 @@ public class SePayPollingService {
                 String txId = "SEPAY-" + tx.path("id").asText();
                 String content = tx.path("transaction_content").asText("");
                 if (content.toUpperCase().contains("UNG HO") && processedDonations.add(txId)) {
+                    recordSePayDonationReceipt(txId, content, amountIn);
                     emailNotificationService.sendDonationReceivedEmail(txId, content, amountIn);
                     continue;
                 }
@@ -147,5 +167,58 @@ public class SePayPollingService {
             log.debug("SePay fetch donations error: {}", ex.getMessage());
         }
         return result;
+    }
+
+    private void recordSePayDonationReceipt(String txId, String content, BigDecimal amountIn) {
+        if (donationCampaigns == null || households == null || receiptRepository == null || receiptService == null) {
+            return;
+        }
+        try {
+            if (receiptRepository.existsByPaymentChannelAndSourceTransactionId("SEPAY_QR", txId)) {
+                return;
+            }
+            Matcher matcher = Pattern.compile("UNG\\s*HO\\s*(\\d+)\\s+([A-Za-z0-9-]+)", Pattern.CASE_INSENSITIVE)
+                    .matcher(content);
+            if (!matcher.find()) {
+                return;
+            }
+            long campaignId = Long.parseLong(matcher.group(1));
+            String apartmentCode = matcher.group(2).trim();
+            var campaignOpt = donationCampaigns.findById(campaignId);
+            if (campaignOpt.isEmpty()) {
+                return;
+            }
+            var campaign = campaignOpt.get();
+            LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+            if (campaign.getStatus() != CampaignStatus.OPEN
+                    || today.isBefore(campaign.getStartsOn())
+                    || today.isAfter(campaign.getEndsOn())) {
+                return;
+            }
+            var householdOpt = households.findActiveByApartmentCodeIgnoreCase(apartmentCode);
+            if (householdOpt.isEmpty()) {
+                return;
+            }
+            long amountVnd = amountIn.setScale(0, RoundingMode.DOWN).longValue();
+            if (amountVnd <= 0) {
+                return;
+            }
+            String title = campaign.getName();
+            receiptService.createDonationReceipt(
+                    new CreateDonationReceiptCommand(
+                            campaign.getId(),
+                            householdOpt.get().getId(),
+                            title,
+                            List.of(new ReceiptItemSnapshot(title, "VND", "1 lần", null, amountVnd)),
+                            amountVnd,
+                            PaymentMethod.QR,
+                            null,
+                            "SEPAY_QR",
+                            null,
+                            "Chuyển khoản QR tự động (" + txId + ")"),
+                    txId);
+        } catch (Exception ex) {
+            log.debug("Could not auto-record SePay donation receipt for {}: {}", txId, ex.getMessage());
+        }
     }
 }

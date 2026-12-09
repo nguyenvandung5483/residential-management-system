@@ -4,8 +4,10 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from '../../../lib/api'
+import { exportToExcel, fetchAllPages } from '../../../lib/excelExport'
 import { formatArea, formatDate } from '../../../lib/format'
 import { Button } from '../../../components/ui/Button'
+import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
 import { Input } from '../../../components/ui/Input'
 import { Badge } from '../../../components/ui/Badge'
 import { Table } from '../../../components/ui/Table'
@@ -91,10 +93,32 @@ export function ApartmentsPage() {
     setEditor(null)
     setAttempt(value => value + 1)
   }
+  async function exportExcel() {
+    const rows = await fetchAllPages<Apartment>(p => {
+      const query = new URLSearchParams({ q, occupancy, page: String(p), size: '100', sort })
+      if (floor) query.set('floor', floor)
+      return api<ApartmentPage>('/apartments?' + query)
+    })
+    exportToExcel({
+      fileName: 'danh-sach-can-ho',
+      sheetName: 'CanHo',
+      columns: [
+        { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
+        { header: 'Mã căn hộ', value: r => r.code, width: 16 },
+        { header: 'Tầng', value: r => r.floor, width: 10 },
+        { header: 'Diện tích (m²)', value: r => r.area, width: 16 },
+        { header: 'Tình trạng cư trú', value: r => (r.occupied && r.household ? 'Đang có hộ cư trú' : 'Còn trống'), width: 22 },
+        { header: 'Chủ hộ đang cư trú', value: r => r.household?.representative?.fullName || '—', width: 26 },
+        { header: 'Số nhân khẩu', value: r => r.household?.memberCount ?? 0, width: 14 },
+        { header: 'Ngày chuyển vào', value: r => formatDate(r.household?.moveInDate), width: 16 },
+      ],
+      rows,
+    })
+  }
   return <ListPageLayout className="apartment-list-page">
     <PageHeader title={isResident ? 'Căn hộ của tôi' : 'Căn hộ'}
       description={isResident ? 'Xem thông tin căn hộ của hộ gia đình đang cư trú.' : 'Quản lý mã căn hộ, tầng, diện tích và tình trạng cư trú.'}
-      actions={canManage && <Button onClick={() => { setNotice(''); setEditor({ apartment: null }) }}><AppIcon name="plus" />Thêm căn hộ</Button>} />
+      actions={canManage && <><ExportExcelButton onExport={exportExcel} /><Button onClick={() => { setNotice(''); setEditor({ apartment: null }) }}><AppIcon name="plus" />Thêm căn hộ</Button></>} />
     {canManage && <StatCardGroup className="apartment-statistics" label="Thống kê toàn bộ căn hộ">
       {([{ key: 'total', label: 'Tổng căn hộ', icon: 'building', tone: 'primary' }, { key: 'occupied', label: 'Đang có hộ cư trú', icon: 'people', tone: 'success' }, { key: 'vacant', label: 'Căn hộ trống', icon: 'vacant', tone: 'neutral' }] as const).map(item =>
         <StatCard key={item.key} label={item.label} icon={<AppIcon name={item.icon} />} tone={item.tone}

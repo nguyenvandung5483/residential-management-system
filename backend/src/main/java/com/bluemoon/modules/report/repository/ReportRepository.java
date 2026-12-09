@@ -328,9 +328,35 @@ public class ReportRepository {
     }
 
     private ResidencyReportResponse.RegistrationsSummary registrationsSummary(LocalDate asOfDate) {
+        long perm = countQuery("""
+                SELECT COUNT(DISTINCT r.id)
+                FROM residents r
+                JOIN households h ON h.id = r.household_id
+                WHERE r.active = TRUE
+                  AND h.move_out_date IS NULL
+                  AND (
+                    EXISTS (
+                      SELECT 1
+                      FROM residence_registrations pr
+                      WHERE pr.resident_id = r.id
+                        AND pr.registration_type = 'PERMANENT_RESIDENCE'
+                        AND pr.status = 'ACTIVE'
+                        AND pr.start_date <= ?
+                        AND (pr.end_date IS NULL OR pr.end_date >= ?)
+                    )
+                    OR NOT EXISTS (
+                      SELECT 1
+                      FROM residence_registrations tr
+                      WHERE tr.resident_id = r.id
+                        AND tr.registration_type = 'TEMPORARY_RESIDENCE'
+                        AND tr.status = 'ACTIVE'
+                        AND tr.start_date <= ?
+                        AND (tr.end_date IS NULL OR tr.end_date >= ?)
+                    )
+                  )
+                """, asOfDate, asOfDate, asOfDate, asOfDate);
         var row = jdbc.queryForMap("""
-                SELECT COALESCE(SUM(CASE WHEN rr.registration_type = 'PERMANENT_RESIDENCE' THEN 1 ELSE 0 END), 0) AS permanent_count,
-                       COALESCE(SUM(CASE WHEN rr.registration_type = 'TEMPORARY_RESIDENCE' THEN 1 ELSE 0 END), 0) AS temp_res_count,
+                SELECT COALESCE(SUM(CASE WHEN rr.registration_type = 'TEMPORARY_RESIDENCE' THEN 1 ELSE 0 END), 0) AS temp_res_count,
                        COALESCE(SUM(CASE WHEN rr.registration_type = 'TEMPORARY_ABSENCE' THEN 1 ELSE 0 END), 0) AS temp_abs_count
                 FROM residence_registrations rr
                 JOIN residents r ON r.id = rr.resident_id
@@ -341,7 +367,6 @@ public class ReportRepository {
                   AND rr.start_date <= ?
                   AND (rr.end_date IS NULL OR rr.end_date >= ?)
                 """, asOfDate, asOfDate);
-        long perm = asCount(row.get("permanent_count"));
         long tempRes = asCount(row.get("temp_res_count"));
         long tempAbs = asCount(row.get("temp_abs_count"));
         return new ResidencyReportResponse.RegistrationsSummary(perm, tempRes, tempAbs, perm + tempRes + tempAbs);

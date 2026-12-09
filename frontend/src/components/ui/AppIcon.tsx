@@ -2,7 +2,7 @@ import { ChartPie, FolderUsers, MapPinned, SlidersHorizontal, ReceiptText, UserR
   Trash2, CircleCheck, CircleX, History, Search, ListFilter, FilterX, RefreshCw, LogOut, Settings, CalendarDays, CalendarCheck, CalendarCog, CircleMinus,
   QrCode, Banknote, Receipt, Building2, Plus, Ellipsis, ArrowLeft, X, LayoutDashboard, House,
   UsersRound, ClipboardList, ContactRound, UserRound, Wallet, HandHeart, ChartNoAxesColumn, Newspaper, ListTree, GitCompareArrows,
-  ArrowRight, DoorOpen, ChevronDown, ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Menu, Check, EyeOff, Save, CirclePause, CirclePlay, Printer, Flag, FileCheck, FileClock, Clock, CircleAlert } from 'lucide-react'
+  ArrowRight, DoorOpen, ChevronDown, ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Menu, Check, EyeOff, Save, CirclePause, CirclePlay, Printer, Flag, FileCheck, FileClock, Clock, CircleAlert, Download } from 'lucide-react'
 import type { LucideProps } from 'lucide-react'
 import './icons.css'
 
@@ -24,7 +24,7 @@ const icons = {
   check: Check, passwordShow: Eye, passwordHide: EyeOff, save: Save,
   pause: CirclePause, play: CirclePlay,
   calendar: CalendarDays, calendarCheck: CalendarCheck, calendarCog: CalendarCog, minusCircle: CircleMinus, print: Printer,
-  flag: Flag, fileCheck: FileCheck, fileClock: FileClock, clock: Clock, alert: CircleAlert,
+  flag: Flag, fileCheck: FileCheck, fileClock: FileClock, clock: Clock, alert: CircleAlert, download: Download,
 } as const
 export type IconName = keyof typeof icons
 

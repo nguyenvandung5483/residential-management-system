@@ -6,3 +6,8 @@
   .donation-campaign-dates { grid-template-columns: minmax(0, 1fr); }
   .donation-campaign-editor .ui-modal-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); }
 }
+.donation-qr-box { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--color-border, #e2e8f0); border-radius: 12px; background: #f8fafc; justify-items: center; }
+.donation-qr-box img { width: 200px; height: 200px; object-fit: contain; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px; }
+.donation-qr-details { width: 100%; display: grid; gap: 6px; font-size: 13px; color: #1e293b; }
+.donation-qr-details div { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.donation-qr-code-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

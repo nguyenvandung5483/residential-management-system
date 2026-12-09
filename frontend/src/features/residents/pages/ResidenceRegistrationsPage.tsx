@@ -12,7 +12,9 @@ import { Pagination } from '../../../components/ui/Pagination'
 import { Select } from '../../../components/ui/Select'
 import { Table } from '../../../components/ui/Table'
 import { api, ApiError } from '../../../lib/api'
+import { exportToExcel, fetchAllPages } from '../../../lib/excelExport'
 import { formatDate, formatDateTime, maskIdentityNumber } from '../../../lib/format'
+import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
 import type { HouseholdPage } from '../../households/types'
 import {
   EFFECTIVE_STATE_LABELS,
@@ -96,15 +98,50 @@ export function ResidenceRegistrationsPage() {
 
   const hasFilters = Boolean(q || registrationType || effectiveState || (asOfDate && asOfDate !== today))
 
+  async function exportExcel() {
+    const rows = await fetchAllPages<ResidenceRegistration>(p => {
+      const searchParams = new URLSearchParams({
+        q,
+        registrationType,
+        effectiveState,
+        asOfDate,
+        page: String(p),
+        size: '100',
+        sort: 'createdAt,desc',
+      })
+      return api<ResidenceRegistrationPage>(`/residence-registrations?${searchParams}`)
+    })
+    exportToExcel({
+      fileName: 'danh-sach-dang-ky-cu-tru',
+      sheetName: 'DangKyCuTru',
+      columns: [
+        { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
+        { header: 'Nhân khẩu', value: r => r.residentName, width: 24 },
+        { header: 'Số CCCD', value: r => maskIdentityNumber(r.residentIdentityNumber), width: 16 },
+        { header: 'Căn hộ', value: r => r.apartmentCode, width: 12 },
+        { header: 'Loại đăng ký', value: r => REGISTRATION_TYPE_LABELS[r.registrationType], width: 16 },
+        { header: 'Từ ngày', value: r => formatDate(r.startDate), width: 14 },
+        { header: 'Đến ngày', value: r => (r.endDate ? formatDate(r.endDate) : 'Không xác định'), width: 18 },
+        { header: 'Tình trạng', value: r => EFFECTIVE_STATE_LABELS[r.effectiveState], width: 16 },
+        { header: 'Địa chỉ / Nơi đến', value: r => r.addressOrDestination || '—', width: 26 },
+        { header: 'Lý do', value: r => r.reason, width: 28 },
+      ],
+      rows,
+    })
+  }
+
   return (
     <ListPageLayout>
       <PageHeader
         title="Đăng ký cư trú"
         description="Quản lý hồ sơ thường trú, tạm trú và khai báo tạm vắng toàn khu chung cư."
         actions={
-          <Button onClick={() => { setNotice(''); setCreateOpen(true) }}>
-            <AppIcon name="plus" />Tạo đăng ký cư trú
-          </Button>
+          <>
+            <ExportExcelButton onExport={exportExcel} />
+            <Button onClick={() => { setNotice(''); setCreateOpen(true) }}>
+              <AppIcon name="plus" />Tạo đăng ký cư trú
+            </Button>
+          </>
         }
       />
       {notice && <p className="profile-success" role="status">{notice}</p>}
