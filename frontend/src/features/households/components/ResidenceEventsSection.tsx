@@ -1,4 +1,5 @@
-import { ActionButton } from '../../../components/ui/ActionButton'
+import { ActionButton, IconButton } from '../../../components/ui/ActionButton'
+import { AppIcon } from '../../../components/ui/AppIcon'
 import { useEffect, useState } from 'react'
 import { api } from '../../../lib/api'
 import { formatDate, formatDateTime } from '../../../lib/format'
@@ -140,6 +141,7 @@ type ListProps = {
   emptyDescription?: string
   showResident?: boolean
   showApartment?: boolean
+  compact?: boolean
 }
 
 export function ResidenceEventsList({
@@ -151,6 +153,7 @@ export function ResidenceEventsList({
   emptyDescription = 'Các biến động chuyển đến, cập nhật, đổi chủ hộ hoặc chuyển đi sẽ được ghi nhận tại đây.',
   showResident = true,
   showApartment = false,
+  compact = false,
 }: ListProps) {
   const [selected, setSelected] = useState<ResidenceEvent | null>(null)
 
@@ -167,14 +170,14 @@ export function ResidenceEventsList({
         columns={[
           {
             key: 'effectiveDate',
-            title: 'Thời điểm hiệu lực',
+            title: compact ? 'Thời gian' : 'Thời điểm hiệu lực',
             render: row => row.effectiveAt ? formatDateTime(row.effectiveAt) : <>{formatDate(row.effectiveDate)}<div className="ui-hint">Chưa xác định giờ</div></>,
           },
-          {
+          ...(!compact ? [{
             key: 'eventType',
             title: 'Loại biến động',
-            render: row => <Badge tone={EVENT_TYPE_TONES[row.eventType]}>{EVENT_TYPE_LABELS[row.eventType]}</Badge>,
-          },
+            render: (row: ResidenceEvent) => <Badge tone={EVENT_TYPE_TONES[row.eventType]}>{EVENT_TYPE_LABELS[row.eventType]}</Badge>,
+          }] : []),
           ...(showResident
             ? [{
                 key: 'residentName',
@@ -189,25 +192,31 @@ export function ResidenceEventsList({
                 render: (row: ResidenceEvent) => row.apartmentCode || '—',
               }]
             : []),
+          ...(compact ? [{
+            key: 'eventType', title: 'Loại biến động',
+            render: (row: ResidenceEvent) => <Badge tone={EVENT_TYPE_TONES[row.eventType]}><AppIcon name={row.eventType === 'MOVE_IN' ? 'addMember' : row.eventType === 'MOVE_OUT' ? 'moveOut' : 'history'} />{EVENT_TYPE_LABELS[row.eventType]}</Badge>,
+          }] : []),
           {
             key: 'reason',
-            title: 'Lý do',
+            title: compact ? 'Chi tiết' : 'Lý do',
             render: row => <span className="event-reason-cell">{row.reason}</span>,
           },
-          {
+          ...(!compact ? [{
             key: 'recordedByName',
             title: 'Người ghi nhận',
-            render: row => (
+            render: (row: ResidenceEvent) => (
               <div className="event-recorder-cell">
                 <span>{row.recordedByName}</span>
                 <small>{formatDateTime(row.recordedAt)}</small>
               </div>
             ),
-          },
+          }] : []),
           {
             key: 'snapshot',
-            title: 'Chi tiết',
-            render: row => (row.beforeSnapshot || row.afterSnapshot) ? (
+            title: compact ? '' : 'Chi tiết',
+            render: row => compact ? (
+              <IconButton action="view" label="Xem chi tiết biến động" tooltipLabel="Xem chi tiết biến động" onClick={() => setSelected(row)} />
+            ) : (row.beforeSnapshot || row.afterSnapshot) ? (
               <ActionButton action="view" variant="secondary" onClick={() => setSelected(row)}>Xem đối chiếu</ActionButton>
             ) : '—',
           },

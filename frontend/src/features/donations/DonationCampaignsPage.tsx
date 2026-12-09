@@ -1,18 +1,18 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { ActionButton } from '../../components/ui/ActionButton'
 import { AppIcon } from '../../components/ui/AppIcon'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
-import { DataTableCard, FilterBar, ListPageLayout, RowActions, SearchInput, StatCardGroup } from '../../components/ui/ListPageLayout'
+import { DataTableCard, FilterBar, ListPageLayout, RowActions, SearchInput } from '../../components/ui/ListPageLayout'
 import { ConfirmDialog, Modal } from '../../components/ui/Modal'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { PageState } from '../../components/ui/PageState'
 import { Pagination } from '../../components/ui/Pagination'
 import { Select } from '../../components/ui/Select'
-import { StatCard } from '../../components/ui/StatCard'
+
 import { Table } from '../../components/ui/Table'
 import { Toast } from '../../components/ui/Toast'
 import { api } from '../../lib/api'
@@ -48,11 +48,6 @@ type HouseholdOption = {
   representative: { fullName: string } | null
 }
 
-type DonationStatistics = {
-  totalAmount: number
-  householdCount: number
-  receiptCount: number
-}
 
 function todayLocalIso(): string {
   const d = new Date()
@@ -71,6 +66,9 @@ export function DonationCampaignsPage() {
   const [queryInput, setQueryInput] = useState(q)
   const [data, setData] = useState<CampaignPage | null>(null)
   const [households, setHouseholds] = useState<HouseholdOption[]>([])
+  const [householdsLoading, setHouseholdsLoading] = useState(false)
+  const [householdsError, setHouseholdsError] = useState('')
+  const [householdsAttempt, setHouseholdsAttempt] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -93,13 +91,6 @@ export function DonationCampaignsPage() {
   const [closeTarget, setCloseTarget] = useState<Campaign | null>(null)
   const [closing, setClosing] = useState(false)
 
-  const [statsModal, setStatsModal] = useState<{
-    campaign: Campaign
-    stats: DonationStatistics | null
-    donations: Receipt[]
-    loading: boolean
-    error: string
-  } | null>(null)
 
   const [createdReceipt, setCreatedReceipt] = useState<{ id: string; code: string; amount: number } | null>(null)
   const [detailReceiptId, setDetailReceiptId] = useState<string | null>(null)
@@ -133,17 +124,29 @@ export function DonationCampaignsPage() {
   }, [q, statusFilter, page, attempt])
 
   useEffect(() => {
-    if (!manage) return
+    if (!manage || !donateTarget) return
     const controller = new AbortController()
-    api<{ items: HouseholdOption[] }>('/households?active=true&page=0&size=200&sort=moveInDate,desc', {
-      signal: controller.signal,
-    })
-      .then(result => {
-        if (!controller.signal.aborted) setHouseholds(result.items)
+    setHouseholdsLoading(true)
+    setHouseholdsError('')
+    setHouseholds([])
+    async function loadHouseholds() {
+      const items: HouseholdOption[] = []
+      let totalPages = 1
+      for (let householdPage = 0; householdPage < totalPages; householdPage++) {
+        const result = await api<{ items: HouseholdOption[]; totalPages: number }>(`/households?active=true&page=${householdPage}&size=100&sort=moveInDate,desc`, { signal: controller.signal })
+        if (controller.signal.aborted) return
+        items.push(...result.items)
+        totalPages = result.totalPages
+      }
+      setHouseholds(items)
+    }
+    void loadHouseholds()
+      .catch(cause => {
+        if (!controller.signal.aborted) setHouseholdsError(cause instanceof Error ? cause.message : 'Không tải được danh sách hộ gia đình.')
       })
-      .catch(() => {})
+      .finally(() => { if (!controller.signal.aborted) setHouseholdsLoading(false) })
     return () => controller.abort()
-  }, [manage])
+  }, [manage, donateTarget, householdsAttempt])
 
   useEffect(() => {
     if (manage) return
@@ -231,6 +234,9 @@ export function DonationCampaignsPage() {
 
   function openDonate(campaign: Campaign) {
     setDonateError('')
+    setHouseholdsLoading(true)
+    setHouseholdsError('')
+    setHouseholds([])
     setDonateTarget(campaign)
     setDonateForm({ householdId: '', amount: '', note: '' })
   }
@@ -238,6 +244,10 @@ export function DonationCampaignsPage() {
   async function submitDonation(event: FormEvent) {
     event.preventDefault()
     if (!donateTarget) return
+    if (householdsLoading || householdsError || !households.some(h => h.id === donateForm.householdId)) {
+      setDonateError('Vui lòng chọn hộ gia đình đang cư trú từ danh sách đã tải.')
+      return
+    }
     const amountNum = Number(donateForm.amount)
     if (!donateForm.householdId) {
       setDonateError('Vui lòng chọn hộ gia đình đóng góp.')
@@ -290,31 +300,8 @@ export function DonationCampaignsPage() {
     }
   }
 
-  async function openStats(campaign: Campaign) {
-    setStatsModal({ campaign, stats: null, donations: [], loading: true, error: '' })
-    try {
-      const [stats, pageResult] = await Promise.all([
-        api<DonationStatistics>(`/donation-campaigns/${campaign.id}/statistics`),
-        api<ReceiptPage>(`/donation-campaigns/${campaign.id}/donations?page=0&size=50`),
-      ])
-      setStatsModal({
-        campaign,
-        stats,
-        donations: pageResult.items,
-        loading: false,
-        error: '',
-      })
-    } catch (cause) {
-      setStatsModal({
-        campaign,
-        stats: null,
-        donations: [],
-        loading: false,
-        error: cause instanceof Error ? cause.message : 'Không tải được thống kê thực thu.',
-      })
-    }
-  }
-
+  const [sending,setSending]=useState<number|null>(null)
+ async function notify(c:Campaign){if(sending!==null)return;setSending(c.id);try{const csrf=await api<{headerName:string;token:string}>('/auth/csrf');const result=await api<{emailsQueued:number}>(`/donation-campaigns/${c.id}/notify`,{method:'POST',headers:{[csrf.headerName]:csrf.token}});setNotice(result.emailsQueued?`Đã yêu cầu gửi ${result.emailsQueued} email. Xem kết quả trong lịch sử email.`:'Không có cư dân đang hoạt động có địa chỉ email.')}catch(e){setNotice(e instanceof Error?e.message:'Không gửi được thông báo.')}finally{setSending(null)}}
   const hasFilters = Boolean(q || (manage && statusFilter))
 
   return (
@@ -440,11 +427,12 @@ export function DonationCampaignsPage() {
                       title: 'Thao tác',
                       render: (c: Campaign) => (
                         <RowActions>
-                          <ActionButton action="view" onClick={() => void openStats(c)}>
-                            Thực thu
-                          </ActionButton>
+                          <Link className="ui-button ui-action-button ui-action--primary" to={`/receipts?${new URLSearchParams({ receiptType: 'DONATION', donationCampaignId: String(c.id), campaignName: c.name })}`}>
+                            <AppIcon name="eye" /> Danh sách ủng hộ
+                          </Link>
                           {c.status === 'OPEN' && (
                             <>
+                              <Button variant="secondary" disabled={sending !== null} onClick={() => void notify(c)}>{sending === c.id ? 'Đang gửi…' : 'Gửi thông báo Gmail'}</Button>
                               <ActionButton action="cash" onClick={() => openDonate(c)}>
                                 Ghi nhận tiền mặt
                               </ActionButton>
@@ -613,13 +601,16 @@ export function DonationCampaignsPage() {
             {donateTarget?.name} · Đóng góp tự nguyện, không tạo công nợ hay hóa đơn.
           </p>
           {donateError && <p className="field-error" role="alert">{donateError}</p>}
+          {householdsError && <div role="alert"><p className="field-error">{householdsError}</p><Button variant="secondary" onClick={() => setHouseholdsAttempt(n => n + 1)}>Tải lại danh sách hộ gia đình</Button></div>}
+          {!householdsLoading && !householdsError && !households.length && <p className="ui-hint">Chưa có hộ gia đình đang cư trú để ghi nhận đóng góp.</p>}
           <Select
             label="Hộ gia đình đang cư trú"
             required
+            disabled={householdsLoading || Boolean(householdsError) || !households.length || donating}
             value={donateForm.householdId}
             onChange={e => setDonateForm({ ...donateForm, householdId: e.target.value })}
           >
-            <option value="">Chọn hộ gia đình</option>
+            <option value="">{householdsLoading ? 'Đang tải hộ gia đình…' : 'Chọn hộ gia đình'}</option>
             {households.map(h => (
               <option key={h.id} value={h.id}>
                 {h.apartment.code} · {h.representative?.fullName || 'Chưa có chủ hộ'}
@@ -645,7 +636,7 @@ export function DonationCampaignsPage() {
             <Button type="button" variant="secondary" disabled={donating} onClick={() => setDonateTarget(null)}>
               Hủy
             </Button>
-            <Button type="submit" disabled={donating}>
+            <Button type="submit" disabled={donating || householdsLoading || Boolean(householdsError) || !households.length}>
               {donating ? 'Đang ghi nhận…' : 'Xác nhận đã nhận tiền mặt'}
             </Button>
           </div>
@@ -692,93 +683,6 @@ export function DonationCampaignsPage() {
         )}
       </Modal>
 
-      <Modal
-        open={Boolean(statsModal)}
-        title={statsModal ? `Thực thu · ${statsModal.campaign.name}` : 'Thực thu'}
-        onClose={() => setStatsModal(null)}
-      >
-        {statsModal?.loading ? (
-          <PageState kind="loading" title="Đang tải thống kê thực thu…" />
-        ) : statsModal?.error ? (
-          <PageState
-            kind="error"
-            title="Không tải được thống kê"
-            description={statsModal.error}
-            onRetry={() => void openStats(statsModal.campaign)}
-          />
-        ) : statsModal?.stats && (
-          <div className="ui-modal-form">
-            <StatCardGroup label="Thống kê thực thu">
-              <StatCard
-                label="Tổng tiền thực thu"
-                value={formatMoney(statsModal.stats.totalAmount)}
-                icon={<AppIcon name="wallet" />}
-                tone="success"
-              />
-              <StatCard
-                label="Số hộ tham gia"
-                value={statsModal.stats.householdCount.toLocaleString('vi-VN')}
-                icon={<AppIcon name="house" />}
-                tone="primary"
-              />
-              <StatCard
-                label="Số lượt đóng góp"
-                value={statsModal.stats.receiptCount.toLocaleString('vi-VN')}
-                icon={<AppIcon name="invoice" />}
-                tone="neutral"
-              />
-            </StatCardGroup>
-
-            {statsModal.donations.length === 0 ? (
-              <PageState
-                kind="empty"
-                title="Chưa có khoản đóng góp nào"
-                description="Thống kê được tổng hợp trực tiếp từ các phiếu thu DONATION hợp lệ."
-              />
-            ) : (
-              <Table
-                caption="Danh sách khoản đóng góp đã ghi nhận"
-                rows={statsModal.donations}
-                rowKey={r => r.id}
-                columns={[
-                  { key: 'receiptCode', title: 'Mã phiếu', render: r => <strong>{r.receiptCode}</strong> },
-                  {
-                    key: 'household',
-                    title: 'Căn hộ / Người nộp',
-                    render: r => (
-                      <>
-                        <strong>{r.apartmentCode}</strong>
-                        <div className="muted">{r.payerName}</div>
-                      </>
-                    ),
-                  },
-                  { key: 'paidAt', title: 'Thời điểm thu', render: r => formatDateTime(r.paidAt) },
-                  {
-                    key: 'amount',
-                    title: 'Số tiền',
-                    render: r => <span className="receipt-amount-cell">{formatMoney(r.amount)}</span>,
-                  },
-                  {
-                    key: 'actions',
-                    title: 'Chứng từ',
-                    render: r => (
-                      <RowActions>
-                        <ActionButton action="view" onClick={() => setDetailReceiptId(r.id)}>
-                          Xem
-                        </ActionButton>
-                      </RowActions>
-                    ),
-                  },
-                ]}
-              />
-            )}
-
-            <div className="ui-modal-actions">
-              <Button variant="secondary" onClick={() => setStatsModal(null)}>Đóng</Button>
-            </div>
-          </div>
-        )}
-      </Modal>
 
       {detailReceiptId && (
         <ReceiptDetailModal
@@ -789,3 +693,4 @@ export function DonationCampaignsPage() {
     </ListPageLayout>
   )
 }
+

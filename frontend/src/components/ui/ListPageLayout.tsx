@@ -11,11 +11,11 @@ export function StatCardGroup({ children, label, className = '' }: { children: R
   return <section className={`ui-stat-group ${className}`} aria-label={label}>{children}</section>
 }
 
-export function DataTableCard({ children, title, count, countLabel = 'bản ghi', toolbar, className = '' }: {
-  children: ReactNode; title: string; count?: number; countLabel?: string; toolbar?: ReactNode; className?: string
+export function DataTableCard({ children, title, count, countLabel = 'bản ghi', toolbar, headingIcon, className = '' }: {
+  children: ReactNode; title: string; count?: number; countLabel?: string; toolbar?: ReactNode; headingIcon?: ReactNode; className?: string
 }) {
   return <section className={`panel ui-data-card ${className}`} aria-label={title}>
-    <div className="ui-data-card-heading"><h2>{title}</h2>
+    <div className="ui-data-card-heading"><h2>{headingIcon}{title}</h2>
       {count !== undefined && <span className="ui-list-count" aria-live="polite">{count.toLocaleString('vi-VN')} {countLabel}</span>}
     </div>
     {toolbar}

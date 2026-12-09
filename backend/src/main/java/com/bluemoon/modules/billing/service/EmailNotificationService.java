@@ -75,6 +75,26 @@ public class EmailNotificationService {
     }
 
     @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void sendDonationCampaignEmail(com.bluemoon.modules.donation.service.DonationCampaignEmail email) {
+        String subject = "[BlueMoon] Thông báo quyên góp - " + email.name();
+        String html = """
+                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+                  <h2>Thông báo đóng góp tự nguyện</h2>
+                  <p>Xin chào <strong>%s</strong>,</p>
+                  <p>Ban quản lý thông báo đợt quyên góp <strong>%s</strong> (mã %s).</p>
+                  <p>Mục đích: %s</p>
+                  <p>Thời gian: %s – %s</p>
+                  <p>Đóng góp hoàn toàn tự nguyện, không tạo công nợ. Vui lòng liên hệ ban quản lý để đóng góp.</p>
+                  <a href="%s/donation-campaigns">Xem đợt đóng góp trên BlueMoon</a>
+                </div>
+                """.formatted(HtmlUtils.htmlEscape(email.recipientName() == null ? "Quý cư dân" : email.recipientName()),
+                HtmlUtils.htmlEscape(email.name()), HtmlUtils.htmlEscape(email.code()), HtmlUtils.htmlEscape(email.purpose()),
+                email.startsOn().format(DATE_FMT), email.endsOn().format(DATE_FMT), HtmlUtils.htmlEscape(frontendUrl));
+        sendAndLog(null, email.recipientEmail(), NotificationType.DONATION_CAMPAIGN, subject, html);
+    }
+
+    @Async
     public void sendInvoiceIssuedEmail(Invoice invoice, String recipientEmail, String recipientName, String apartmentCode, String periodName) {
         String subject = String.format("[BlueMoon] Thông báo phí %s - Căn hộ %s", periodName, apartmentCode);
         String html = buildInvoiceHtml(
@@ -222,10 +242,9 @@ public class EmailNotificationService {
                     <a href="%s" style="display: inline-block; background-color: #2563eb; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: bold;">
                       Đăng nhập BlueMoon để thanh toán
                     </a>
-                    <p style="font-size: 12px; color: #64748b; margin-top: 10px;">Hoặc truy cập: <a href="%s">%s</a></p>
                   </div>
                 </div>
-                """, title, recipientName, intro, apartmentCode, periodName, formatVnd(amount), dueDateStr, paymentCode, loginUrl, loginUrl, loginUrl);
+                """, title, recipientName, intro, apartmentCode, periodName, formatVnd(amount), dueDateStr, paymentCode, loginUrl);
     }
 
     private String formatVnd(BigDecimal amount) {

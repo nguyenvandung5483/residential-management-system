@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { ActionButton, IconButton } from '../../../components/ui/ActionButton'
 import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
@@ -15,6 +15,7 @@ import { api } from '../../../lib/api'
 import { formatDateTime, formatMoney } from '../../../lib/format'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import { ReceiptDetailModal } from '../components/ReceiptDetailModal'
+import { DonationReceiptsView } from '../components/DonationReceiptsView'
 import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_METHOD_TONES,
@@ -38,11 +39,13 @@ export function ReceiptsPage() {
   const toDate = params.get('toDate') || ''
   const receiptType = params.get('receiptType') || ''
   const householdId = params.get('householdId') || ''
+  const donationCampaignId = params.get('donationCampaignId') || ''
+  const campaignName = params.get('campaignName') || ''
   const paymentMethod = params.get('paymentMethod') || ''
   const sort = params.get('sort') || 'paidAt,desc'
   const page = Math.max(0, Math.trunc(Number(params.get('page')) || 0))
   const requestedSize = Number(params.get('size'))
-  const size = [10, 20, 50].includes(requestedSize) ? requestedSize : 20
+  const size = [5, 10, 20, 50].includes(requestedSize) ? requestedSize : donationCampaignId ? 5 : 20
 
   const [queryInput, setQueryInput] = useState(q)
   const [dateError, setDateError] = useState('')
@@ -70,6 +73,7 @@ export function ReceiptsPage() {
       toDate,
       receiptType,
       householdId,
+      donationCampaignId,
       paymentMethod,
       sort,
       page: String(page),
@@ -97,7 +101,7 @@ export function ReceiptsPage() {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [q, fromDate, toDate, receiptType, householdId, paymentMethod, sort, page, size, attempt, setParams])
+  }, [q, fromDate, toDate, receiptType, householdId, donationCampaignId, paymentMethod, sort, page, size, attempt, setParams])
 
   function updateFilters(patch: Record<string, string>) {
     setParams(current => {
@@ -121,12 +125,19 @@ export function ReceiptsPage() {
     updateFilters({ q: queryInput.trim(), page: '0' })
   }
 
-  const hasFilters = Boolean(q || fromDate || toDate || receiptType || householdId || paymentMethod || sort !== 'paidAt,desc')
+  const hasFilters = Boolean(q || fromDate || toDate || receiptType || householdId || donationCampaignId || paymentMethod || sort !== 'paidAt,desc')
+
+  if (donationCampaignId && !isResident) return <>
+    <DonationReceiptsView campaignId={donationCampaignId} campaignName={campaignName} data={data} loading={loading} error={error}
+      onRetry={() => setAttempt(n => n + 1)} query={queryInput} setQuery={setQueryInput} fromDate={fromDate} toDate={toDate}
+      dateError={dateError} paymentMethod={paymentMethod} sort={sort} page={page} size={size} updateFilters={updateFilters} onView={setDetailId} />
+    {detailId && <ReceiptDetailModal receiptId={detailId} onClose={() => setDetailId(null)} />}
+  </>
 
   return (
     <ListPageLayout className="receipts-list-page">
       <PageHeader
-        title={isResident ? 'Phiếu thu của tôi' : 'Phiếu thu'}
+        title={donationCampaignId ? 'Danh sách lượt ủng hộ' : isResident ? 'Phiếu thu của tôi' : 'Phiếu thu'}
         description={
           isResident
             ? 'Tra cứu và in chứng từ thu phí, đóng góp do chính tài khoản của bạn thanh toán.'
@@ -134,8 +145,15 @@ export function ReceiptsPage() {
         }
       />
 
+      {donationCampaignId && <div className="panel receipt-campaign-context">
+        <div><strong>Đợt đóng góp: {campaignName || `#${donationCampaignId}`}</strong>
+          <p className="ui-hint">Danh sách các lượt ủng hộ đã xác nhận của đợt này, theo bộ lọc thời gian bên dưới.</p>
+        </div>
+        <Link className="ui-button ui-button--secondary" to="/statistics/donations">Về thống kê quyên góp</Link>
+      </div>}
+
       <DataTableCard
-        title="Danh sách phiếu thu"
+        title={donationCampaignId ? 'Các lượt ủng hộ trong đợt' : 'Danh sách phiếu thu'}
         countLabel="phiếu thu"
         count={!loading && !error && data ? data.totalElements : undefined}
         toolbar={

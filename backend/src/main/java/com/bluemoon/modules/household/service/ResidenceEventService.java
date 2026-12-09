@@ -148,7 +148,7 @@ public class ResidenceEventService {
         StringBuilder where = new StringBuilder(" WHERE 1=1");
         List<Object> params = new ArrayList<>();
         if (pattern != null) {
-            where.append("""
+            where.append(" ").append("""
                      AND (LOWER(COALESCE(r.full_name, '')) LIKE ? ESCAPE '!'
                      OR LOWER(COALESCE(r.identity_number, '')) LIKE ? ESCAPE '!'
                      OR LOWER(COALESCE(a.code, '')) LIKE ? ESCAPE '!'

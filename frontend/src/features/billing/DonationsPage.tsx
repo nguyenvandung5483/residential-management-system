@@ -1,141 +1,114 @@
-import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+﻿import { useEffect, useState } from 'react'
+import { Wallet, HeartHandshake, Flag, CalendarCheck } from 'lucide-react'
 import { api } from '../../lib/api'
-import { formatDate, formatMoney } from '../../lib/format'
+import { formatMoney } from '../../lib/format'
 import { AppIcon } from '../../components/ui/AppIcon'
-import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
-import { IconButton } from '../../components/ui/ActionButton'
-import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
-import { ListPageLayout, StatCardGroup, DataTableCard, FilterBar, RowActions } from '../../components/ui/ListPageLayout'
+import { ListPageLayout, StatCardGroup, FilterBar } from '../../components/ui/ListPageLayout'
 import { StatCard } from '../../components/ui/StatCard'
 import { PageState } from '../../components/ui/PageState'
-import { Table } from '../../components/ui/Table'
+import { IconButton } from '../../components/ui/ActionButton'
+import { moneyChartScale } from '../invoice-statistics/chartScale'
 import type { DonationReportResponse } from '../reports/types'
-import '../reports/reports.css'
+import './donation-statistics.css'
 
 export function DonationsPage() {
-  const navigate = useNavigate()
-  const [fromInput, setFromInput] = useState('')
-  const [toInput, setToInput] = useState('')
-  const [statusInput, setStatusInput] = useState('')
-  const [applied, setApplied] = useState<{ fromDate: string; toDate: string; status: string }>({
-    fromDate: '',
-    toDate: '',
-    status: '',
-  })
+  const [year, setYear] = useState(String(new Date().getFullYear()))
+  const [campaignId, setCampaignId] = useState('')
+  const [status, setStatus] = useState('')
+  const [page, setPage] = useState(1)
   const [data, setData] = useState<DonationReportResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
-
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
     setError('')
     const query = new URLSearchParams()
-    if (applied.fromDate) query.set('fromDate', applied.fromDate)
-    if (applied.toDate) query.set('toDate', applied.toDate)
-    if (applied.status) query.set('status', applied.status)
+    if (year) { query.set('fromDate', `${year}-01-01`); query.set('toDate', `${year}-12-31`) }
     api<DonationReportResponse>('/reports/donations' + (query.size ? '?' + query : ''), { signal: controller.signal })
-      .then(result => {
-        if (!controller.signal.aborted) setData(result)
-      })
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          setError(cause instanceof Error ? cause.message : 'Không tải được thống kê đóng góp.')
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false)
-      })
+      .then(result => { if (!controller.signal.aborted) setData(result) })
+      .catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Không tải được thống kê đóng góp.') })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [applied, attempt])
-
-  function submitFilter(event: React.FormEvent) {
-    event.preventDefault()
-    if (fromInput && toInput && fromInput > toInput) {
-      setError('Đến ngày phải lớn hơn hoặc bằng từ ngày.')
-      return
+  }, [year, attempt])
+  const campaigns = data?.campaigns.filter(row => (!campaignId || row.id === campaignId) && (!status || row.status === status)) ?? []
+  const pageCount = Math.max(1, Math.ceil(campaigns.length / 5))
+  const currentPage = Math.min(page, pageCount)
+  const visibleCampaigns = campaigns.slice((currentPage - 1) * 5, currentPage * 5)
+  const chartScale = moneyChartScale(campaigns.map(row => Number(row.totalAmount)))
+  const totalAmount = campaigns.reduce((sum, row) => sum + BigInt(row.totalAmount.split('.')[0]), 0n).toString()
+  const donationCount = campaigns.reduce((sum, row) => sum + row.donationCount, 0)
+  const currentYear = new Date().getFullYear()
+  const firstYear = Math.min(currentYear, ...(data?.campaigns.map(row => Number(row.startsOn.slice(0, 4))) ?? []))
+  const lastYear = Math.max(currentYear, ...(data?.campaigns.map(row => Number(row.endsOn.slice(0, 4))) ?? []))
+  const years = Array.from({ length: lastYear - firstYear + 1 }, (_, index) => lastYear - index)
+  function donationListUrl(id: string, name: string) {
+    const params = new URLSearchParams({ receiptType: 'DONATION', donationCampaignId: id, campaignName: name })
+    if (year) {
+      params.set('fromDate', `${year}-01-01`)
+      params.set('toDate', `${year}-12-31`)
     }
-    setApplied({ fromDate: fromInput, toDate: toInput, status: statusInput })
+    return `/receipts?${params}`
   }
-
-  function resetFilter() {
-    setFromInput('')
-    setToInput('')
-    setStatusInput('')
-    setApplied({ fromDate: '', toDate: '', status: '' })
-  }
-
-  return (
-    <ListPageLayout className="reports-page">
-      <header className="reports-header-row">
-        <div>
-          <h2 className="statistics-section-heading">Thống kê đóng góp tự nguyện</h2>
-          <p className="ui-hint">Tổng thực thu, số hộ tham gia (không trùng lặp) và chi tiết theo từng đợt từ phiếu thu đóng góp.</p>
+  return <ListPageLayout className="donation-statistics">
+    <FilterBar onSubmit={event => event.preventDefault()} className="panel donation-statistics-filter statistics-filters">
+      <Select label="Năm" value={year} onChange={event => { setYear(event.target.value); setPage(1) }}><option value="">Tất cả các năm</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</Select>
+      <Select label="Đợt đóng góp" value={campaignId} onChange={event => { setCampaignId(event.target.value); setPage(1) }}><option value="">Tất cả các đợt</option>{data?.campaigns.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</Select>
+      <Select label="Trạng thái" value={status} onChange={event => { setStatus(event.target.value); setPage(1) }}><option value="">Tất cả trạng thái</option><option value="OPEN">Đang hoạt động</option><option value="CLOSED">Đã kết thúc</option></Select>
+      <Button type="button" variant="secondary" onClick={() => { setYear(String(new Date().getFullYear())); setCampaignId(''); setStatus(''); setPage(1) }}><AppIcon name="clearFilters" /> Đặt lại</Button>
+    </FilterBar>
+    {loading ? <PageState kind="loading" title="Đang tải thống kê đóng góp…" /> : error ? <PageState kind="error" title="Không tải được thống kê đóng góp" description={error} onRetry={() => setAttempt(n => n + 1)} /> : data && <>
+      <StatCardGroup label="Tổng hợp đóng góp" className="donation-statistics-cards statistics-summary">
+        <StatCard label="Tổng tiền quyên góp" value={formatMoney(totalAmount)} tone="success" icon={<Wallet />} />
+        <StatCard label="Số lượt ủng hộ" value={donationCount.toLocaleString('vi-VN')} tone="primary" icon={<HeartHandshake />} />
+        <StatCard label="Tổng số đợt" value={campaigns.length.toLocaleString('vi-VN')} tone="purple" icon={<Flag />} />
+        <StatCard label="Đợt đang hoạt động" value={campaigns.filter(row => row.status === 'OPEN').length.toLocaleString('vi-VN')} tone="teal" icon={<CalendarCheck />} />
+      </StatCardGroup>
+      <div className="donation-statistics-details">
+      <section className="panel donation-statistics-chart" aria-labelledby="donation-chart-title">
+        <h3 id="donation-chart-title"><AppIcon name="statistics" />Tiền quyên góp theo từng đợt</h3>
+        <p>Đơn vị: {chartScale.unit}</p>
+        {campaigns.length ? <div className="donation-chart-scroll"><div className="donation-chart" style={{ minWidth: Math.max(320, campaigns.length * 100) }}>
+          <div className="donation-chart-axis" aria-hidden="true">{chartScale.ticks.map(value => <span key={value}>{chartScale.format(value)}</span>)}</div>
+          <div className="donation-chart-plot">
+            <div className="donation-chart-grid" aria-hidden="true">{chartScale.ticks.map(value => <span key={value} />)}</div>
+            <div className="donation-chart-bars">{campaigns.map(row => <div className="donation-chart-column" key={row.id}>
+              <div className="donation-chart-track"><div className="donation-chart-bar" role="img" aria-label={`${row.name}: ${formatMoney(row.totalAmount)}`} style={{ height: `${Number(row.totalAmount) / chartScale.ceiling * 100}%` }}><span title={formatMoney(row.totalAmount)}>{chartScale.format(Number(row.totalAmount))}</span></div></div>
+              <span className="donation-chart-label">{row.name}</span>
+            </div>)}</div>
+          </div>
+        </div></div> : <PageState kind="empty" title="Chưa có dữ liệu quyên góp" />}
+      </section>
+      <section className="panel donation-statistics-table" aria-labelledby="donation-table-title">
+        <h3 id="donation-table-title"><AppIcon name="invoice" />Thống kê theo đợt đóng góp</h3>
+        <div className="ui-table-region" role="region" aria-label="Thống kê theo đợt đóng góp" tabIndex={0}>
+          <table className="ui-table"><caption>Thống kê theo đợt đóng góp</caption>
+            <thead><tr><th scope="col">STT</th><th scope="col">Tên đợt đóng góp</th><th scope="col">Trạng thái</th><th scope="col">Lượt ủng hộ</th><th scope="col">Tổng số tiền</th><th scope="col" className="donation-statistics-actions">Chi tiết</th></tr></thead>
+            <tbody>{visibleCampaigns.map((row, index) => <tr key={row.id}>
+              <td>{(currentPage - 1) * 5 + index + 1}</td>
+              <td>{row.name}</td>
+              <td><span className={`donation-status donation-status--${row.status.toLowerCase()}`}>{row.status === 'OPEN' ? 'Đang hoạt động' : 'Đã kết thúc'}</span></td>
+              <td>{row.donationCount.toLocaleString('vi-VN')}</td>
+              <td>{formatMoney(row.totalAmount)}</td>
+              <td className="donation-statistics-actions">
+                <div className="donation-statistics-action-content">
+                  <IconButton action="view" label={`Xem danh sách ủng hộ: ${row.name}`} tooltipLabel="Xem danh sách ủng hộ" to={donationListUrl(row.id, row.name)} />
+                </div>
+              </td>
+            </tr>)}
+              {!campaigns.length && <tr><td colSpan={6}><PageState kind="empty" title="Chưa có đợt đóng góp" description="Không có dữ liệu phù hợp với bộ lọc đã chọn." /></td></tr>}
+            </tbody>
+          </table>
         </div>
-        <Link className="ui-button ui-button--secondary" to="/donation-campaigns">
-          <AppIcon name="contributions" /> Quản lý đợt đóng góp
-        </Link>
-      </header>
-
-      <FilterBar onSubmit={submitFilter} className="panel reports-filter">
-        <Input type="date" label="Từ ngày" value={fromInput} onChange={e => setFromInput(e.target.value)} />
-        <Input type="date" label="Đến ngày" value={toInput} onChange={e => setToInput(e.target.value)} />
-        <Select label="Trạng thái đợt" value={statusInput} onChange={e => setStatusInput(e.target.value)}>
-          <option value="">Tất cả trạng thái</option>
-          <option value="OPEN">Đang mở</option>
-          <option value="CLOSED">Đã đóng</option>
-        </Select>
-        <div className="reports-filter-actions">
-          <Button type="submit" variant="primary"><AppIcon name="search" /> Áp dụng</Button>
-          <Button type="button" variant="secondary" onClick={resetFilter}><AppIcon name="clearFilters" /> Xóa lọc</Button>
+        <div className="donation-statistics-footer"><p className="donation-statistics-count">Hiển thị {visibleCampaigns.length.toLocaleString('vi-VN')} đợt đóng góp</p>
+          {pageCount > 1 && <nav aria-label="Phân trang đợt đóng góp"><Button variant="secondary" aria-label="Trang trước" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><AppIcon name="chevronLeft" /></Button><span aria-current="page">{currentPage}</span><Button variant="secondary" aria-label="Trang sau" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}><AppIcon name="chevronRight" /></Button></nav>}
         </div>
-      </FilterBar>
-
-      {loading ? (
-        <PageState kind="loading" title="Đang tải thống kê đóng góp…" />
-      ) : error ? (
-        <PageState kind="error" title="Không tải được thống kê đóng góp" description={error} onRetry={() => setAttempt(n => n + 1)} />
-      ) : data && (
-        <>
-          <StatCardGroup label="Tổng hợp đóng góp" className="reports-stat-cards">
-            <StatCard
-              label="Tổng thực thu"
-              value={formatMoney(data.totalAmount)}
-              description={data.fromDate || data.toDate ? `${data.fromDate ? formatDate(data.fromDate) : '…'} – ${data.toDate ? formatDate(data.toDate) : '…'}` : 'Toàn bộ thời gian'}
-              tone="success"
-              icon={<AppIcon name="contributions" />}
-              onClick={() => navigate('/receipts?receiptType=DONATION')}
-            />
-            <StatCard
-              label="Số hộ đã đóng góp"
-              value={data.distinctHouseholdCount.toLocaleString('vi-VN')}
-              description="Đếm không trùng theo hộ gia đình"
-              tone="primary"
-              icon={<AppIcon name="house" />}
-            />
-            <StatCard
-              label="Số lượt phiếu thu"
-              value={data.donationCount.toLocaleString('vi-VN')}
-              description="Phiếu thu loại đóng góp"
-              tone="primary"
-              icon={<AppIcon name="wallet" />}
-              onClick={() => navigate('/receipts?receiptType=DONATION')}
-            />
-            <StatCard
-              label="Số đợt đóng góp"
-              value={data.campaignCount.toLocaleString('vi-VN')}
-              description="Theo bộ lọc trạng thái hiện tại"
-              tone="neutral"
-              icon={<AppIcon name="calendar" />}
-              onClick={() => navigate('/donation-campaigns')}
-            />
-          </StatCardGroup>
-        </>
-      )}
-    </ListPageLayout>
-  )
+      </section>
+      </div>
+    </>}
+  </ListPageLayout>
 }
+

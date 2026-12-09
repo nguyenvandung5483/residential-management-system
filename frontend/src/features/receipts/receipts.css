@@ -205,3 +205,90 @@
     font-size: 12px;
   }
 }
+
+.receipt-campaign-context { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; }
+.receipt-campaign-context .ui-hint { margin: 6px 0 0; }
+
+/* Campaign contribution receipts */
+.donation-receipts-page { gap: 20px; color: #101538; }
+.donation-receipts-heading { display: flex; align-items: flex-start; gap: 18px; margin: 4px 0 6px; }
+.donation-receipts-heading > .ui-icon { width: 40px; height: 40px; color: #1261ff; margin-top: 2px; }
+.donation-receipts-heading h1 { margin: 0 0 6px; font-size: 30px; line-height: 1.3; letter-spacing: -.6px; }
+.donation-receipts-heading p { margin: 0; font-size: 15px; }
+.donation-receipts-page .panel { background: linear-gradient(115deg, #fff, #f9fbff); border: 1px solid #d8e4fa; border-radius: 18px; box-shadow: 0 4px 12px #2455a508; }
+.donation-receipts-summary { display: grid; grid-template-columns: 145px minmax(240px, 1.4fr) minmax(180px, 1fr) minmax(145px, .8fr) minmax(145px, .8fr); align-items: center; gap: 20px; padding: 22px; min-height: 174px; }
+.donation-receipts-art { display: grid; place-items: center; width: 140px; height: 132px; border-radius: 60% 35% 50% 35%; background: linear-gradient(135deg, #f0f7ff, #e4efff); color: #2474ff; }
+.donation-receipts-art > .ui-icon { width: 88px; height: 88px; stroke-width: 1.4; }
+.donation-receipts-campaign { border-left: 1px solid #cbd9f2; padding-left: 22px; }
+.donation-receipts-campaign h2 { font-size: 25px; line-height: 1.3; margin: 0 0 12px; }
+.donation-receipts-campaign > p { display: flex; align-items: center; gap: 12px; font-size: 16px; margin: 0 0 12px; }
+.donation-receipts-campaign > p .ui-icon { color: #475d90; }
+.donation-receipts-status { display: inline-flex; align-items: center; gap: 8px; border-radius: 24px; padding: 7px 16px; background: #e9edf5; color: #425074; font-weight: 600; }
+.donation-receipts-status.is-open { background: #def9de; color: #087919; }
+.donation-receipts-status > span { width: 9px; height: 9px; background: currentColor; border-radius: 50%; }
+.donation-receipts-metric { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; padding-left: 30px; border-left: 1px solid #cbd9f2; }
+.donation-receipts-metric > .ui-icon { box-sizing: content-box; width: 25px; height: 25px; padding: 6px; background: #e7f0ff; color: #0758ff; border-radius: 14px; }
+.donation-receipts-metric > span { font-size: 16px; }
+.donation-receipts-metric strong { font-size: clamp(24px, 1.9vw, 32px); line-height: 1.2; white-space: nowrap; }
+.donation-receipts-metric .is-money { color: #087b1c; }
+.donation-receipts-summary-error { font-size: 13px; color: var(--color-danger); }
+.donation-receipts-page .donation-receipts-card { padding: 20px 22px; gap: 20px; }
+.donation-receipts-card .ui-data-card-heading h2 { font-size: 24px; font-weight: 700; }
+.donation-receipts-card .ui-list-count { border-radius: 24px; background: #edf2fc; color: #101538; padding: 8px 16px; font-size: 15px; }
+.donation-receipts-page .donation-receipts-filters { display: grid; grid-template-columns: minmax(250px, 1.8fr) minmax(180px, 1.1fr) minmax(165px, 1fr) minmax(160px, 1fr) auto; gap: 12px; align-items: start; }
+.donation-receipts-filters > .ui-field > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.donation-receipts-filters > .ui-field { min-width: 0; }
+.donation-receipts-filters .ui-input, .donation-receipts-filters .ui-dropdown-trigger, .donation-receipts-filters > .ui-button { min-height: 44px; border-radius: 9px; }
+.donation-receipts-filters > .ui-button { background: #e6efff; border-color: #e6efff; white-space: nowrap; }
+.donation-receipts-date-range { grid-column: 1 / -1; display: flex; gap: 16px; flex-wrap: wrap; }
+.donation-receipts-date-range .ui-field { flex: 0 1 240px; }
+.donation-receipts-page .ui-table-region { border: 1px solid #d2dff8; border-radius: 13px; }
+.donation-receipts-page .ui-table { min-width: 960px; font-size: 15px; }
+.donation-receipts-page .ui-table th { background: linear-gradient(100deg, #eef3fc, #e3ecfc); color: #16234c; font-weight: 600; white-space: nowrap; }
+.donation-receipts-page .ui-table th, .donation-receipts-page .ui-table td { padding: 12px 20px; vertical-align: middle; }
+.donation-receipts-page .ui-table tbody tr:nth-child(even) { background: #f8faff; }
+.donation-receipt-code { padding: 0; border: 0; background: transparent; font: inherit; font-weight: 700; color: #004bff; cursor: pointer; }
+.donation-receipt-code:hover { text-decoration: underline; }
+.donation-receipt-code:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; }
+.donation-receipt-inline { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }
+.donation-receipt-inline > .ui-icon { color: #405581; width: 19px; height: 19px; flex-shrink: 0; }
+.donation-receipt-method { display: inline-flex; align-items: center; gap: 9px; padding: 5px 10px; font-size: 14px; border-radius: 9px; white-space: nowrap; }
+.donation-receipt-method > .ui-icon { width: 19px; height: 19px; }
+.donation-receipt-method.method-qr { background: #e0edff; color: #0756eb; }
+.donation-receipt-method.method-cash { background: #fff0da; color: #b45b06; }
+.donation-receipts-page .receipt-amount-cell { color: #087b1c; font-size: 17px; }
+.donation-receipts-page .ui-table th:last-child, .donation-receipts-page .ui-table td:last-child { text-align: center; }
+.donation-receipt-view.ui-button { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; width: 44px; padding: 4px 10px; border-radius: 10px; color: #223c72; background: #fff; border: 1px solid #d0ddf5; }
+.donation-receipts-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: #4f5e80; font-size: 14px; }
+.donation-receipts-footer nav, .donation-receipts-page-item { display: flex; align-items: center; gap: 8px; }
+.donation-receipts-footer .ui-button { display: grid; place-items: center; min-width: 38px; min-height: 38px; padding: 6px; border-radius: 9px; }
+@media (max-width: 1350px) {
+  .donation-receipts-summary { grid-template-columns: 100px minmax(220px, 1.2fr) repeat(3, minmax(120px, 1fr)); gap: 14px; }
+  .donation-receipts-art { width: 100px; height: 110px; }
+  .donation-receipts-art > .ui-icon { width: 70px; height: 70px; }
+  .donation-receipts-metric { padding-left: 16px; }
+  .donation-receipts-campaign { padding-left: 16px; }
+  .donation-receipts-campaign h2 { font-size: 22px; }
+  .donation-receipts-metric > span, .donation-receipts-campaign > p { font-size: 14px; }
+  .donation-receipts-page .donation-receipts-filters { grid-template-columns: minmax(220px, 1.6fr) repeat(2, minmax(155px, 1fr)); }
+}
+@media (max-width: 1050px) {
+  .donation-receipts-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .donation-receipts-art { display: none; }
+  .donation-receipts-campaign { grid-column: 1 / -1; border: 0; padding: 0 0 12px; border-bottom: 1px solid #d8e4fa; }
+  .donation-receipts-metric { padding-left: 12px; }
+}
+@media (max-width: 650px) {
+  .donation-receipts-heading h1 { font-size: 24px; }
+  .donation-receipts-heading { gap: 12px; }
+  .donation-receipts-heading > .ui-icon { width: 30px; height: 30px; flex-shrink: 0; }
+  .donation-receipts-page .donation-receipts-filters { grid-template-columns: 1fr; }
+  .donation-receipts-summary { grid-template-columns: 1fr; }
+  .donation-receipts-metric { border: 0; padding: 8px 0; }
+  .donation-receipts-page .donation-receipts-card { padding: 16px; }
+  .donation-receipts-footer { align-items: flex-start; flex-direction: column; }
+}
+.donation-receipts-select { position: relative; min-width: 0; }
+.donation-receipts-select > .ui-icon { position: absolute; left: 12px; top: 12px; width: 20px; height: 20px; z-index: 1; color: #2a4274; pointer-events: none; }
+.donation-receipts-select .ui-dropdown-trigger { padding-left: 42px; }
+.donation-receipts-select .ui-field > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
