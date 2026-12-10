@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { FileSpreadsheet } from 'lucide-react'
+import { AppIcon } from './AppIcon'
 import { Button } from './Button'
 import './excel-export.css'
 
@@ -41,7 +41,7 @@ export function ExportExcelButton({
       busyLabel="Đang xuất…"
       onClick={() => void handleClick()}
     >
-      <FileSpreadsheet className="ui-icon" aria-hidden="true" strokeWidth={2} />
+      <AppIcon name="excel" strokeWidth={2} />
       {label}
     </Button>{error && <span className="excel-export-error" role="alert">{error}</span>}</span>
   )

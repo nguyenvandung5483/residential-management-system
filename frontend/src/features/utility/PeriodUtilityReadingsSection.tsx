@@ -8,6 +8,7 @@ import { DataTableCard, FilterBar, SearchInput } from '../../components/ui/ListP
 import { Modal } from '../../components/ui/Modal'
 import { SelectControl } from '../../components/ui/SelectControl'
 import { Table } from '../../components/ui/Table'
+import '../../components/ui/excel-export.css'
 import type { FeePeriod } from '../fees/types'
 import { UtilityTierBreakdownModal } from './UtilityTierBreakdownModal'
 import type {
@@ -195,25 +196,27 @@ export function PeriodUtilityReadingsSection({
         toolbar={
           <div className="utility-toolbar">
             <FilterBar onSubmit={e => e.preventDefault()}>
-              <SearchInput
-                id="utility-readings-search"
-                label="Tìm căn hộ / chủ hộ"
-                placeholder="Nhập mã căn hoặc tên chủ hộ…"
-                value={query}
-                maxLength={120}
-                onChange={e => setQuery(e.target.value)}
-              />
-              <div className="ui-field utility-filter-select">
-                <label htmlFor="utility-type-filter">Loại công tơ</label>
-                <SelectControl
-                  id="utility-type-filter"
-                  value={typeFilter}
-                  onChange={e => setTypeFilter(e.target.value as 'ALL' | UtilityType)}
-                >
-                  <option value="ALL">Tất cả (Điện & Nước)</option>
-                  <option value="ELECTRICITY">Tiền điện (kWh)</option>
-                  <option value="WATER">Tiền nước (m³)</option>
-                </SelectControl>
+              <div className="ui-filter-fields utility-filter-fields">
+                <SearchInput
+                  id="utility-readings-search"
+                  label="Tìm căn hộ / chủ hộ"
+                  placeholder="Mã căn hoặc tên chủ hộ…"
+                  value={query}
+                  maxLength={120}
+                  onChange={e => setQuery(e.target.value)}
+                />
+                <div className="ui-field utility-filter-select">
+                  <label htmlFor="utility-type-filter">Loại công tơ</label>
+                  <SelectControl
+                    id="utility-type-filter"
+                    value={typeFilter}
+                    onChange={e => setTypeFilter(e.target.value as 'ALL' | UtilityType)}
+                  >
+                    <option value="ALL">Tất cả (Điện & Nước)</option>
+                    <option value="ELECTRICITY">Tiền điện (kWh)</option>
+                    <option value="WATER">Tiền nước (m³)</option>
+                  </SelectControl>
+                </div>
               </div>
             </FilterBar>
 
@@ -223,9 +226,9 @@ export function PeriodUtilityReadingsSection({
                 Tải file Excel mẫu
               </Button>
               {canImport && (
-                <Button onClick={openImportModal}>
-                  <AppIcon name="upload" />
-                  Nhập chỉ số từ Excel
+                <Button variant="secondary" className="excel-export-button" onClick={openImportModal}>
+                  <AppIcon name="excel" strokeWidth={2} />
+                  Nhập Excel
                 </Button>
               )}
             </div>

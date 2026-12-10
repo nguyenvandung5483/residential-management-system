@@ -11,6 +11,12 @@
   width: 100%;
 }
 
+.utility-filter-fields {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.4fr) minmax(205px, 1fr);
+  gap: var(--space-3);
+}
+
 .utility-toolbar-actions {
   display: flex;
   flex-wrap: wrap;
@@ -19,7 +25,7 @@
 }
 
 .utility-filter-select {
-  min-width: 170px;
+  min-width: 205px;
 }
 
 .utility-upload-box {
@@ -228,7 +234,8 @@
 }
 
 @media (max-width: 768px) {
+  .utility-filter-fields,
   .utility-tier-editor-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

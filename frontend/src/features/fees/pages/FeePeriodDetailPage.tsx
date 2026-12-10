@@ -65,7 +65,7 @@ export function FeePeriodDetailPage() {
           { key: 'actions', title: 'Thao tác', render: (item: PeriodFeeItem) => editable ? <RowActions><IconButton action="edit" label="Chỉnh sửa" blockedReason={!item.feeActive ? 'Loại phí đã ngừng sử dụng, không thể chỉnh sửa đơn giá.' : undefined} onClick={() => setEditor({ item })} /><IconButton action="removeFee" label="Loại bỏ khoản phí" onClick={() => setRemoving(item)} /></RowActions> : <IconButton action="lock" label="Khoản phí đã khóa" tooltipLabel={lockedReason} disabled /> },
         ]} />
       </DataTableCard>}
-      {periodType !== 'SPECIAL' && <PeriodUtilityReadingsSection period={data.period} onSaved={message => { setNotice(message); setAttempt(value => value + 1) }} />}
+      {(periodType === 'UTILITY' || (data.period.utilityReadingCount ?? 0) > 0) && <PeriodUtilityReadingsSection period={data.period} onSaved={message => { setNotice(message); setAttempt(value => value + 1) }} />}
       {metadata && <FeePeriodEditor period={data.period} onClose={() => setMetadata(false)} onSaved={() => { setMetadata(false); setNotice('Đã lưu đợt thu.'); setAttempt(value => value + 1) }} />}
       {editor && <PeriodPriceEditor periodId={data.period.id} item={editor.item} configuredIds={data.items.map(item => item.feeTypeId)} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); setNotice('Đã lưu khoản phí.'); setAttempt(value => value + 1) }} />}
     </>}
