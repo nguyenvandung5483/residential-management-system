@@ -45,4 +45,13 @@ public interface VehicleRepository extends Repository<Vehicle, Long> {
     Vehicle save(Vehicle vehicle);
     Optional<Vehicle> findById(Long id);
     List<Vehicle> findByHouseholdIdOrderByIdDesc(Long householdId);
+
+    @org.springframework.data.jpa.repository.Query("""
+        select v.vehicleType, count(v) from Vehicle v
+        where exists (select p.id from ParkingRegistration p where p.vehicle = v
+            and p.id = (select max(p2.id) from ParkingRegistration p2 where p2.vehicle = v)
+            and p.status = com.bluemoon.modules.vehicle.entity.ParkingStatus.ACTIVE)
+        group by v.vehicleType
+    """)
+    List<Object[]> countActiveByType();
 }

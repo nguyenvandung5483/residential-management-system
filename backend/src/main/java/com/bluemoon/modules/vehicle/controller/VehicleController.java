@@ -19,6 +19,10 @@ public class VehicleController {
     private final VehicleService service;
     public VehicleController(VehicleService service) { this.service = service; }
     public record StopRequest(@NotNull LocalDate endDate) {}
+    @GetMapping("/statistics")
+    public VehicleStatisticsResponse statistics(@AuthenticationPrincipal SessionUser actor) {
+        return service.statistics(actor);
+    }
     @GetMapping public PageResponse<VehicleResponse> list(@AuthenticationPrincipal SessionUser actor,
         @RequestParam(defaultValue="") String q, @RequestParam(defaultValue="") String type,
         @RequestParam(defaultValue="") String status, @RequestParam(required=false) Long householdId,

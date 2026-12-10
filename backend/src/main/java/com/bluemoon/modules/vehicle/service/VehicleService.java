@@ -10,6 +10,9 @@ import com.bluemoon.modules.vehicle.dto.*;
 import com.bluemoon.modules.vehicle.entity.*;
 import com.bluemoon.modules.vehicle.repository.*;
 import com.bluemoon.security.*;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.*;
@@ -28,6 +31,8 @@ public class VehicleService {
     private final ResidentRepository residents;
     private final AdminWriteGuard guard;
     private final com.bluemoon.modules.user.repository.UserRepository users;
+    @PersistenceContext
+    private EntityManager em;
     public VehicleService(VehicleRepository vehicles, ParkingRegistrationRepository registrations,
             HouseholdRepository households, ResidentRepository residents, AdminWriteGuard guard,
             com.bluemoon.modules.user.repository.UserRepository users) {
@@ -59,6 +64,32 @@ public class VehicleService {
     private String pattern(String value) {
         return "%" + value.toLowerCase(Locale.ROOT).replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
     }
+    @Transactional
+    public VehicleStatisticsResponse statistics(SessionUser actor) {
+        guard.authorizeManagement(actor, "Chỉ quản trị viên hoặc nhân viên được xem thống kê phương tiện");
+        long motorbike = 0;
+        long car = 0;
+        for (Object[] row : vehicles.countActiveByType()) {
+            VehicleType type = (VehicleType) row[0];
+            long count = ((Number) row[1]).longValue();
+            if (type == VehicleType.MOTORBIKE) motorbike = count;
+            else if (type == VehicleType.CAR) car = count;
+        }
+        Object[] feeRow = (Object[]) em.createNativeQuery("""
+            SELECT
+                COALESCE(SUM(ii.amount), 0),
+                COALESCE(SUM(CASE WHEN i.status = 'PAID' THEN ii.amount ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN i.status <> 'PAID' THEN ii.amount ELSE 0 END), 0)
+            FROM invoice_items ii
+            JOIN invoices i ON i.id = ii.invoice_id
+            WHERE LOWER(ii.fee_name_snapshot) LIKE '%gửi xe%' OR LOWER(ii.fee_name_snapshot) LIKE '%gui xe%'
+            """).getSingleResult();
+        BigDecimal totalFee = new BigDecimal(String.valueOf(feeRow[0]));
+        BigDecimal paidFee = new BigDecimal(String.valueOf(feeRow[1]));
+        BigDecimal unpaidFee = new BigDecimal(String.valueOf(feeRow[2]));
+        return new VehicleStatisticsResponse(motorbike + car, motorbike, car, totalFee, paidFee, unpaidFee);
+    }
+
     public PageResponse<VehicleResponse> list(SessionUser actor, String q, String type, String status, Long householdId, int page, int size) {
         read(actor);
         return listData(q, type, status, householdId, page, size);
