@@ -1,0 +1,2 @@
+.my-invoice-card { scroll-margin-block: 6rem; transition: border-color 180ms ease, box-shadow 180ms ease; }
+.my-invoice-card.is-highlighted { border-color: var(--color-primary) !important; box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--color-primary) 20%, transparent); }
