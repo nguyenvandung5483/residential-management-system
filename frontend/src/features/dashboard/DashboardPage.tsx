@@ -9,5 +9,5 @@ export function DashboardPage() {
   if (user.role === 'ADMIN' || user.role === 'STAFF') {
     return <DashboardOverview fullName={user.fullName} />
   }
-  return <ResidentDashboard key={user.id} fullName={user.fullName} />
+  return <ResidentDashboard key={user.id} />
 }

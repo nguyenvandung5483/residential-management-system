@@ -80,32 +80,6 @@ export function CommunityEventsSection({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <section style={{ marginTop: '28px' }}>
-      <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-        <div
-          style={{
-            width: '48px',
-            height: '48px',
-            borderRadius: '14px',
-            backgroundColor: '#eff6ff',
-            color: '#2563eb',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: '10px',
-          }}
-          aria-hidden="true"
-        >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M3 10v4a1 1 0 0 0 1 1h2l3.6 4.5a1 1 0 0 0 1.7-.7V15h1.7l5 3V6l-5 3H4a1 1 0 0 0-1 1zm17 1h2v2h-2v-2zm-.7-3.3 1.7-1 1 1.7-1.7 1-1-1.7zm0 8.6 1-1.7 1.7 1-1 1.7-1.7-1z" />
-          </svg>
-        </div>
-        <h1 style={{ margin: '0 0 6px', fontSize: '26px', fontWeight: 800, color: '#0f172a' }}>Tin tức &amp; Sự kiện</h1>
-        <p style={{ margin: 0, fontSize: '14px', color: '#64748b' }}>
-          {isAdmin
-            ? 'Tạo mới và quản lý các thông báo, lịch bảo trì, sự kiện gửi tới toàn thể cư dân.'
-            : 'Cập nhật nhanh các thông báo mới nhất, lịch bảo trì và sự kiện cộng đồng tại BlueMoon.'}
-        </p>
-      </div>
 
       {feedback && <p className="article-success" role="status">{feedback}</p>}
       {error && <p className="article-error" role="alert">{error}</p>}

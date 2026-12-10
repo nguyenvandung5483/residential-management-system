@@ -26,8 +26,8 @@ public class FeeTypeService {
     public PageResponse<FeeTypeResponse> list(SessionUser actor, String q, String code, String active, int page, int size, String sort) {
         authorizeRead(actor);
         String pattern = QueryUtils.toLikePattern(q, 120, "q", "Từ khóa tìm kiếm tối đa 120 ký tự", false);
-        if (!code.isEmpty() && !Set.of("SERVICE", "MANAGEMENT").contains(code))
-            throw QueryUtils.invalid("code", "Mã khoản phí phải là SERVICE hoặc MANAGEMENT");
+        if (!code.isEmpty() && !Set.of("SERVICE", "MANAGEMENT", "PARKING_MOTORBIKE", "PARKING_CAR").contains(code))
+            throw QueryUtils.invalid("code", "Mã khoản phí không được hỗ trợ");
         Boolean enabled = switch (active) {
             case "" -> null;
             case "true" -> true;

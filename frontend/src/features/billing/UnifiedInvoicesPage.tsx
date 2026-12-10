@@ -1,3 +1,4 @@
+import { unitLabel } from '../fees/types'
 import { useAuth } from '../auth/hooks/AuthProvider'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
@@ -122,12 +123,12 @@ export function UnifiedInvoiceDetailPage() {
       <section className="panel"><h2>{invoice.paymentCode}</h2><p>{statusLabel(invoice.status)}</p><dl className="invoice-summary">
         <div><dt>Căn hộ</dt><dd>{invoice.apartmentCode}</dd></div><div><dt>Chủ hộ</dt><dd>{invoice.recipientName}</dd></div>
         <div><dt>Email</dt><dd>{invoice.recipientEmail || 'Chưa có email'}</dd></div><div><dt>Đợt thu</dt><dd>{invoice.feePeriodName}</dd></div>
-        <div><dt>Ngày phát hành</dt><dd>{formatDateTime(invoice.issuedAt)}</dd></div><div><dt>Hạn thanh toán</dt><dd>{formatDate(invoice.dueDate)}</dd></div>
+        <div><dt>Tháng sử dụng dịch vụ</dt><dd>{String(invoice.billingMonth).padStart(2, '0')}/{invoice.billingYear}</dd></div><div><dt>Ngày phát hành</dt><dd>{formatDateTime(invoice.issuedAt)}</dd></div><div><dt>Hạn thanh toán</dt><dd>{formatDate(invoice.dueDate)}</dd></div>
       </dl></section>
       <DataTableCard title="Chi tiết khoản phí"><Table caption="Các khoản phí" rows={invoice.items} rowKey={item => item.id} columns={[
         { key: 'name', title: 'Khoản phí', render: item => item.feeName },
-        { key: 'price', title: 'Đơn giá', render: item => formatMoney(item.unitPrice) },
-        { key: 'quantity', title: 'Số lượng', render: item => item.quantity },
+        { key: 'price', title: 'Đơn giá', render: item => <>{formatMoney(item.unitPrice)} <small>{unitLabel(item.calculationMethod)}</small></> },
+        { key: 'quantity', title: 'Số lượng', render: item => item.quantity + (item.calculationMethod.includes('VEHICLE') ? ' xe' : ' m²') },
         { key: 'amount', title: 'Thành tiền', align: 'right', render: item => formatMoney(item.amount) },
       ]} /><div className="invoice-total"><span>Tổng tiền</span><strong>{formatMoney(invoice.totalAmount)}</strong></div>
         <p>Đã thanh toán: {formatMoney(invoice.paidAmount)}</p>

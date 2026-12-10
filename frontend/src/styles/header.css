@@ -28,3 +28,4 @@
   .app-header .logout-button { width: 40px; padding: 8px; }
   .header-logout-label { display: none; }
 }
+.app-header .header-title { margin: 0; line-height: 1.4; }

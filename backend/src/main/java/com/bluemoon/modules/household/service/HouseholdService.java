@@ -53,6 +53,7 @@ public class HouseholdService {
     private final PasswordEncoder encoder;
     private final ResidenceEventService events;
     private final ResidenceRegistrationService registrations;
+    private final com.bluemoon.modules.vehicle.service.VehicleHouseholdLifecycle vehicleLifecycle;
 
     public HouseholdService(
             HouseholdRepository households,
@@ -63,7 +64,8 @@ public class HouseholdService {
             UserRepository users,
             PasswordEncoder encoder,
             ResidenceEventService events,
-            ResidenceRegistrationService registrations) {
+            ResidenceRegistrationService registrations,
+            com.bluemoon.modules.vehicle.service.VehicleHouseholdLifecycle vehicleLifecycle) {
         this.households = households;
         this.residents = residents;
         this.apartments = apartments;
@@ -73,6 +75,7 @@ public class HouseholdService {
         this.encoder = encoder;
         this.events = events;
         this.registrations = registrations;
+        this.vehicleLifecycle = vehicleLifecycle;
     }
 
     @Transactional(readOnly = true)
@@ -427,6 +430,7 @@ public class HouseholdService {
         Resident head = resolveHead(household, allMembers);
         Map<String, Object> beforeSnapshot = householdSnapshot(household, head, allMembers);
 
+        vehicleLifecycle.endParking(household.getId(), body.moveOutDate());
         household.markMovedOut(body.moveOutDate());
         households.saveAndFlush(household);
 

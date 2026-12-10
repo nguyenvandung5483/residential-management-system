@@ -32,12 +32,19 @@ public class InvoiceCalculationService {
     private final ResidentRepository residents;
     private final PeriodPayerChoiceService responsibility;
     private final AdminWriteGuard guard;
+    private final com.bluemoon.modules.vehicle.repository.ParkingRegistrationRepository parking;
+    @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager entities;
+    private final com.bluemoon.modules.household.repository.HouseholdRepository households;
 
     public InvoiceCalculationService(FeePeriodRepository periods, PeriodFeeItemRepository prices,
             ApartmentRepository apartments, ResidentRepository residents,
-            PeriodPayerChoiceService responsibility, AdminWriteGuard guard) {
+            PeriodPayerChoiceService responsibility, AdminWriteGuard guard,
+            com.bluemoon.modules.vehicle.repository.ParkingRegistrationRepository parking,
+            com.bluemoon.modules.household.repository.HouseholdRepository households) {
         this.periods=periods;this.prices=prices;this.apartments=apartments;this.residents=residents;
         this.responsibility=responsibility;this.guard=guard;
+        this.parking=parking;
+        this.households=households;
     }
 
     /** Pure calculation/snapshot preparation. This method never saves invoices or invoice items. */
@@ -68,6 +75,7 @@ public class InvoiceCalculationService {
         var responsible = responsibility.resolve(actor, periodId, apartmentId, cutoff);
         if (responsible.isEmpty()) return Optional.empty();
         var selected = responsible.orElseThrow();
+        if (currentPricing) households.findByIdForUpdate(selected.householdId()).orElseThrow(() -> missing("Không tìm thấy hộ chịu phí"));
         BigDecimal area=scaleArea(apartment.getArea());
         if(!selected.apartmentId().equals(apartmentId)) throw invalid("Kết quả xác định hộ không khớp căn hộ");
         Resident head=residents.findById(selected.representativeResidentId())
@@ -82,13 +90,30 @@ public class InvoiceCalculationService {
             if(item.getFeeType()==null || item.getFeeType().getId()==null || !item.getFeeType().isActive())
                 throw failure("INVOICE_FEE_TYPE_INVALID","Khoản phí áp dụng không còn hợp lệ");
             String unit=requiredText(item.getUnit(),"Đơn vị khoản phí không hợp lệ");
-            if(!AREA_UNIT.equals(unit) || item.getFeeType().getCalculationMethod()!=CalculationMethod.BY_AREA)
+            var method=item.getFeeType().getCalculationMethod();
+            BigDecimal quantity=area;
+            if (method==CalculationMethod.BY_VEHICLE && PeriodFeeItem.VEHICLE_UNIT.equals(unit)) {
+                var type=switch(item.getFeeType().getCode()) {
+                    case "PARKING_MOTORBIKE" -> com.bluemoon.modules.vehicle.entity.VehicleType.MOTORBIKE;
+                    case "PARKING_CAR" -> com.bluemoon.modules.vehicle.entity.VehicleType.CAR;
+                    default -> throw failure("INVOICE_FEE_TYPE_INVALID","Loại phí phương tiện không hợp lệ");
+                };
+                var serviceMonth=java.time.YearMonth.of(period.getYear(),period.getMonth());
+                long count;
+                if (currentPricing) {
+                    var records=parking.findMonthlyForUpdate(selected.householdId(),type,serviceMonth.atDay(1),serviceMonth.atEndOfMonth());
+                    records.forEach(p -> entities.refresh(p,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE));
+                    count=records.stream().map(com.bluemoon.modules.vehicle.entity.ParkingRegistration::getLicensePlate).distinct().count();
+                } else count=parking.countMonthlyVehicles(selected.householdId(),type,serviceMonth.atDay(1),serviceMonth.atEndOfMonth());
+                quantity=BigDecimal.valueOf(count).setScale(2);
+                if (quantity.signum()==0) continue;
+            } else if (method!=CalculationMethod.BY_AREA || !AREA_UNIT.equals(unit))
                 throw failure("INVOICE_UNIT_UNSUPPORTED","Cách tính hoặc đơn vị khoản phí chưa được hỗ trợ");
             BigDecimal price=scalePrice(item.getUnitPrice());
-            BigDecimal amount=area.multiply(price).setScale(MONEY_SCALE,RoundingMode.HALF_UP);
+            BigDecimal amount=quantity.multiply(price).setScale(MONEY_SCALE,RoundingMode.HALF_UP);
             if(amount.signum()<=0) throw failure("INVOICE_AMOUNT_INVALID","Thành tiền khoản phí phải lớn hơn 0");
             if(amount.precision()>18) throw invalid("Thành tiền vượt giới hạn lưu trữ VND");
-            var line=new InvoiceLineDraft(item.getFeeType().getId(),requiredText(item.getFeeType().getName(),"Tên khoản phí không hợp lệ"),unit,area,price,amount);
+            var line=new InvoiceLineDraft(item.getFeeType().getId(),requiredText(item.getFeeType().getName(),"Tên khoản phí không hợp lệ"),unit,area,price,amount,method,quantity);
             lines.add(line);total=total.add(amount);
         }
         if(total.precision()>18) throw invalid("Tổng tiền vượt giới hạn lưu trữ VND");

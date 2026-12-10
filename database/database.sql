@@ -1,5 +1,5 @@
--- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V32.
--- Backend dong goi file nay thanh Flyway baseline B32 khi build.
+-- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V36.
+-- Backend dong goi file nay thanh Flyway baseline B36 khi build.
 -- Dung cho database MOI. Database da co Flyway history tiep tuc dung migration nang cap.
 -- Khong import file nay len database dang co du lieu; khong chua seed tai khoan/du lieu ca nhan.
 -- Thiet ke muc tieu va cac module chua trien khai: BlueMoon_v1.0_Codex_Spec.md.
@@ -620,3 +620,107 @@ CREATE TABLE notification_logs (
     INDEX ix_notification_logs_sent (sent_at),
     INDEX ix_notification_logs_invoice (invoice_id)
 );
+
+CREATE TABLE vehicles (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    household_id BIGINT NOT NULL,
+    license_plate VARCHAR(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    vehicle_type VARCHAR(20) NOT NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT fk_vehicle_household FOREIGN KEY (household_id) REFERENCES households(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_vehicle_plate CHECK (license_plate REGEXP '^[A-Z0-9]+$'),
+    CONSTRAINT ck_vehicle_type CHECK (vehicle_type IN ('MOTORBIKE', 'CAR')),
+    UNIQUE KEY uq_vehicle_identity (id, license_plate),
+    INDEX ix_vehicle_household (household_id)
+);
+
+CREATE TABLE parking_registrations (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    vehicle_id BIGINT NOT NULL,
+    license_plate VARCHAR(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    start_date DATE NOT NULL,
+    end_date DATE NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+    active_license_plate VARCHAR(20) CHARACTER SET ascii COLLATE ascii_bin
+        GENERATED ALWAYS AS (CASE WHEN status = 'ACTIVE' THEN license_plate ELSE NULL END) STORED,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    CONSTRAINT fk_parking_vehicle FOREIGN KEY (vehicle_id, license_plate) REFERENCES vehicles(id, license_plate) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_parking_status CHECK (status IN ('ACTIVE', 'INACTIVE')),
+    CONSTRAINT ck_parking_dates CHECK (end_date IS NULL OR end_date >= start_date),
+    CONSTRAINT ck_parking_lifecycle CHECK ((status = 'ACTIVE' AND end_date IS NULL) OR (status = 'INACTIVE' AND end_date IS NOT NULL)),
+    UNIQUE KEY uq_parking_active_plate (active_license_plate),
+    INDEX ix_parking_vehicle_history (vehicle_id, start_date, id),
+    INDEX ix_parking_status_start (status, start_date)
+);
+
+ALTER TABLE parking_registrations
+    ADD COLUMN household_id BIGINT NULL,
+    ADD COLUMN vehicle_type VARCHAR(20) NULL;
+UPDATE parking_registrations p JOIN vehicles v ON v.id = p.vehicle_id
+SET p.household_id = v.household_id, p.vehicle_type = v.vehicle_type;
+ALTER TABLE parking_registrations
+    MODIFY household_id BIGINT NOT NULL,
+    MODIFY vehicle_type VARCHAR(20) NOT NULL,
+    DROP FOREIGN KEY fk_parking_vehicle,
+    ADD CONSTRAINT fk_parking_vehicle_identity FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    ADD CONSTRAINT fk_parking_household FOREIGN KEY (household_id) REFERENCES households(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    ADD CONSTRAINT ck_parking_type CHECK (vehicle_type IN ('MOTORBIKE', 'CAR')),
+    ADD CONSTRAINT ck_parking_plate CHECK (license_plate REGEXP '^[A-Z0-9]+$'),
+    ADD INDEX ix_parking_household (household_id, start_date);
+
+ALTER TABLE residence_requests
+    MODIFY request_type ENUM('UPDATE_RESIDENT','ADD_RESIDENT','REMOVE_RESIDENT','CHANGE_REPRESENTATIVE',
+        'PERMANENT_RESIDENCE','TEMPORARY_RESIDENCE','TEMPORARY_ABSENCE','MOVE_OUT_HOUSEHOLD',
+        'REGISTER_VEHICLE','STOP_VEHICLE') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UPDATE_RESIDENT',
+    ADD COLUMN vehicle_id BIGINT NULL,
+    ADD COLUMN parking_registration_id BIGINT NULL,
+    ADD CONSTRAINT fk_request_vehicle FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE RESTRICT,
+    ADD CONSTRAINT fk_request_parking FOREIGN KEY (parking_registration_id) REFERENCES parking_registrations(id) ON DELETE RESTRICT,
+    ADD INDEX ix_requests_type_status (request_type, status, id);
+
+CREATE TABLE request_result_notifications (
+    request_id BIGINT NOT NULL PRIMARY KEY,
+    recipient_user_id BIGINT NOT NULL,
+    message VARCHAR(1000) NOT NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT fk_request_result_request FOREIGN KEY (request_id) REFERENCES residence_requests(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_request_result_user FOREIGN KEY (recipient_user_id) REFERENCES users(id) ON DELETE RESTRICT,
+    INDEX ix_request_result_recipient (recipient_user_id, created_at, request_id)
+);
+
+ALTER TABLE fee_types
+    DROP CHECK ck_fee_types_code,
+    DROP CHECK ck_fee_types_method,
+    MODIFY calculation_method ENUM('BY_AREA','BY_VEHICLE') NOT NULL DEFAULT 'BY_AREA',
+    ADD COLUMN default_unit_price DECIMAL(15,2) NULL,
+    ADD CONSTRAINT ck_fee_types_code_v36 CHECK (code IN ('SERVICE','MANAGEMENT','PARKING_MOTORBIKE','PARKING_CAR')),
+    ADD CONSTRAINT ck_fee_types_method_v36 CHECK (
+        (code IN ('SERVICE','MANAGEMENT') AND calculation_method='BY_AREA') OR
+        (code IN ('PARKING_MOTORBIKE','PARKING_CAR') AND calculation_method='BY_VEHICLE')),
+    ADD CONSTRAINT ck_fee_types_default_price CHECK (default_unit_price IS NULL OR default_unit_price>0);
+
+INSERT INTO fee_types(code,name,description,calculation_method,default_unit_price) VALUES
+('PARKING_MOTORBIKE','Phí gửi xe máy','Bao gồm xe máy điện. Gửi ít nhất một ngày trong tháng tính đủ tháng.','BY_VEHICLE',70000.00),
+('PARKING_CAR','Phí gửi ô tô','Gửi ít nhất một ngày trong tháng tính đủ tháng.','BY_VEHICLE',1200000.00);
+
+ALTER TABLE period_fee_items
+    DROP CHECK ck_period_fee_items_unit,
+    ADD CONSTRAINT ck_period_fee_items_unit_v36 CHECK (unit IN ('VND/M2/MONTH','VND/VEHICLE/MONTH'));
+
+ALTER TABLE invoice_items
+    ADD COLUMN calculation_method_snapshot ENUM('BY_AREA','BY_VEHICLE') NOT NULL DEFAULT 'BY_AREA',
+    ADD COLUMN quantity_snapshot DECIMAL(10,2) NULL;
+UPDATE invoice_items SET quantity_snapshot=area_snapshot;
+ALTER TABLE invoice_items
+    DROP CHECK ck_invoice_items_unit,
+    DROP CHECK ck_invoice_items_amount_snapshot,
+    ADD CONSTRAINT ck_invoice_items_unit_v36 CHECK (
+        (calculation_method_snapshot='BY_AREA' AND unit_snapshot='VND/M2/MONTH'
+            AND (quantity_snapshot IS NULL OR quantity_snapshot=area_snapshot)) OR
+        (calculation_method_snapshot='BY_VEHICLE' AND unit_snapshot='VND/VEHICLE/MONTH'
+            AND quantity_snapshot IS NOT NULL AND quantity_snapshot>0 AND quantity_snapshot=FLOOR(quantity_snapshot))),
+    ADD CONSTRAINT ck_invoice_items_quantity CHECK (quantity_snapshot IS NULL OR quantity_snapshot>0),
+    ADD CONSTRAINT ck_invoice_items_amount_v36 CHECK (amount=ROUND(COALESCE(quantity_snapshot,area_snapshot)*unit_price_snapshot,0));
+
+CREATE INDEX ix_parking_monthly ON parking_registrations(household_id,vehicle_type,start_date,end_date,license_plate);

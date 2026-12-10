@@ -41,6 +41,7 @@ class FeeTypeIntegrationTest {
     MockHttpSession admin, staff, resident;
 
     @BeforeEach void setup() throws Exception {
+        jdbc.update("delete from fee_types where code in ('PARKING_MOTORBIKE','PARKING_CAR')");
         assertThat(jdbc.queryForObject("select count(*) from fee_types", Integer.class)).as("Use an isolated fee test schema").isZero();
         admin = login("test_admin", "Admin-Test-Only-2026");
         staff = login("test_staff", "Staff-Test-Only-2026");

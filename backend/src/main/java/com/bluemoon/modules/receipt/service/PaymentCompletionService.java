@@ -85,7 +85,7 @@ public class PaymentCompletionService {
             throw error("INVOICE_ITEMS_INVALID", "Invoice items must be non-empty and sum to the invoice total");
         // Preserve fractional unit prices and quantities without losing snapshot precision.
         var snapshots=lines.stream().map(i->new ReceiptItemSnapshot(i.getFeeNameSnapshot(),i.getUnitSnapshot(),
-                i.getAreaSnapshot().toPlainString(),i.getUnitPriceSnapshot(),i.getAmount().longValueExact())).toList();
+                i.getQuantitySnapshot().toPlainString(),i.getUnitPriceSnapshot(),i.getAmount().longValueExact())).toList();
         var receipt=new Receipt("PT"+UUID.randomUUID().toString().replace("-","").substring(0,30),
                 ReceiptType.INVOICE,c.paymentMethod(),invoice.getId(),null,invoice.getHousehold(),invoice.getApartment(),
                 invoice.getResponsibleUser(),c.payerName(),invoice.getApartmentCodeSnapshot(),invoice.getFeePeriod().getName(),

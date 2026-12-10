@@ -29,7 +29,7 @@ import { PeriodPauseControl } from '../components/PeriodPauseControl'
 import '../fees.css'
 
 type Stats = { total: number; notStarted: number; collecting: number; paused: number; ended: number }
-function rate(price: string | null, state: FeePeriod['serviceFeeState']) { return price ? <span className="period-unit-price"><strong>{formatRate(price)}</strong> <small>đ/m²</small></span> : <span className="ui-hint">{state === 'NOT_APPLICABLE' ? 'Không áp dụng' : 'Chưa thiết lập'}</span> }
+function rate(price: string | null | undefined, state: FeePeriod['serviceFeeState'] = 'NOT_CONFIGURED', unit = 'đ/m²/tháng') { return price ? <span className="period-unit-price"><strong>{formatRate(price)}</strong> <small>{unit}</small></span> : <span className="ui-hint">{state === 'NOT_APPLICABLE' ? 'Không áp dụng' : 'Chưa thiết lập'}</span> }
 export function FeePeriodsPage() {
   const { user: exportUser } = useAuth()
   const [params, setParams] = useSearchParams(), navigate = useNavigate()
@@ -76,8 +76,10 @@ export function FeePeriodsPage() {
         { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
         { header: 'Tên đợt thu', value: r => r.name, width: 28 },
         { header: 'Kỳ thu', value: r => `Tháng ${r.displayName}`, width: 14 },
-        { header: 'Phí quản lý (đ/m²)', value: r => r.managementUnitPrice === null ? '—' : Number(r.managementUnitPrice), width: 18 },
-        { header: 'Phí dịch vụ (đ/m²)', value: r => r.serviceUnitPrice === null ? '—' : Number(r.serviceUnitPrice), width: 18 },
+        { header: 'Phí quản lý (đ/m²/tháng)', value: r => r.managementUnitPrice === null ? '—' : Number(r.managementUnitPrice), width: 18 },
+        { header: 'Phí dịch vụ (đ/m²/tháng)', value: r => r.serviceUnitPrice === null ? '—' : Number(r.serviceUnitPrice), width: 18 },
+        { header: 'Phí gửi xe máy (đ/xe/tháng)', value: r => r.motorbikeUnitPrice == null ? '—' : Number(r.motorbikeUnitPrice), width: 24 },
+        { header: 'Phí gửi ô tô (đ/xe/tháng)', value: r => r.carUnitPrice == null ? '—' : Number(r.carUnitPrice), width: 24 },
         { header: 'Hạn thanh toán', value: r => r.dueDate, width: 16 },
         { header: 'Ngày kết thúc dự kiến', value: r => r.expectedEndDate, width: 20 },
         { header: 'Trạng thái', value: r => PERIOD_STATE_LABEL[r.displayState], width: 18 },
@@ -103,9 +105,11 @@ export function FeePeriodsPage() {
       <div className="ui-field"><label htmlFor="periods-sort">Sắp xếp</label><SelectControl id="periods-sort" value={sort} onChange={event => query({ sort: event.target.value, page: '0' })}><option value="year,desc">Mới nhất</option><option value="year,asc">Cũ nhất</option><option value="name,asc">Tên A–Z</option><option value="createdAt,desc">Mới tạo</option></SelectControl></div>
     </div><div className="ui-filter-actions"><Button type="submit">Tìm kiếm</Button><ActionButton action="clearFilters" onClick={() => { setParams({}); setSearch(''); setYearInput(''); setFilterError('') }}>Xóa bộ lọc</ActionButton></div></FilterBar>}>
       <Table caption="Danh sách đợt thu phí" rows={data?.items || []} rowKey={p => p.id} loading={loading} error={error} onRetry={() => setAttempt(value => value + 1)} columns={[
-        { key: 'name', title: 'Tên đợt thu', render: p => <><strong>{p.name}</strong><div className="ui-hint">Tháng {p.displayName}</div></> },
+        { key: 'name', title: 'Tên đợt thu', render: p => <><strong>{p.name}</strong><div className="ui-hint">Tháng sử dụng dịch vụ: {p.displayName}</div></> },
         { key: 'management', title: 'Phí quản lý', render: p => rate(p.managementUnitPrice, p.managementFeeState) },
         { key: 'service', title: 'Phí dịch vụ', render: p => rate(p.serviceUnitPrice, p.serviceFeeState) },
+        { key: 'motorbike', title: 'Phí gửi xe máy', render: p => rate(p.motorbikeUnitPrice, p.motorbikeFeeState, 'đ/xe/tháng') },
+        { key: 'car', title: 'Phí gửi ô tô', render: p => rate(p.carUnitPrice, p.carFeeState, 'đ/xe/tháng') },
         { key: 'start', title: 'Hạn thanh toán', render: p => formatDate(p.dueDate) },
         { key: 'end', title: 'Ngày kết thúc dự kiến', render: p => formatDate(p.expectedEndDate) },
         { key: 'state', title: 'Trạng thái', render: p => <Badge tone={PERIOD_STATE_TONE[p.displayState]}>{PERIOD_STATE_LABEL[p.displayState]}</Badge> },

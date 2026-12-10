@@ -38,7 +38,7 @@ class FeePeriodConcurrencyTest {
     final Set<Long> createdPeriods = ConcurrentHashMap.newKeySet();
 
     @BeforeEach void setup() {
-        assertThat(jdbc.queryForObject("select count(*) from fee_types", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from fee_types where code in ('SERVICE','MANAGEMENT')", Integer.class)).isZero();
         tx = new TransactionTemplate(transactions);
         admin = SessionUser.from(users.findByUsername("test_admin").orElseThrow());
         staff = SessionUser.from(users.findByUsername("test_staff").orElseThrow());

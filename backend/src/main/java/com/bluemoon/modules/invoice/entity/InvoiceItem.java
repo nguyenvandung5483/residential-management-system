@@ -22,6 +22,11 @@ public class InvoiceItem {
     private String unitSnapshot;
     @Column(name = "area_snapshot", nullable = false, precision = 10, scale = 2, updatable = false)
     private BigDecimal areaSnapshot;
+    @Enumerated(EnumType.STRING)
+    @Column(name="calculation_method_snapshot",nullable=false,updatable=false)
+    private com.bluemoon.modules.fee.entity.CalculationMethod calculationMethodSnapshot = com.bluemoon.modules.fee.entity.CalculationMethod.BY_AREA;
+    @Column(name="quantity_snapshot",precision=10,scale=2,updatable=false)
+    private BigDecimal quantitySnapshot;
     @Column(name = "unit_price_snapshot", nullable = false, precision = 15, scale = 2, updatable = false)
     private BigDecimal unitPriceSnapshot;
     @Column(nullable = false, precision = 18, scale = 0, updatable = false)
@@ -34,10 +39,19 @@ public class InvoiceItem {
         this.invoice = invoice; this.feeType = feeType; this.feeNameSnapshot = feeNameSnapshot;
         this.unitSnapshot = unitSnapshot;
         this.areaSnapshot = areaSnapshot.setScale(2, RoundingMode.UNNECESSARY);
+        this.quantitySnapshot = this.areaSnapshot;
         this.unitPriceSnapshot = unitPriceSnapshot.setScale(2, RoundingMode.UNNECESSARY);
         this.amount = amount.setScale(0, RoundingMode.UNNECESSARY);
     }
     public Long getId() { return id; }
+    public InvoiceItem(Invoice invoice, FeeType feeType, String name, String unit, BigDecimal area,
+            BigDecimal price, BigDecimal amount, com.bluemoon.modules.fee.entity.CalculationMethod method, BigDecimal quantity) {
+        this(invoice,feeType,name,unit,area,price,amount);
+        this.calculationMethodSnapshot=method;
+        this.quantitySnapshot=quantity.setScale(2,RoundingMode.UNNECESSARY);
+    }
+    public com.bluemoon.modules.fee.entity.CalculationMethod getCalculationMethodSnapshot() { return calculationMethodSnapshot; }
+    public BigDecimal getQuantitySnapshot() { return quantitySnapshot==null?areaSnapshot:quantitySnapshot; }
     public Invoice getInvoice() { return invoice; }
     public FeeType getFeeType() { return feeType; }
     public String getFeeNameSnapshot() { return feeNameSnapshot; }

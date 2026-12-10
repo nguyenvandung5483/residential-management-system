@@ -7,6 +7,7 @@ import { SelectControl } from '../../../components/ui/SelectControl'
 import { Button } from '../../../components/ui/Button'
 import { PageState } from '../../../components/ui/PageState'
 import type { FeePage, FeeType, PeriodFeeItem } from '../types'
+import { unitLabel } from '../types'
 import { parseVietnamesePrice, formatRate } from '../pricing'
 
 export function PeriodPriceEditor({ periodId, item, configuredIds, onClose, onSaved }: {
@@ -32,6 +33,8 @@ export function PeriodPriceEditor({ periodId, item, configuredIds, onClose, onSa
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [item, attempt])
+  const selectedFee = fees.find(fee => fee.id === feeId)
+  const unit = item?.unit || selectedFee?.unit || (selectedFee?.calculationMethod === 'BY_VEHICLE' ? 'VND/VEHICLE/MONTH' : 'VND/M2/MONTH')
   const available = fees.filter(fee => !configuredIds.includes(fee.id))
   const ready = !!item || (!loading && !loadError && available.length > 0)
   async function submit(event: FormEvent) {
@@ -62,11 +65,11 @@ export function PeriodPriceEditor({ periodId, item, configuredIds, onClose, onSa
           : <div className="fee-form-fields">
             {item ? <Input label="Loại phí" value={`${item.feeCode} — ${item.feeName}`} readOnly />
               : <div className="ui-field"><label htmlFor="period-fee">Loại phí <span className="ui-required">*</span></label><SelectControl id="period-fee" required value={feeId} disabled={busy} aria-invalid={!!fields.feeTypeId} aria-describedby={fields.feeTypeId ? 'period-fee-error' : undefined}
-                onChange={event => { setFeeId(event.target.value); setFields(current => ({ ...current, feeTypeId: '' })); setError('') }}>
+                onChange={event => { setFeeId(event.target.value); const selected = fees.find(fee => fee.id === event.target.value); setPrice(selected?.defaultUnitPrice ? formatRate(selected.defaultUnitPrice) : ''); setFields(current => ({ ...current, feeTypeId: '' })); setError('') }}>
                 <option value="">Chọn loại phí</option>{available.map(fee => <option key={fee.id} value={fee.id}>{fee.code} — {fee.name}</option>)}
               </SelectControl>{fields.feeTypeId && <p id="period-fee-error" role="alert" className="field-error">{fields.feeTypeId}</p>}</div>}
             <Input id="period-price" ref={firstInput} label="Đơn giá" inputMode="decimal" autoComplete="off" required maxLength={32} value={price} disabled={busy} error={fields.unitPrice}
-              hint="Ví dụ: 5.000 hoặc 5.000,50." endAdornment={<span className="ui-input-adornment">đ/m²</span>} onBlur={() => { const normalized = parseVietnamesePrice(price); if (normalized) setPrice(formatRate(normalized)) }}
+              hint="Ví dụ: 5.000 hoặc 5.000,50." endAdornment={<span className="ui-input-adornment">{unitLabel(unit)}</span>} onBlur={() => { const normalized = parseVietnamesePrice(price); if (normalized) setPrice(formatRate(normalized)) }}
               onChange={event => { setPrice(event.target.value); setFields(current => ({ ...current, unitPrice: '' })); setError('') }} />
           </div>}
       {error && <p className="login-error" role="alert">{error}</p>}

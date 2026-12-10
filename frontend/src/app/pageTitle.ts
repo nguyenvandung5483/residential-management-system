@@ -2,6 +2,9 @@
 export function pageTitle(pathname: string, dev = false): string {
   const path = pathname.replace(/\/+$/, '') || '/'
   const titles: Record<string, string> = {
+    '/vehicles': 'Quản lý phương tiện',
+    '/my-vehicles': 'Phương tiện của hộ',
+    '/vehicle-requests': 'Yêu cầu phương tiện',
     '/settings/integrations': 'Cấu hình hệ thống',
     '/': 'Giới thiệu', '/login': 'Đăng nhập', '/dashboard': 'Tổng quan', '/notifications': 'Thông báo hệ thống',
     '/profile': 'Hồ sơ cá nhân', '/users': 'Quản lý tài khoản',

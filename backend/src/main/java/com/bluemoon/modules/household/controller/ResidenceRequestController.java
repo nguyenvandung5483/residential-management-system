@@ -66,6 +66,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class ResidenceRequestController {
     private static final Set<String> VALID_STATUSES = Set.of("PENDING", "APPROVED", "REJECTED", "CANCELLED");
     private static final Set<String> VALID_REQUEST_TYPES = Set.of(
+            "REGISTER_VEHICLE",
+            "STOP_VEHICLE",
             "ADD_RESIDENT",
             "UPDATE_RESIDENT",
             "REMOVE_RESIDENT",
@@ -75,6 +77,7 @@ public class ResidenceRequestController {
             "TEMPORARY_ABSENCE",
             "MOVE_OUT_HOUSEHOLD");
 
+    private final com.bluemoon.modules.vehicle.service.VehicleRequestWorkflow vehicleRequests;
     private final JdbcTemplate jdbc;
     private final HouseholdContactService contacts;
     private final HouseholdRepository households;
@@ -100,7 +103,9 @@ public class ResidenceRequestController {
             ResidenceRegistrationService registrationService,
             ResidenceEventService events,
             AdminWriteGuard guard,
-            ObjectMapper mapper) {
+            ObjectMapper mapper,
+            com.bluemoon.modules.vehicle.service.VehicleRequestWorkflow vehicleRequests) {
+        this.vehicleRequests = vehicleRequests;
         this.jdbc = jdbc;
         this.contacts = contacts;
         this.households = households;
@@ -292,6 +297,26 @@ public class ResidenceRequestController {
             LocalDate endDate,
             String addressOrDestination,
             String reason) {}
+
+    @PostMapping("/register-vehicle")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String,String> registerVehicle(@AuthenticationPrincipal SessionUser actor,
+            @Valid @RequestBody com.bluemoon.modules.vehicle.service.VehicleRequestWorkflow.Registration body) throws Exception {
+        return vehicleRequests.register(actor, body);
+    }
+
+    @PostMapping("/stop-vehicle")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String,String> stopVehicle(@AuthenticationPrincipal SessionUser actor,
+            @Valid @RequestBody com.bluemoon.modules.vehicle.service.VehicleRequestWorkflow.Stop body) throws Exception {
+        return vehicleRequests.stop(actor, body);
+    }
+
+    private String scopeSql(String scope) {
+        if (scope == null || scope.isBlank()) return "";
+        if (!"VEHICLE".equals(scope)) throw invalid("Phạm vi yêu cầu không hợp lệ");
+        return " and q.request_type in ('REGISTER_VEHICLE','STOP_VEHICLE')";
+    }
 
     @PostMapping("/add-member")
     @ResponseStatus(HttpStatus.CREATED)
@@ -582,6 +607,7 @@ public class ResidenceRequestController {
             @RequestParam(defaultValue = "") String status,
             @RequestParam(defaultValue = "") String requestType,
             @RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "") String scope,
             @RequestParam(defaultValue = "0") @Min(0) int page) {
         if (page < 0 || page > 1000000) {
             throw invalid("Trang không hợp lệ");
@@ -589,6 +615,8 @@ public class ResidenceRequestController {
         String normalizedStatus = normalizeFilter(status, VALID_STATUSES, "Trạng thái không hợp lệ");
         String normalizedType = normalizeFilter(requestType, VALID_REQUEST_TYPES, "Loại yêu cầu không hợp lệ");
         String pattern = QueryUtils.toLikePattern(q, 120, "q", "Từ khóa tìm kiếm tối đa 120 ký tự", false);
+        String compactPlate = q.replaceAll("[\\s.\\-]", "");
+        String platePattern = QueryUtils.toLikePattern(compactPlate.isEmpty() ? q : compactPlate, 120, "q", "Invalid search", false);
 
         String baseSql = """
                 select cast(q.id as char) id,
@@ -601,6 +629,8 @@ public class ResidenceRequestController {
                                 JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.newResident.fullName')),
                                 JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.residentName')),
                                 JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.candidateName')),
+                                JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.licensePlate')),
+                                JSON_UNQUOTE(JSON_EXTRACT(q.before_snapshot,'$.licensePlate')),
                                 head.full_name,
                                 hu.full_name) residentName,
                        coalesce(head.full_name, hu.full_name) headName,
@@ -622,7 +652,7 @@ public class ResidenceRequestController {
                 left join residents r on r.id = q.resident_id
                 left join residents head on head.household_id = h.id and head.active = 1 and head.relationship = 'HEAD'
                 """;
-        StringBuilder where = new StringBuilder(" where 1=1");
+        StringBuilder where = new StringBuilder(" where 1=1" + scopeSql(scope));
         List<Object> params = new ArrayList<>();
         if (actor.role() == Role.RESIDENT) {
             var household = contacts.lockOwnHousehold(actor);
@@ -648,13 +678,18 @@ public class ResidenceRequestController {
                                 JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.newResident.fullName')),
                                 JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.residentName')),
                                 JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.candidateName')),
+                                JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.licensePlate')),
+                                JSON_UNQUOTE(JSON_EXTRACT(q.before_snapshot,'$.licensePlate')),
                                 head.full_name,
                                 hu.full_name)) like ? escape '!'
+                     or lower(coalesce(JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.licensePlate')), JSON_UNQUOTE(JSON_EXTRACT(q.before_snapshot,'$.licensePlate')), '')) like ? escape '!'
                      or lower(coalesce(q.reason, '')) like ? escape '!'
                      or lower(coalesce(reqUser.full_name, '')) like ? escape '!')""");
-            for (int i = 0; i < 4; i++) {
-                params.add(pattern);
-            }
+            params.add(pattern);
+            params.add(pattern);
+            params.add(platePattern);
+            params.add(pattern);
+            params.add(pattern);
         }
         params.add(page * 20);
         return jdbc.queryForList(baseSql + where + " order by q.id desc limit 20 offset ?", params.toArray());
@@ -662,13 +697,13 @@ public class ResidenceRequestController {
 
     @GetMapping("/statistics")
     @Transactional(readOnly = true)
-    public Map<String, Long> statistics(@AuthenticationPrincipal SessionUser actor) {
+    public Map<String, Long> statistics(@AuthenticationPrincipal SessionUser actor, @RequestParam(defaultValue = "") String scope) {
         guard.authorizeManagementRead(actor, "Chỉ Ban quản trị được xem thống kê yêu cầu cư trú");
         var counts = new LinkedHashMap<String, Long>();
         for (String state : List.of("PENDING", "APPROVED", "REJECTED", "CANCELLED")) {
             counts.put(state, 0L);
         }
-        for (var row : jdbc.queryForList("select status, count(*) amount from residence_requests group by status")) {
+        for (var row : jdbc.queryForList("select q.status, count(*) amount from residence_requests q where 1=1" + scopeSql(scope) + " group by q.status")) {
             counts.put(String.valueOf(row.get("status")), ((Number) row.get("amount")).longValue());
         }
         return counts;
@@ -681,6 +716,7 @@ public class ResidenceRequestController {
             @RequestParam(defaultValue = "") String status,
             @RequestParam(defaultValue = "") String requestType,
             @RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "") String scope,
             @RequestParam(defaultValue = "0") int page) {
         if (page < 0 || page > 1000000) {
             throw invalid("Trang không hợp lệ");
@@ -688,15 +724,17 @@ public class ResidenceRequestController {
         String normalizedStatus = normalizeFilter(status, VALID_STATUSES, "Trạng thái không hợp lệ");
         String normalizedType = normalizeFilter(requestType, VALID_REQUEST_TYPES, "Loại yêu cầu không hợp lệ");
         String pattern = QueryUtils.toLikePattern(q, 120, "q", "Từ khóa tìm kiếm tối đa 120 ký tự", false);
+        String compactPlate = q.replaceAll("[\\s.\\-]", "");
+        String platePattern = QueryUtils.toLikePattern(compactPlate.isEmpty() ? q : compactPlate, 120, "q", "Invalid search", false);
 
         var household = contacts.lockOwnHousehold(actor);
-        String scope = " from residence_requests q left join residents r on r.id=q.resident_id where q.household_id=? and q.requested_by=?";
+        String baseScope = " from residence_requests q left join residents r on r.id=q.resident_id where q.household_id=? and q.requested_by=?" + scopeSql(scope);
         var counts = new LinkedHashMap<String, Long>();
         for (String state : List.of("PENDING", "APPROVED", "REJECTED", "CANCELLED")) {
             counts.put(state, 0L);
         }
         for (var row : jdbc.queryForList(
-                "select q.status,count(*) amount from residence_requests q where q.household_id=? and q.requested_by=? group by q.status",
+                "select q.status,count(*) amount from residence_requests q where q.household_id=? and q.requested_by=?" + scopeSql(scope) + " group by q.status",
                 household.getId(), actor.id())) {
             counts.put(String.valueOf(row.get("status")), ((Number) row.get("amount")).longValue());
         }
@@ -720,14 +758,18 @@ public class ResidenceRequestController {
                                 JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.newResident.fullName')),
                                 JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.residentName')),
                                 JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.candidateName')),
+                                JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.licensePlate')),
+                                JSON_UNQUOTE(JSON_EXTRACT(q.before_snapshot,'$.licensePlate')),
                                 '')) like ? escape '!'
+                     or lower(coalesce(JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.licensePlate')), JSON_UNQUOTE(JSON_EXTRACT(q.before_snapshot,'$.licensePlate')), '')) like ? escape '!'
                      or lower(coalesce(q.reason, '')) like ? escape '!')""");
             filterParams.add(pattern);
+            filterParams.add(platePattern);
             filterParams.add(pattern);
         }
 
         Long total = jdbc.queryForObject(
-                "select count(*)" + scope + filterSql,
+                "select count(*)" + baseScope + filterSql,
                 Long.class,
                 filterParams.toArray());
         long totalCount = total == null ? 0L : total;
@@ -740,7 +782,9 @@ public class ResidenceRequestController {
                                 JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.data.fullName')),
                                 JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.newResident.fullName')),
                                 JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.residentName')),
-                                JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.candidateName'))) residentName,
+                                JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.candidateName')),
+                                JSON_UNQUOTE(JSON_EXTRACT(q.request_data,'$.licensePlate')),
+                                JSON_UNQUOTE(JSON_EXTRACT(q.before_snapshot,'$.licensePlate'))) residentName,
                        q.request_data data,
                        q.before_snapshot beforeSnapshot,
                        q.reason,
@@ -751,7 +795,7 @@ public class ResidenceRequestController {
         List<Object> pageParams = new ArrayList<>(filterParams);
         pageParams.add(page * 20);
         var items = jdbc.queryForList(
-                fields + scope + filterSql + " order by q.id desc limit 20 offset ?",
+                fields + baseScope + filterSql + " order by q.id desc limit 20 offset ?",
                 pageParams.toArray());
         return Map.of(
                 "items", items,
@@ -781,6 +825,9 @@ public class ResidenceRequestController {
         if (!decision.approved() && (note == null || note.isBlank())) {
             throw invalid("Vui lòng nhập lý do từ chối");
         }
+        if (Set.of("REGISTER_VEHICLE", "STOP_VEHICLE").contains(String.valueOf(request.get("request_type"))) && (note == null || note.isBlank())) {
+            throw invalid("Vui lòng ghi nhận lý do xét duyệt phương tiện");
+        }
         if (decision.approved()) {
             approveRequest(actor, id, request, decision);
         }
@@ -788,6 +835,7 @@ public class ResidenceRequestController {
         jdbc.update(
                 "update residence_requests set status=?,reviewed_by=?,review_note=?,reviewed_at=UTC_TIMESTAMP(6) where id=?",
                 status, actor.id(), note, id);
+        vehicleRequests.notifyResult(id, request, status, note);
         return Map.of("status", status);
     }
 
@@ -808,6 +856,7 @@ public class ResidenceRequestController {
         String rawBefore = String.valueOf(request.get("before_snapshot"));
 
         switch (requestType) {
+            case "REGISTER_VEHICLE", "STOP_VEHICLE" -> vehicleRequests.approve(actor, household, request);
             case "ADD_RESIDENT" -> {
                 var addition = mapper.readValue(rawData, Addition.class);
                 validateAddition(addition.data());
@@ -967,6 +1016,9 @@ public class ResidenceRequestController {
                     Map.of("identityNumber", "Số CCCD/định danh đã tồn tại"),
                     Map.of(),
                     Instant.now()));
+        }
+        if (message.contains("uq_parking_active_plate")) {
+            return ResponseEntity.status(409).body(ApiErrorResponse.of("VEHICLE_PLATE_ACTIVE", "Biển số đang được đăng ký gửi xe"));
         }
         if (message.contains("uk_users_username")) {
             return ResponseEntity.status(409).body(new ApiErrorResponse(

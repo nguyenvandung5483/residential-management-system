@@ -21,6 +21,7 @@ import { HouseholdMoveOutModal } from '../components/HouseholdMoveOutModal'
 import { ResidenceEventsSection, ResidentEventsModal } from '../components/ResidenceEventsSection'
 import { householdTitle } from '../types'
 import type { HouseholdDetail } from '../types'
+import { HouseholdVehicles } from '../../vehicles/VehiclesPage'
 
 export function HouseholdDetailPage() {
   const { id } = useParams()
@@ -84,8 +85,7 @@ export function HouseholdDetailPage() {
       : data && <>
         <section className="dashboard-intro apartments-intro">
           <div>
-            <p className="eyebrow">HỒ SƠ HỘ GIA ĐÌNH</p>
-            <h1>{householdTitle(data)}</h1>
+            <h2>{householdTitle(data)}</h2>
             <p className="description">
               Căn hộ <Link className="apartment-link" to={`/apartments/${data.apartment.id}`}>{data.apartment.code}</Link> · Tầng {data.apartment.floor} ({formatArea(data.apartment.area)})
             </p>
@@ -135,6 +135,7 @@ export function HouseholdDetailPage() {
         </div>
 
         {notice && <p className="profile-success" role="status">{notice}</p>}
+        {canManage && <HouseholdVehicles householdId={data.id} active={data.active} />}
 
         <div className="dashboard-grid apartment-detail-grid">
           <section className="panel" aria-labelledby="household-details-title">

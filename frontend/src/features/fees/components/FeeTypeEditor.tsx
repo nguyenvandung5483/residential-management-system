@@ -23,7 +23,7 @@ export function FeeTypeEditor({ fee, onClose, onSaved }: { fee: FeeType | null; 
     event.preventDefault()
     if (pending.current) return
     const next: Record<string, string> = {}
-    if (!fee && !FEE_CODES.some(value => value === code)) next.code = 'Vui lòng chọn SERVICE hoặc MANAGEMENT.'
+    if (!fee && !FEE_CODES.some(value => value === code)) next.code = 'Vui lòng chọn loại khoản phí được hỗ trợ.'
     if (!name.trim() || name.trim().length > 120) next.name = 'Tên khoản phí cần từ 1 đến 120 ký tự.'
     if (description.trim().length > 500) next.description = 'Mô tả tối đa 500 ký tự.'
     setFields(next); setError('')

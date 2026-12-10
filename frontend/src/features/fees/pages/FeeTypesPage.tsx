@@ -19,7 +19,8 @@ import { Modal, ConfirmDialog } from '../../../components/ui/Modal'
 import { PageState } from '../../../components/ui/PageState'
 import { Toast } from '../../../components/ui/Toast'
 import { FeeTypeEditor } from '../components/FeeTypeEditor'
-import { FEE_UNIT } from '../types'
+import { feeUnit } from '../types'
+import { formatRate } from '../pricing'
 import type { FeeType, FeePage } from '../types'
 import '../fees.css'
 
@@ -110,7 +111,8 @@ export function FeeTypesPage() {
         { header: 'Mã loại phí', value: r => r.code, width: 16 },
         { header: 'Tên khoản phí', value: r => r.name, width: 26 },
         { header: 'Mô tả', value: r => r.description || '—', width: 36 },
-        { header: 'Đơn vị tính', value: () => FEE_UNIT, width: 16 },
+        { header: 'Đơn vị tính', value: r => feeUnit(r), width: 16 },
+        { header: 'Đơn giá mặc định', value: r => r.defaultUnitPrice ? Number(r.defaultUnitPrice) : '—', width: 20 },
         { header: 'Trạng thái', value: r => (r.active ? 'Đang sử dụng' : 'Ngừng sử dụng'), width: 16 },
       ],
       rows,
@@ -133,7 +135,8 @@ export function FeeTypesPage() {
         { key: 'code', title: 'Mã loại phí', render: fee => <strong>{fee.code}</strong> },
         { key: 'name', title: 'Tên khoản phí', render: fee => fee.name },
         { key: 'description', title: 'Mô tả', render: fee => <span className="fee-description">{fee.description || '—'}</span> },
-        { key: 'unit', title: 'Đơn vị tính', render: () => FEE_UNIT },
+        { key: 'unit', title: 'Đơn vị tính', render: fee => feeUnit(fee) },
+        { key: 'defaultPrice', title: 'Đơn giá mặc định', render: fee => fee.defaultUnitPrice ? formatRate(fee.defaultUnitPrice) : '—' },
         { key: 'active', title: 'Trạng thái sử dụng', render: fee => <Badge tone={fee.active ? 'success' : 'neutral'}>{fee.active ? 'Đang sử dụng' : 'Ngừng sử dụng'}</Badge> },
         { key: 'actions', title: 'Thao tác', render: fee => <RowActions><IconButton action="view" label="Xem chi tiết" onClick={() => setDetailId(fee.id)} /><IconButton action="edit" label="Chỉnh sửa" onClick={() => { setNotice(''); setEditor({ fee }) }} />
           <IconButton action={fee.active ? 'deactivate' : 'activate'} label={fee.active ? 'Ngừng sử dụng' : 'Kích hoạt lại'} onClick={() => { setNotice(''); setAction(fee) }} /></RowActions> },
@@ -151,7 +154,7 @@ export function FeeTypesPage() {
       {detailError ? <PageState kind="error" title="Không tải được khoản phí" description={detailError} onRetry={() => setDetailAttempt(value => value + 1)} />
         : !detail ? <PageState kind="loading" title="Đang tải khoản phí…" /> : <dl className="fee-detail">
           <div><dt>Mã loại phí</dt><dd>{detail.code}</dd></div><div><dt>Tên khoản phí</dt><dd>{detail.name}</dd></div>
-          <div><dt>Mô tả</dt><dd>{detail.description || '—'}</dd></div><div><dt>Đơn vị tính</dt><dd>{FEE_UNIT}</dd></div>
+          <div><dt>Mô tả</dt><dd>{detail.description || '—'}</dd></div><div><dt>Đơn vị tính</dt><dd>{feeUnit(detail)}</dd></div>
           <div><dt>Trạng thái sử dụng</dt><dd><Badge tone={detail.active ? 'success' : 'neutral'}>{detail.active ? 'Đang sử dụng' : 'Ngừng sử dụng'}</Badge></dd></div>
           <div><dt>Ngày tạo</dt><dd>{formatDateTime(detail.createdAt)}</dd></div><div><dt>Cập nhật lần cuối</dt><dd>{formatDateTime(detail.updatedAt)}</dd></div>
         </dl>}

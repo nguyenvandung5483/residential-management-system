@@ -9,12 +9,15 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { PageState } from '../../components/ui/PageState'
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format'
 import { billingApi, type InvoiceDto, type NotificationLogDto } from './billingApi'
+import { api } from '../../lib/api'
+import type { VehicleResultNotification } from '../vehicles/types'
 import '../reports/reports.css'
 
 export function NotificationsPage() {
   const { user } = useAuth()
   const [logs, setLogs] = useState<NotificationLogDto[]>([])
   const [myInvoices, setMyInvoices] = useState<InvoiceDto[]>([])
+  const [vehicleResults, setVehicleResults] = useState<VehicleResultNotification[]>([])
   const [filter, setFilter] = useState<'ALL' | 'INVOICE' | 'PAYMENT'>('ALL')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -28,7 +31,8 @@ export function NotificationsPage() {
     setLoading(true)
     setError('')
     const request = isResident
-      ? billingApi.listMyInvoices().then(data => { if (!cancelled) setMyInvoices(data) })
+      ? Promise.all([billingApi.listMyInvoices(), api<VehicleResultNotification[]>('/my-vehicles/notifications')])
+        .then(([invoices, results]) => { if (!cancelled) { setMyInvoices(invoices); setVehicleResults(results) } })
       : billingApi.listNotifications().then(data => { if (!cancelled) setLogs(data) })
     request
       .catch((cause: unknown) => {
@@ -77,6 +81,13 @@ export function NotificationsPage() {
         </div>
       )}
 
+      {isResident && !loading && !error && !!vehicleResults.length && <DataTableCard title="Kết quả yêu cầu phương tiện" count={vehicleResults.length} countLabel="thông báo">
+        <div className="overview-events-list">{vehicleResults.map(result => <Link key={result.requestId} to="/my-vehicles" className="overview-task">
+          <span className="overview-task-icon"><AppIcon name="vehicle" /></span>
+          <span className="overview-task-copy"><strong>{result.message}</strong><span>{formatDateTime(result.createdAt)}</span></span>
+          <span className="overview-task-action">Xem <AppIcon name="next" /></span>
+        </Link>)}</div>
+      </DataTableCard>}
       <DataTableCard
         title={isResident ? 'Thông báo hóa đơn của tôi' : 'Nhật ký thông báo'}
         count={isResident ? myInvoices.length : filteredLogs.length}

@@ -55,7 +55,7 @@ function SectionHeading({ icon, title, to }: { icon: ReactNode; title: string; t
   </header>
 }
 
-export function ResidentDashboard({ fullName }: { fullName: string }) {
+export function ResidentDashboard() {
   const overview = useResidentResource(loadOverview)
   const invoices = useResidentResource(loadInvoices)
   const campaign = useResidentResource(loadCampaign)
@@ -76,7 +76,6 @@ export function ResidentDashboard({ fullName }: { fullName: string }) {
 
   return <div className="resident-home">
     <header className="resident-home-intro">
-      <h1>Xin chào, {fullName}.</h1>
       {resident && <p>{resident.hasActiveHousehold ? `Căn hộ ${resident.apartmentCode} · Chuyển vào ngày ${formatDate(resident.moveInDate)}` : 'Tài khoản hiện chưa gắn với hộ gia đình đang cư trú.'}</p>}
     </header>
     {overview.loading ? <PageState kind="loading" title="Đang tải tổng quan cư dân…" /> : overview.error || !resident ?

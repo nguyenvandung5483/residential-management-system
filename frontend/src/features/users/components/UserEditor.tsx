@@ -58,7 +58,6 @@ export function UserEditor({ account, onClose, onSaved }: Props) {
         body: JSON.stringify(account ? { fullName, email: email || null, phone: account?.role === 'RESIDENT' ? null : phone || null }
           : { username, fullName, role: draft.role, password: draft.password }),
       })
-      setDraft(current => ({ ...current, password: '' }))
       if (account && user?.role === 'ADMIN' && draft.password.trim()) {
         await api(`/users/${account.id}/admin-reset-password`, {
           method: 'POST',
@@ -66,6 +65,7 @@ export function UserEditor({ account, onClose, onSaved }: Props) {
           body: JSON.stringify({ newPassword: draft.password }),
         })
       }
+      setDraft(current => ({ ...current, password: '' }))
       onSaved(updated)
     } catch (cause) {
       if (cause instanceof ApiError) setFields(cause.fieldErrors)

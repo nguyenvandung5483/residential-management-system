@@ -51,7 +51,7 @@ class CashPaymentEssentialTest {
     });}
     @AfterEach void cleanup(){tx(()->{
         for(String sql:List.of("DELETE FROM receipts", "DELETE FROM invoice_items", "DELETE FROM invoices",
-                "DELETE FROM period_fee_items", "DELETE FROM fee_periods", "DELETE FROM fee_types",
+                "DELETE FROM period_fee_items", "DELETE FROM fee_periods", "DELETE FROM fee_types WHERE code IN ('SERVICE','MANAGEMENT')",
                 "DELETE FROM residence_registrations", "DELETE FROM residents", "DELETE FROM households", "DELETE FROM apartments"))jdbc.update(sql);
         jdbc.update("UPDATE users SET full_name=? WHERE id=?",admin.fullName(),admin.id());
         jdbc.update("DELETE FROM users WHERE id BETWEEN 100001 AND 100004");return null;

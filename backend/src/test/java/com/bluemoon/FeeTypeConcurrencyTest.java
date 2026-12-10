@@ -26,7 +26,7 @@ class FeeTypeConcurrencyTest {
     String prefix;
 
     @BeforeEach void setup() {
-        assertThat(jdbc.queryForObject("select count(*) from fee_types", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from fee_types where code in ('SERVICE','MANAGEMENT')", Integer.class)).isZero();
         prefix = "FeeRace_" + UUID.randomUUID();
     }
     @AfterEach void cleanup() {
@@ -45,7 +45,7 @@ class FeeTypeConcurrencyTest {
             var two = pool.submit(() -> create(staff, secondCode, secondName, ready, start));
             assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue(); start.countDown();
             assertThat(List.of(one.get(20, TimeUnit.SECONDS), two.get(20, TimeUnit.SECONDS))).containsExactlyInAnyOrder(201, 409);
-            assertThat(jdbc.queryForObject("select count(*) from fee_types", Integer.class)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from fee_types where code in ('SERVICE','MANAGEMENT')", Integer.class)).isEqualTo(1);
         } finally { start.countDown(); pool.shutdownNow(); pool.awaitTermination(10, TimeUnit.SECONDS); }
     }
     int create(SessionUser actor, String code, String name, CountDownLatch ready, CountDownLatch start) throws Exception {

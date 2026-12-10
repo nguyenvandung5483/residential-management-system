@@ -73,7 +73,7 @@ Sau đó nhấp đúp `Chay-BlueMoon.bat`, hoặc chạy:
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-all.ps1
 ```
 
-Script chờ MySQL riêng tại 127.0.0.1:3307 nhận được truy vấn, backend mặc định 8080, frontend mặc định 5173; cổng ứng dụng bận thì chọn cổng khác và in URL thực tế. Thêm `-NoBrowser` để không mở trình duyệt. Log ở `.local/start-*.log`.
+BlueMoon chỉ dùng **http://127.0.0.1:5173**, kết nối backend cố định tại 127.0.0.1:8080; MySQL riêng ở 127.0.0.1:3307. Nhấp đúp BAT nhiều lần sẽ mở lại cùng phiên, không tạo thêm cổng. Khi mã backend/cấu hình thay đổi, launcher khởi động lại phiên đã ghi nhận; nếu cổng bị ứng dụng không được ghi nhận chiếm, script báo lỗi và không tự đổi cổng hoặc dừng ứng dụng khác. Thêm `-NoBrowser` để không mở trình duyệt, `-Restart` để chủ động khởi động lại. Log ở `.local/start-*.log`; thông tin tiến trình nằm trong `.local/bluemoon-runtime.json`. Chạy `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stop-all.ps1` để dừng đúng phiên BlueMoon, giữ nguyên MySQL và dữ liệu.
 
 `Chay-BlueMoon.bat -CheckOnly` kiểm tra công cụ/kết nối và phiên bản database, không khởi động backend/frontend hoặc áp migration. Khi DB thiếu migration, launcher dừng và báo rõ. Nếu đã đồng ý nâng cấp, chạy `Chay-BlueMoon.bat -AllowMigrations`: script sao lưu tại `.local/mysql/backups/` trước, rồi mới cho Flyway áp migration khi backend khởi động. Sao lưu thất bại thì dừng; không tự repair, baseline hoặc xóa dữ liệu. Khi schema đã khớp code, lần sau chỉ cần nhấp đúp file BAT bình thường.
 

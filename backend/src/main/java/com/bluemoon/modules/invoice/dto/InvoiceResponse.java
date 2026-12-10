@@ -10,10 +10,12 @@ public record InvoiceResponse(String id,String invoiceNo,String feePeriodId,Stri
         String apartmentAreaSnapshot,String payerNameSnapshot,String totalAmount,InvoiceStatus status,
         LocalDate dueDate,boolean overdue,String issuedBy,Instant issuedAt,List<Item> items) {
     public record Item(String id,String feeTypeId,String feeNameSnapshot,String unitSnapshot,
-                       String areaSnapshot,String unitPriceSnapshot,String amount) {
+                       String areaSnapshot,String unitPriceSnapshot,String amount,
+                       String calculationMethodSnapshot,String quantitySnapshot) {
         public static Item from(InvoiceItem x) {
             return new Item(x.getId().toString(),x.getFeeType().getId().toString(),x.getFeeNameSnapshot(),
-                    x.getUnitSnapshot(),x.getAreaSnapshot().toPlainString(),x.getUnitPriceSnapshot().toPlainString(),x.getAmount().toPlainString());
+                    x.getUnitSnapshot(),x.getAreaSnapshot().toPlainString(),x.getUnitPriceSnapshot().toPlainString(),x.getAmount().toPlainString(),
+                    x.getCalculationMethodSnapshot().name(),x.getQuantitySnapshot().toPlainString());
         }
     }
     public static InvoiceResponse from(Invoice i,List<InvoiceItem> lines,LocalDate today) {

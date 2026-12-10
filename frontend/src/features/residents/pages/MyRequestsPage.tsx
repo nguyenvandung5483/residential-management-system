@@ -23,7 +23,8 @@ import type { OwnRequest, OwnRequestsPage, RequestStatus, RequestType } from '..
 
 const REQUEST_TYPES = Object.keys(REQUEST_TYPE_LABELS) as RequestType[]
 
-export function MyRequestsPage() {
+export function MyRequestsPage({ vehicleOnly = false, reloadKey = 0 }: { vehicleOnly?: boolean; reloadKey?: number }) {
+  const requestTypes = vehicleOnly ? REQUEST_TYPES.filter(t => t === 'REGISTER_VEHICLE' || t === 'STOP_VEHICLE') : REQUEST_TYPES
   const [params, setParams] = useSearchParams()
   const status = params.get('status') || ''
   const requestType = params.get('requestType') || ''
@@ -45,7 +46,7 @@ export function MyRequestsPage() {
     const controller = new AbortController()
     setLoading(true); setError(''); setData(null)
     api<OwnRequestsPage>(
-      `/residence-requests/mine?${new URLSearchParams({ status, requestType, q, page: String(page) })}`,
+      `/residence-requests/mine?${new URLSearchParams({ status, requestType, q, page: String(page), scope: vehicleOnly ? 'VEHICLE' : '' })}`,
       { signal: controller.signal },
     )
       .then(result => {
@@ -63,7 +64,7 @@ export function MyRequestsPage() {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [status, requestType, q, page, attempt, params, setParams])
+  }, [status, requestType, q, page, attempt, params, setParams, vehicleOnly, reloadKey])
 
   function updateFilters(patch: Record<string, string>) {
     const next = new URLSearchParams(params)
@@ -81,7 +82,7 @@ export function MyRequestsPage() {
 
   return (
     <ListPageLayout>
-      <PageHeader title="Yêu cầu của tôi" description="Theo dõi trạng thái xử lý các yêu cầu cư trú đã gửi." />
+      <PageHeader title={vehicleOnly ? 'Yêu cầu phương tiện của tôi' : 'Yêu cầu của tôi'} description="Theo dõi trạng thái xử lý và kết quả xét duyệt các yêu cầu đã gửi." />
       {notice && <p className="profile-success" role="status">{notice}</p>}
       <StatCardGroup label="Thống kê yêu cầu" className="ui-stat-group--dense">
         <StatCard label="Tổng yêu cầu" value={total === null ? '—' : total.toLocaleString('vi-VN')} icon={<AppIcon name="requests" />} />
@@ -104,7 +105,7 @@ export function MyRequestsPage() {
               <SearchInput
                 id="own-requests-search"
                 label="Tìm kiếm"
-                placeholder="Tên thành viên, lý do…"
+                placeholder={vehicleOnly ? 'Biển số, lý do…' : 'Tên thành viên, biển số, lý do…'}
                 value={queryInput}
                 onChange={e => setQueryInput(e.target.value)}
               />
@@ -124,7 +125,7 @@ export function MyRequestsPage() {
                 onChange={event => updateFilters({ requestType: event.target.value })}
               >
                 <option value="">Tất cả loại yêu cầu</option>
-                {REQUEST_TYPES.map(type => <option key={type} value={type}>{REQUEST_TYPE_LABELS[type]}</option>)}
+                {requestTypes.map(type => <option key={type} value={type}>{REQUEST_TYPE_LABELS[type]}</option>)}
               </Select>
             </div>
             <div className="ui-filter-actions">

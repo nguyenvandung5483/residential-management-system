@@ -186,3 +186,36 @@ Schema mới nhất V26, baseline build B26. V25 thêm kết quả bắt đầu 
 # Tạm dừng / tiếp tục đợt thu (V27)
 
 V27 thêm `fee_periods.collection_paused BOOLEAN NOT NULL DEFAULT FALSE`. Baseline hiện tại B28 được đóng gói từ `database.sql`; B26/B27 cũ được giữ nguyên trong resources để nâng cấp có lịch sử. Không sửa checksum migration cũ. V27 đã áp ở schema test từ lượt trước; V28 chưa được thử migration MySQL hoặc áp vào database ứng dụng.
+## Phương tiện và lịch sử gửi xe — Task 01, V33/B33
+
+- `vehicles`: hộ sở hữu (FK households), biển số chuẩn hóa, loại MOTORBIKE/CAR và thời điểm tạo. MOTORBIKE bao gồm xe máy điện. Không lưu hãng/màu hoặc hỗ trợ xe đạp, xe đạp điện.
+- `parking_registrations`: mỗi lần đăng ký là một dòng, có ngày bắt đầu, ngày kết thúc, trạng thái ACTIVE/INACTIVE và thời điểm tạo/cập nhật. ACTIVE chưa có ngày kết thúc; INACTIVE bắt buộc có ngày kết thúc không trước ngày bắt đầu. Kết thúc cùng ngày được phép.
+- Chuẩn hóa bằng `LicensePlate.normalize`: bỏ khoảng trắng ASCII, dấu chấm và gạch nối, chuyển chữ hoa, sau đó kiểm tra 1–20 ký tự A–Z/0–9. Entity chuẩn hóa trước khi lưu; hàm kiểm tra biển số ACTIVE của repository cũng chuẩn hóa trước khi tìm. DB từ chối biển số chưa chuẩn hóa.
+- Cột sinh `active_license_plate` và UNIQUE bảo đảm một biển số chỉ có một đăng ký ACTIVE trên toàn hệ thống, kể cả hai transaction ghi đồng thời. FK ghép bảo đảm biển số đăng ký khớp phương tiện. Khi triển khai service đăng ký, cần flush và xử lý lỗi UNIQUE; kiểm tra tồn tại trước khi ghi chỉ phục vụ thông báo.
+- Danh tính phương tiện (hộ, biển số, loại) không sửa qua entity. Khi chuyển hộ, kết thúc đăng ký cũ và tạo hồ sơ phương tiện cho hộ mới; bản ghi cũ giữ nguyên để tra lịch sử. Có thể đăng ký lại cùng phương tiện bằng dòng đăng ký mới.
+- Repository không cung cấp thao tác xóa; kết thúc qua `ParkingRegistration.end`, chỉ cho chuyển ACTIVE sang INACTIVE một lần. FK dùng RESTRICT, không cascade xóa lịch sử. Đây là nền tảng lưu trữ; chưa thêm API/UI, tính phí, tự kết thúc theo ngày hoặc tự kết thúc khi hộ chuyển đi.
+- DB mới dùng baseline B33 sinh từ `database.sql`; DB V32 nâng bằng V33. Giữ snapshot B32 và không sửa migration cũ. Task này không chạy migration trên DB ứng dụng.
+- Kiểm thử: `scripts/backend.ps1 -Task test -TestClass 'VehicleTest,VehicleRepositoryIntegrationTest,SchemaResourceTest'`. Test tích hợp dùng schema riêng qua TestDatabaseGuard.
+## Quản lý phương tiện — Task 02, V34/B34
+
+V34 bổ sung snapshot household_id/vehicle_type cho mỗi lần đăng ký và backfill từ phương tiện hiện có. Thay FK ghép biển số bằng FK vehicle_id RESTRICT để cho sửa thông tin hiện tại mà không sửa lịch sử đã kết thúc; snapshot biển số có CHECK chuẩn hóa riêng. Các snapshot của lần ACTIVE được cập nhật cùng phương tiện trong một transaction. UNIQUE biển số ACTIVE vẫn được giữ nguyên.
+
+Cho sửa hộ/biển số/loại/ngày bắt đầu khi ACTIVE; INACTIVE chỉ đăng ký lại, tạo dòng mới và giữ nguyên dòng cũ. Quy tắc này thay thế giới hạn entity bất biến ở mô tả Task 01 bên dưới. Service khóa phương tiện trước thay đổi, khóa hộ khi chọn hộ đăng ký, không cung cấp xóa cứng. Không tự ngừng gửi khi hộ chuyển đi.
+
+Baseline mới B34 đóng gói từ database.sql, giữ snapshot B33. Nâng V33 lên V34 đã được chạy trên schema kiểm thử riêng; DB ứng dụng chưa được migrate trong task này.
+## Yêu cầu phương tiện — Task 03/04, V35/B35
+
+V35 mở rộng residence_requests với REGISTER_VEHICLE/STOP_VEHICLE, thêm FK vehicle_id và parking_registration_id cùng index loại/trạng thái. Payload đăng ký được chuẩn hóa; yêu cầu ngừng lưu snapshot và tham chiếu đúng lần gửi xe để kiểm tra lại khi duyệt. Không tạo hệ thống xét duyệt thứ hai.
+
+request_result_notifications lưu kết quả trong ứng dụng cho requested_by; request_id là PK chống thông báo lặp, FK RESTRICT tới yêu cầu/tài khoản, index theo người nhận/thời điểm. Duyệt, cập nhật phương tiện và ghi thông báo dùng một transaction. Không có cascade xóa dữ liệu.
+
+Baseline mới B35 được đóng gói từ database.sql, giữ snapshot B34; DB V34 nâng bằng V35. Kiểm thử đã nâng schema MySQL riêng từ V34 lên V35. DB local cũng đã nâng V35 thành công sau khi sao lưu tại .local/mysql/backups/bluemoon-20261210-180747-584.sql; không repair hoặc sửa migration cũ.
+## Phí phương tiện — V36/B36, Task 05/06
+
+V36 mở rộng phương thức tính phí BY_VEHICLE, thêm hai mã danh mục PARKING_MOTORBIKE/PARKING_CAR và đơn giá mặc định 70.000/1.200.000 đ/xe/tháng. Cho phép đơn vị VND/VEHICLE/MONTH trong cấu hình đợt thu. Không sửa hoặc tự thêm khoản phí trong các đợt cũ.
+
+invoice_items bổ sung calculation_method_snapshot và quantity_snapshot; backfill số lượng dòng BY_AREA từ diện tích cũ, giữ nguyên đơn giá/thành tiền/tổng hóa đơn. CHECK phân biệt diện tích và số xe nguyên dương, kiểm tra đơn vị phù hợp phương thức và amount=ROUND(quantity*unit_price,0). quantity_snapshot NULL chỉ được chấp nhận cho dòng BY_AREA cũ được nhập qua các tương tác tương thích, khi đó quantity dùng area_snapshot; các dòng mới qua entity luôn lưu số lượng rõ ràng.
+
+Thêm index phục vụ tra lịch gửi theo hộ/loại/ngày. Phí tháng đếm biển số chuẩn hóa khác nhau có ít nhất một ngày gửi trong tháng sử dụng dịch vụ; gồm đăng ký đã kết thúc để giữ đúng nghĩa vụ cũ. Ngày kết thúc được tính trong khoảng sử dụng.
+
+B36 đóng gói database.sql; giữ snapshot B35 và migration cũ. Kết thúc gửi xe khi hộ chuyển đi là nghiệp vụ transaction, không dùng trigger sửa dữ liệu tài chính. DB local đã nâng V36 sau sao lưu .local/mysql/backups/bluemoon-20261210-202211-038.sql; số dòng và tổng tiền của invoices/invoice_items/receipts đối chiếu trước/sau giữ nguyên.

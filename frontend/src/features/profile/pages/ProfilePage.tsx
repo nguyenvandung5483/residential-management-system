@@ -89,8 +89,6 @@ export function ProfilePage() {
     } finally { pending.current = false; setSaving(false) }
   }
   return <>
-    <section className="dashboard-intro"><p className="eyebrow">TÀI KHOẢN CỦA BẠN</p><h1>Hồ sơ cá nhân</h1>
-      <p className="description">Quản lý thông tin cá nhân và liên hệ của tài khoản đang đăng nhập.</p></section>
     {loading ? <PageState kind="loading" title="Đang tải hồ sơ…" /> : error ? <PageState kind="error" title="Không tải được hồ sơ" description={error} onRetry={() => setAttempt(value => value + 1)} /> : profile &&
       <div className="dashboard-grid">
         <section className="panel" aria-labelledby="profile-details-title">

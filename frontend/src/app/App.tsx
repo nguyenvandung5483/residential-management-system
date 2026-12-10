@@ -27,6 +27,8 @@ import { ApartmentsPage } from '../features/apartments/pages/ApartmentsPage'
 import { ApartmentDetailPage } from '../features/apartments/pages/ApartmentDetailPage'
 import { HouseholdsPage } from '../features/households/pages/HouseholdsPage'
 import { HouseholdDetailPage } from '../features/households/pages/HouseholdDetailPage'
+import { VehiclesPage } from '../features/vehicles/VehiclesPage'
+import { MyVehiclesPage } from '../features/vehicles/MyVehiclesPage'
 import { ResidentsPage } from '../features/residents/pages/ResidentsPage'
 import { FeeTypesPage } from '../features/fees/pages/FeeTypesPage'
 import { PageState } from '../components/ui/PageState'
@@ -72,6 +74,7 @@ export function App() {
         </Route>
         <Route element={<ProtectedRoute roles={['RESIDENT']} />}>
           <Route path="/my-household" element={<OwnHouseholdPage />} />
+          <Route path="/my-vehicles" element={<MyVehiclesPage />} />
           <Route path="/my-requests" element={<MyRequestsPage />} />
           <Route path="/my-sepay-invoices" element={<Navigate replace to="/my-invoices" />} />
           <Route path="/my-invoices" element={<MySepayInvoicesPage />} />
@@ -80,6 +83,8 @@ export function App() {
         <Route element={<ProtectedRoute roles={['ADMIN', 'STAFF']} />}>
           <Route path="/households" element={<HouseholdsPage />} />
           <Route path="/households/:id" element={<HouseholdDetailPage />} />
+          <Route path="/vehicles" element={<VehiclesPage />} />
+          <Route path="/vehicle-requests" element={<ResidenceRequestsPage vehicleOnly />} />
           <Route path="/residents" element={<ResidentsPage />} />
           <Route path="/residence-registrations" element={<ResidenceRegistrationsPage />} />
           <Route path="/residence-events" element={<ResidenceEventsPage />} />

@@ -44,7 +44,7 @@ class FeePeriodIntegrationTest {
     Long serviceId, managementId;
 
     @BeforeEach void setup() throws Exception {
-        assertThat(jdbc.queryForObject("select count(*) from fee_types", Integer.class)).as("Use isolated financial test data").isZero();
+        assertThat(jdbc.queryForObject("select count(*) from fee_types where code in ('SERVICE','MANAGEMENT')", Integer.class)).as("Use isolated financial test data").isZero();
         admin = login("test_admin", "Admin-Test-Only-2026"); staff = login("test_staff", "Staff-Test-Only-2026");
         adminActor = SessionUser.from(users.findByUsername("test_admin").orElseThrow());
         staffActor = SessionUser.from(users.findByUsername("test_staff").orElseThrow());

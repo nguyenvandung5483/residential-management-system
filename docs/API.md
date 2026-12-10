@@ -498,3 +498,55 @@ UI chỉ đặt nút Thu tiền mặt tại chi tiết hóa đơn quản trị U
 - `GET /api/dashboard` (mọi vai trò đăng nhập; kiểm tra `isActive` và `authVersion`):
   - Với `ADMIN`/`STAFF` (`scope="MANAGEMENT"`): trả việc cần xử lý hôm nay, công nợ & dòng tiền tháng hiện tại, căn hộ & cư trú, đóng góp tháng hiện tại và 5 biến động gần nhất (`resident=null`).
   - Với `RESIDENT` (`scope="RESIDENT"`): trả hộ gia đình đang cư trú của chính tài khoản (`user_id`), thành viên/đăng ký hiệu lực, yêu cầu `PENDING`, hóa đơn `UNPAID`/quá hạn theo `responsible_user_id` và tối đa 5 phiếu thu gần nhất theo `payer_user_id` (`management=null`), bảo đảm cách ly chủ hộ cũ/hộ khác.
+# Quản lý phương tiện — Task 02 (V34)
+
+Tất cả endpoint dưới đây chỉ dành cho ADMIN/STAFF. Các thao tác ghi dùng CSRF hiện có và kiểm tra lại tài khoản/quyền trong transaction.
+
+| Method | Endpoint | Nội dung |
+|---|---|---|
+| GET | /api/vehicles?q=&type=&status=&householdId=&page=0&size=20 | Danh sách phân trang; tìm biển số đã chuẩn hóa, mã căn hộ, tên chủ hộ; type MOTORBIKE/CAR; status ACTIVE/INACTIVE |
+| GET | /api/vehicles/{id} | Chi tiết phương tiện và lần đăng ký gần nhất |
+| GET | /api/vehicles/{id}/history | Các lần đăng ký, mới nhất trước; giữ biển số, loại xe, hộ tại từng lần |
+| POST | /api/vehicles | Đăng ký trực tiếp; trả 201 và Location |
+| PUT | /api/vehicles/{id} | Sửa biển số, loại xe, hộ và ngày bắt đầu của đăng ký ACTIVE |
+| POST | /api/vehicles/{id}/stop | Ngừng gửi xe; body endDate |
+| POST | /api/vehicles/{id}/registrations | Đăng ký lại phương tiện đã INACTIVE, tạo dòng lịch sử mới |
+
+Body đăng ký/sửa/đăng ký lại: `{ householdId, licensePlate, vehicleType, startDate }`. ID trả dưới dạng chuỗi. Hộ phải đang cư trú; ngày bắt đầu từ ngày hộ chuyển đến đến hôm nay theo Asia/Ho_Chi_Minh. Ngày kết thúc từ ngày bắt đầu đến hôm nay. Lần đăng ký mới và ngày bắt đầu sửa phải sau các lần đã kết thúc. Bản ghi đã INACTIVE không sửa lại; dùng đăng ký lại. Không có DELETE.
+
+Lỗi 400 cho dữ liệu/bộ lọc không hợp lệ, 404 khi không có xe/hộ, 409 VEHICLE_PLATE_ACTIVE khi trùng biển số ACTIVE (gồm xung đột ghi đồng thời), 409 VEHICLE_ACTIVE/VEHICLE_INACTIVE khi trạng thái đã thay đổi. Query size 1–100, page >= 0, q tối đa 120 ký tự. Tìm kiếm escape ký tự LIKE; danh sách đọc thông tin lần đăng ký và chủ hộ theo lô.
+
+Giao diện `/vehicles` có tìm kiếm/bộ lọc giữ trên URL, modal chi tiết/lịch sử, đăng ký/sửa và xác nhận ngừng gửi có ngày kết thúc. Chi tiết hộ gia đình sử dụng cùng danh sách với householdId cố định.
+# Yêu cầu phương tiện — Task 03/04 (V35)
+
+Tận dụng bảng residence_requests, trạng thái PENDING/APPROVED/REJECTED/CANCELLED, endpoint review/cancel và màn hình yêu cầu hiện có. Hai loại mới: REGISTER_VEHICLE và STOP_VEHICLE.
+
+| Method | Endpoint | Quyền và hành vi |
+|---|---|---|
+| GET | /api/my-vehicles?q=&type=&status=&page=0&size=20 | RESIDENT; chỉ phương tiện của hộ đang cư trú do tài khoản hiện tại làm chủ hộ |
+| GET | /api/my-vehicles/{id} | RESIDENT; xe ngoài hộ trả 404 |
+| POST | /api/residence-requests/register-vehicle | RESIDENT; body licensePlate, vehicleType, startDate, reason |
+| POST | /api/residence-requests/stop-vehicle | RESIDENT; body vehicleId, endDate, reason |
+| GET | /api/residence-requests/mine?scope=VEHICLE | RESIDENT; danh sách và thống kê yêu cầu của chính tài khoản/hộ |
+| PUT | /api/residence-requests/{id}/cancel | RESIDENT; chỉ yêu cầu PENDING của chính mình |
+| GET | /api/residence-requests?scope=VEHICLE&requestType=&status=&q=&page=0 | ADMIN/STAFF; tìm biển số, căn hộ, chủ hộ, người gửi, lý do |
+| GET | /api/residence-requests/statistics?scope=VEHICLE | ADMIN/STAFF; thống kê riêng hai loại yêu cầu phương tiện |
+| PUT | /api/residence-requests/{id}/review | ADMIN/STAFF; body approved và note; lý do bắt buộc với cả hai quyết định phương tiện |
+| GET | /api/my-vehicles/notifications | RESIDENT; tối đa 50 kết quả xét duyệt mới nhất gửi đến tài khoản, không lộ thông báo của hộ khác |
+
+Không nhận householdId hoặc trạng thái chính thức trong payload chủ hộ. Các trường không hỗ trợ bị từ chối. Biển số chuẩn hóa trước kiểm tra trùng; ngày nghiệp vụ dùng Asia/Ho_Chi_Minh như Task 02. Gửi yêu cầu không thay đổi vehicles/parking_registrations. Chặn yêu cầu đăng ký trùng biển số PENDING trong cùng hộ và yêu cầu ngừng trùng lần gửi xe.
+
+Review khóa yêu cầu, chỉ cho PENDING sang trạng thái cuối một lần. Khi chấp thuận kiểm tra lại hộ còn cư trú, tài khoản chủ hộ chưa đổi/còn hoạt động, chủ hộ hợp lệ, biển số ACTIVE và ngày. STOP_VEHICLE lưu vehicle_id, parking_registration_id và snapshot; phải khớp lần gửi xe, biển số, loại, hộ và ngày bắt đầu hiện tại. Không cho yêu cầu cũ ngừng một lần đăng ký mới.
+
+Dữ liệu xe, kết quả review và thông báo trong ứng dụng được ghi trong cùng transaction; lỗi thì rollback, yêu cầu vẫn PENDING. Mỗi yêu cầu có tối đa một thông báo kết quả, gửi đến requested_by. Kết quả hiển thị ở chuông thông báo, trang Thông báo và danh sách yêu cầu; chuông tải lại khi focus và mỗi 30 giây. Không phụ thuộc SMTP, không gửi email cho nghiệp vụ này.
+
+Giao diện: chủ hộ /my-vehicles; ADMIN/STAFF /vehicle-requests. Hai trang dùng lại phần chi tiết, bộ lọc, xét duyệt và hủy của cơ chế yêu cầu cũ. API chính thức /api/vehicles vẫn chỉ dành cho ADMIN/STAFF.
+# Hộ gia đình và phí phương tiện — Task 05/06 (V36)
+
+- Chuyển đi cả hộ qua HouseholdService (gồm chuyển đi trực tiếp và duyệt yêu cầu) khóa hộ, phương tiện và các đăng ký ACTIVE, kết thúc gửi xe vào ngày chuyển đi trong cùng transaction. Không sửa bản ghi đã kết thúc, hóa đơn, người chịu trách nhiệm hay phiếu thu cũ. Nếu ngày chuyển đi trước ngày bắt đầu của xe đang gửi, trả 409 MOVE_OUT_BEFORE_PARKING và rollback toàn bộ.
+- Đổi chủ hộ chỉ đổi tài khoản/chủ hộ trong cùng household_id; xe và lịch sử vẫn thuộc hộ đó. household_id của phương tiện là bất biến. PUT/đăng ký lại xe với hộ khác trả 409 VEHICLE_HOUSEHOLD_IMMUTABLE; hộ mới phải tạo hồ sơ riêng, không nhận xe của hộ cũ.
+- Danh mục thêm PARKING_MOTORBIKE (BY_VEHICLE, VND/VEHICLE/MONTH, mặc định 70000.00) và PARKING_CAR (BY_VEHICLE, VND/VEHICLE/MONTH, mặc định 1200000.00). MOTORBIKE bao gồm xe máy điện. SERVICE/MANAGEMENT vẫn BY_AREA, VND/M2/MONTH.
+- GET /api/fee-types trả thêm unit và defaultUnitPrice. Đơn giá mặc định là gợi ý; giá áp dụng vẫn nhập/sửa tại /api/fee-periods/{id}/items trước khi bắt đầu thu. Không tự thêm phí vào đợt đã tồn tại hoặc thay giá đã khóa.
+- FeePeriod.year/month xác định tháng sử dụng dịch vụ, trả thêm serviceMonth (YYYY-MM); collectionStartedAt, dueDate và expectedEndDate là các mốc độc lập. Danh sách đợt thu trả motorbikeUnitPrice/carUnitPrice và trạng thái cấu hình tương ứng.
+- Quy tắc đã xác nhận: trong tháng sử dụng dịch vụ, mỗi biển số chuẩn hóa thuộc hộ và loại xe được tính một lần nếu startDate <= ngày cuối tháng và endDate NULL hoặc >= ngày đầu tháng. Tính đủ tháng dù gửi một ngày; nhiều lần đăng ký cùng biển số không tính lặp. Xe không có ngày gửi trong tháng không tính; không lấy xe hộ khác dù cùng căn hộ.
+- Phát hành lấy đơn giá đã khóa và số lượng tại thời điểm phát hành, khóa hộ và dữ liệu gửi xe để chuẩn bị snapshot. Dòng hóa đơn lưu calculationMethodSnapshot, quantitySnapshot, đơn giá, đơn vị và thành tiền. Hộ không có xe thì không tạo dòng phí xe. areaSnapshot vẫn là diện tích căn hộ, không dùng để chứa số xe. Phiếu thu lấy số lượng từ snapshot hóa đơn.

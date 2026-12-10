@@ -3,6 +3,7 @@ package com.bluemoon.modules.auth.controller;
 import com.bluemoon.common.exception.BusinessException;
 import com.bluemoon.modules.billing.service.EmailNotificationService;
 import com.bluemoon.modules.user.entity.UserAccount;
+import com.bluemoon.modules.user.entity.Role;
 import com.bluemoon.modules.user.repository.UserRepository;
 import com.bluemoon.security.SessionUser;
 import org.springframework.beans.factory.annotation.Value;
@@ -79,7 +80,7 @@ public class PasswordResetController {
     public Map<String, Boolean> adminResetPassword(@PathVariable Long id,
                                                    @RequestBody AdminResetPasswordRequest request,
                                                    @AuthenticationPrincipal SessionUser actor) {
-        if (actor == null || !"ADMIN".equals(actor.role())) {
+        if (actor == null || actor.role() != Role.ADMIN) {
             throw new BusinessException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Chỉ Quản trị viên mới có quyền đặt lại mật khẩu trực tiếp", Map.of());
         }
         if (request == null || request.newPassword() == null || request.newPassword().length() < 6) {

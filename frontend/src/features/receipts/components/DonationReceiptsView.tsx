@@ -62,10 +62,6 @@ export function DonationReceiptsView({ campaignId, campaignName, data, loading, 
   const timeValue = customDates ? 'custom' : fromDate || toDate ? 'selected' : ''
 
   return <ListPageLayout className="receipts-list-page donation-receipts-page">
-    <header className="donation-receipts-heading">
-      <AppIcon name="contributions" />
-      <div><h1>Danh sách lượt ủng hộ</h1><p>Theo dõi các lượt ủng hộ đã được xác nhận trong đợt đóng góp.</p></div>
-    </header>
     <section className="panel donation-receipts-summary" aria-label="Tổng quan đợt đóng góp" aria-busy={!summary && !summaryError}>
       <div className="donation-receipts-art" aria-hidden="true"><AppIcon name="contributions" /></div>
       <div className="donation-receipts-campaign">

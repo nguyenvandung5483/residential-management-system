@@ -1,3 +1,4 @@
+import { unitLabel } from '../types'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api } from '../../../lib/api'
@@ -47,14 +48,14 @@ export function FeePeriodDetailPage() {
     <nav className="period-breadcrumb" aria-label="Đường dẫn"><Link to={backUrl}>Đợt thu phí</Link><span>/</span><span aria-current="page">Chi tiết đợt thu</span></nav>
     <div className="period-detail-heading">
       <PageHeader title={data?.period.name || 'Chi tiết đợt thu'} actions={data ? <RowActions>{editable && <><Tooltip label={startBlockedReason(data.period) || 'Phát hành hóa đơn và bắt đầu thu phí'} disabled={!!startBlockedReason(data.period)}><ActionButton action="startPeriod" disabled={!!startBlockedReason(data.period)} onClick={() => setStarting(data.period)}>Bắt đầu thu phí</ActionButton></Tooltip><ActionButton action="edit" onClick={() => setMetadata(true)}>Chỉnh sửa</ActionButton></>}<PeriodPauseControl period={data.period} onChanged={() => setAttempt(value => value + 1)} />{['COLLECTING', 'PAUSED'].includes(data.period.displayState) && <ActionButton action="closePeriod" onClick={() => setClosing(true)}>Kết thúc đợt thu</ActionButton>}</RowActions> : undefined} />
-      {data && <><div className="period-header-meta"><span>Tháng {data.period.displayName}</span><Badge tone={PERIOD_STATE_TONE[data.period.displayState]}>{PERIOD_STATE_LABEL[data.period.displayState]}</Badge><span>Ngày tạo: {formatDateTime(data.period.createdAt)}</span></div>{data.period.description && <p className="period-header-description">{data.period.description}</p>}</>}
+      {data && <><div className="period-header-meta"><span>Tháng sử dụng dịch vụ: {data.period.displayName}</span><Badge tone={PERIOD_STATE_TONE[data.period.displayState]}>{PERIOD_STATE_LABEL[data.period.displayState]}</Badge><span>Ngày tạo: {formatDateTime(data.period.createdAt)}</span></div>{data.period.description && <p className="period-header-description">{data.period.description}</p>}</>}
     </div>
     {loading ? <PageState kind="loading" title="Đang tải đợt thu…" /> : error ? <PageState kind="error" title="Không tải được đợt thu" description={error} onRetry={() => setAttempt(value => value + 1)} /> : data && <>
       <PeriodTimingDetails key={`${id}-${attempt}`} periodId={data.period.id} onChanged={() => { setNotice('Đã lưu thời gian.'); setAttempt(value => value + 1) }} />
       <DataTableCard title="Danh sách khoản phí áp dụng" countLabel="khoản phí" count={data.items.length} toolbar={editable ? <div className="period-price-toolbar">{!complete && <p className="ui-hint">Cần đủ Phí quản lý và Phí dịch vụ trước khi bắt đầu.</p>}<ActionButton action="addPrice" onClick={() => setEditor({ item: null })}>Bổ sung khoản phí</ActionButton></div> : <Tooltip label={lockedReason} disabled><ActionButton action="lock" disabled>Khoản phí và đơn giá đã khóa</ActionButton></Tooltip>}>
         <Table caption="Khoản phí áp dụng trong đợt thu" rows={data.items} rowKey={item => item.id} columns={[
           { key: 'name', title: 'Tên khoản phí', render: item => <>{item.feeName}{!item.feeActive && <div><Badge tone="neutral">Ngừng sử dụng</Badge></div>}</> },
-          { key: 'price', title: 'Đơn giá', render: item => <span className="period-unit-price"><strong>{formatRate(item.unitPrice)}</strong> <small>đ/m²</small></span> },
+          { key: 'price', title: 'Đơn giá', render: item => <span className="period-unit-price"><strong>{formatRate(item.unitPrice)}</strong> <small>{unitLabel(item.unit)}</small></span> },
           { key: 'actions', title: 'Thao tác', render: (item: PeriodFeeItem) => editable ? <RowActions><IconButton action="edit" label="Chỉnh sửa" blockedReason={!item.feeActive ? 'Loại phí đã ngừng sử dụng, không thể chỉnh sửa đơn giá.' : undefined} onClick={() => setEditor({ item })} /><IconButton action="removeFee" label="Loại bỏ khoản phí" onClick={() => setRemoving(item)} /></RowActions> : <IconButton action="lock" label="Khoản phí đã khóa" tooltipLabel={lockedReason} disabled /> },
         ]} />
       </DataTableCard>

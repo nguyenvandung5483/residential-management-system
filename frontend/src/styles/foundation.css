@@ -149,3 +149,4 @@ textarea:focus-visible, [tabindex]:focus-visible {
 .ui-stat-card--warning .ui-stat-card-icon { color: var(--color-warning); background: var(--color-warning-subtle); }
 .ui-stat-card--danger .ui-stat-card-icon { color: var(--color-danger); background: var(--color-danger-subtle); }
 @media (max-width: 1100px) { .ui-stat-card { padding: var(--space-4); gap: var(--space-3); } }
+.ui-page-header--actions { justify-content: flex-end; }

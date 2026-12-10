@@ -7,6 +7,7 @@ import { PageState } from '../../../components/ui/PageState'
 import { Table } from '../../../components/ui/Table'
 import { api } from '../../../lib/api'
 import { formatDateTime, formatMoney } from '../../../lib/format'
+import { unitLabel } from '../../fees/types'
 import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_METHOD_TONES,
@@ -123,12 +124,12 @@ export function ReceiptDetailModal({ receiptId, onClose }: Props) {
                 {
                   key: 'detail',
                   title: 'Chi tiết / SL',
-                  render: row => row.quantity || row.unit || '—',
+                  render: row => row.unit === 'VND/VEHICLE/MONTH' ? Number(row.quantity) + ' xe' : row.unit === 'VND/M2/MONTH' ? row.quantity + ' m²' : row.quantity || row.unit || '—',
                 },
                 {
                   key: 'unitPrice',
                   title: 'Đơn giá',
-                  render: row => row.unitPrice != null ? formatMoney(row.unitPrice) : '—',
+                  render: row => row.unitPrice != null ? <>{formatMoney(row.unitPrice)}{row.unit?.endsWith('/MONTH') && <small> {unitLabel(row.unit)}</small>}</> : '—',
                 },
                 {
                   key: 'amount',

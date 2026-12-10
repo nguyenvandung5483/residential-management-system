@@ -19,6 +19,8 @@ public class FeeType {
     @Enumerated(EnumType.STRING)
     @Column(name = "calculation_method", nullable = false, updatable = false)
     private CalculationMethod calculationMethod = CalculationMethod.BY_AREA;
+    @Column(name="default_unit_price", precision=15, scale=2, updatable=false)
+    private java.math.BigDecimal defaultUnitPrice;
     @Column(nullable = false)
     private boolean active = true;
     @CreationTimestamp @Column(name = "created_at", nullable = false, updatable = false)
@@ -29,6 +31,10 @@ public class FeeType {
     protected FeeType() {}
     public FeeType(String code, String name, String description) {
         this.code = code;
+        if (code.equals("PARKING_MOTORBIKE") || code.equals("PARKING_CAR")) {
+            calculationMethod=CalculationMethod.BY_VEHICLE;
+            defaultUnitPrice=new java.math.BigDecimal(code.equals("PARKING_MOTORBIKE") ? "70000.00" : "1200000.00");
+        }
         update(name, description);
     }
     public void update(String name, String description) { this.name = name; this.description = description; }
@@ -38,6 +44,8 @@ public class FeeType {
     public String getName() { return name; }
     public String getDescription() { return description; }
     public CalculationMethod getCalculationMethod() { return calculationMethod; }
+    public java.math.BigDecimal getDefaultUnitPrice() { return defaultUnitPrice; }
+    public String getUnit() { return calculationMethod==CalculationMethod.BY_VEHICLE ? PeriodFeeItem.VEHICLE_UNIT : PeriodFeeItem.UNIT; }
     public boolean isActive() { return active; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

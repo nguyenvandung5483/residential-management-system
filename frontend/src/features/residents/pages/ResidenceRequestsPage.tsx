@@ -30,7 +30,8 @@ import { todayIsoVietnam } from '../types'
 
 const REQUEST_TYPES = Object.keys(REQUEST_TYPE_LABELS) as RequestType[]
 
-export function ResidenceRequestsPage() {
+export function ResidenceRequestsPage({ vehicleOnly = false }: { vehicleOnly?: boolean }) {
+  const requestTypes = vehicleOnly ? REQUEST_TYPES.filter(t => t === 'REGISTER_VEHICLE' || t === 'STOP_VEHICLE') : REQUEST_TYPES
   const { user: exportUser } = useAuth()
   const [params, setParams] = useSearchParams()
   const status = params.get('status') || ''
@@ -64,6 +65,7 @@ export function ResidenceRequestsPage() {
     const controller = new AbortController()
     setLoading(true); setError('')
     const listParams = new URLSearchParams({
+      scope: vehicleOnly ? 'VEHICLE' : '',
       status,
       requestType,
       q,
@@ -71,7 +73,7 @@ export function ResidenceRequestsPage() {
     })
     Promise.all([
       api<OwnRequest[]>(`/residence-requests?${listParams}`, { signal: controller.signal }),
-      api<Record<RequestStatus, number>>('/residence-requests/statistics', { signal: controller.signal }),
+      api<Record<RequestStatus, number>>('/residence-requests/statistics?scope=' + (vehicleOnly ? 'VEHICLE' : ''), { signal: controller.signal }),
     ])
       .then(([listData, statData]) => {
         if (controller.signal.aborted) return
@@ -83,7 +85,7 @@ export function ResidenceRequestsPage() {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [status, requestType, q, page, attempt])
+  }, [status, requestType, q, page, attempt, vehicleOnly])
 
   function updateFilters(patch: Record<string, string>) {
     const next = new URLSearchParams(params)
@@ -119,8 +121,8 @@ export function ResidenceRequestsPage() {
     if (!selectedRequest || sending.current) return
     setModalError(''); setModalFields({})
 
-    if (!approved && !reviewNote.trim()) {
-      setModalFields({ note: 'Vui lòng nhập lý do từ chối.' })
+    if ((!approved || selectedRequest.requestType === 'REGISTER_VEHICLE' || selectedRequest.requestType === 'STOP_VEHICLE') && !reviewNote.trim()) {
+      setModalFields({ note: 'Vui lòng nhập lý do xét duyệt.' })
       return
     }
 
@@ -162,7 +164,7 @@ export function ResidenceRequestsPage() {
         body: JSON.stringify(body),
       })
       setSelectedRequest(null)
-      setNotice(approved ? 'Đã phê duyệt yêu cầu và ghi nhận biến động cư trú.' : 'Đã từ chối yêu cầu.')
+      setNotice(approved ? 'Đã phê duyệt yêu cầu và cập nhật dữ liệu chính thức.' : 'Đã từ chối yêu cầu.')
       setAttempt(value => value + 1)
     } catch (cause) {
       if (cause instanceof ApiError) {
@@ -182,7 +184,7 @@ export function ResidenceRequestsPage() {
 
   async function exportExcel() {
     const rows = await fetchAllArrayPages<OwnRequest>(p => {
-      const listParams = new URLSearchParams({ status, requestType, q, page: String(p) })
+      const listParams = new URLSearchParams({ status, requestType, q, page: String(p), scope: vehicleOnly ? 'VEHICLE' : '' })
       return api<OwnRequest[]>(`/residence-requests?${listParams}`)
     }, 20)
     exportToExcel({
@@ -208,8 +210,8 @@ export function ResidenceRequestsPage() {
   return (
     <ListPageLayout>
       <PageHeader
-        title="Yêu cầu nhân khẩu"
-        description="Kiểm tra, đối chiếu và xét duyệt đề nghị thay đổi cư trú của hộ gia đình."
+        title={vehicleOnly ? 'Yêu cầu phương tiện' : 'Yêu cầu cư dân'}
+        description={vehicleOnly ? 'Kiểm tra và xét duyệt yêu cầu đăng ký hoặc ngừng gửi xe của các hộ gia đình.' : 'Kiểm tra, đối chiếu và xét duyệt yêu cầu của các hộ gia đình.'}
       />
       {notice && <p className="profile-success" role="status">{notice}</p>}
 
@@ -241,7 +243,7 @@ export function ResidenceRequestsPage() {
               <SearchInput
                 id="req-admin-search"
                 label="Tìm kiếm"
-                placeholder="Căn hộ, thành viên, người gửi, lý do…"
+                placeholder={vehicleOnly ? 'Biển số, căn hộ, chủ hộ, lý do…' : 'Căn hộ, thành viên, người gửi, lý do…'}
                 value={queryInput}
                 onChange={e => setQueryInput(e.target.value)}
               />
@@ -263,7 +265,7 @@ export function ResidenceRequestsPage() {
                 onChange={e => updateFilters({ requestType: e.target.value })}
               >
                 <option value="">Tất cả loại yêu cầu</option>
-                {REQUEST_TYPES.map(type => (
+                {requestTypes.map(type => (
                   <option key={type} value={type}>{REQUEST_TYPE_LABELS[type]}</option>
                 ))}
               </Select>
@@ -436,7 +438,7 @@ export function ResidenceRequestsPage() {
 
               <Input
                 id={`review-note-${selectedRequest.id}`}
-                label="Ý kiến / lý do từ chối"
+                label="Lý do / ý kiến xét duyệt"
                 maxLength={500}
                 value={reviewNote}
                 error={modalFields.note}

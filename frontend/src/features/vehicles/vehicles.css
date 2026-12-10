@@ -1,0 +1,7 @@
+.vehicle-list { display: grid; gap: 20px; }
+.vehicle-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vehicle-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 16px; border-radius: 12px; background: var(--surface, #fff); }
+.vehicle-filters .ui-field { flex: 1 1 180px; }
+.vehicle-form { display: grid; gap: 16px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.vehicle-detail-link { border: 0; background: transparent; color: var(--primary, #2563eb); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.vehicle-list input, .vehicle-list select, .vehicle-form input, .vehicle-form select { min-width: 0; width: 100%; }

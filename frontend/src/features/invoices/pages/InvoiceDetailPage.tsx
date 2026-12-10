@@ -53,8 +53,8 @@ export function InvoiceDetailPage({ resident = false }: { resident?: boolean }) 
       <DataTableCard title="Chi tiết khoản phí" count={data.items.length} countLabel="khoản phí">
         <Table caption="Các khoản phí trên hóa đơn" rows={data.items} rowKey={item => item.id} columns={[
           { key: 'name', title: 'Khoản phí', render: item => item.feeNameSnapshot },
-          { key: 'price', title: 'Đơn giá', render: item => <span className="invoice-money">{formatRate(item.unitPriceSnapshot)} <small>{item.unitSnapshot === 'VND/M2/MONTH' ? 'đ/m²/tháng' : item.unitSnapshot}</small></span> },
-          { key: 'quantity', title: 'Số lượng', render: item => formatArea(item.areaSnapshot) },
+          { key: 'price', title: 'Đơn giá', render: item => <span className="invoice-money">{formatRate(item.unitPriceSnapshot)} <small>{item.unitSnapshot === 'VND/VEHICLE/MONTH' ? 'đ/xe/tháng' : 'đ/m²/tháng'}</small></span> },
+          { key: 'quantity', title: 'Số lượng', render: item => item.unitSnapshot === 'VND/VEHICLE/MONTH' ? Number(item.quantitySnapshot || 0) + ' xe' : formatArea(item.quantitySnapshot || item.areaSnapshot) },
           { key: 'amount', title: 'Thành tiền', align: 'right', render: item => <span className="invoice-money">{formatMoney(item.amount)}</span> },
         ]} />
         <div className="invoice-total"><span>{data.status === 'PAID' ? 'Tổng tiền hóa đơn' : 'Tổng tiền phải thanh toán'}</span><strong>{formatMoney(data.totalAmount)}</strong></div>

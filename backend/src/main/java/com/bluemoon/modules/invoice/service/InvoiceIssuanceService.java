@@ -68,7 +68,8 @@ public class InvoiceIssuanceService {
                 em.getReference(UserAccount.class,d.responsibleUserId()),d.apartmentCodeSnapshot(),d.apartmentAreaSnapshot(),
                 d.payerNameSnapshot(),d.totalAmount(),em.getReference(UserAccount.class,actor.id()),issuedAt));
         for(var line:d.items()) items.save(new InvoiceItem(invoice,em.getReference(FeeType.class,line.feeTypeId()),
-                line.feeNameSnapshot(),line.unitSnapshot(),line.areaSnapshot(),line.unitPriceSnapshot(),line.amount()));
+                line.feeNameSnapshot(),line.unitSnapshot(),line.areaSnapshot(),line.unitPriceSnapshot(),line.amount(),
+                line.calculationMethodSnapshot(),line.quantitySnapshot()));
         items.flush();
         return Optional.of(invoice);
     }

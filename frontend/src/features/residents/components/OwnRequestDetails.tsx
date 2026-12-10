@@ -9,6 +9,7 @@ import {
   REQUEST_TYPE_LABELS,
 } from '../ownRequests'
 import type { MemberDetails, OwnRequest } from '../ownRequests'
+import { typeLabels } from '../../vehicles/types'
 
 function MemberDetailsList({ data }: { data: MemberDetails }) {
   return (
@@ -53,6 +54,12 @@ export function RequestDetailsBody({ request }: { request: OwnRequest }) {
           <div><dt>Loại yêu cầu</dt><dd>{REQUEST_TYPE_LABELS[request.requestType] || request.requestType}</dd></div>
           {request.apartmentCode && <div><dt>Căn hộ</dt><dd>{request.apartmentCode}</dd></div>}
           {request.headName && <div><dt>Chủ hộ</dt><dd>{request.headName}</dd></div>}
+          {parsed.vehicle && <>
+            <div><dt>Biển số</dt><dd>{parsed.vehicle.licensePlate}</dd></div>
+            <div><dt>Loại phương tiện</dt><dd>{typeLabels[parsed.vehicle.vehicleType as keyof typeof typeLabels] || parsed.vehicle.vehicleType}</dd></div>
+            <div><dt>Ngày bắt đầu gửi xe</dt><dd>{formatDate(parsed.vehicle.startDate)}</dd></div>
+            {parsed.vehicle.endDate && <div><dt>Ngày ngừng gửi đề nghị</dt><dd>{formatDate(parsed.vehicle.endDate)}</dd></div>}
+          </>}
           {parsed.details && parsed.kind === 'ADD_RESIDENT' && (
             <>
               <div><dt>Họ và tên</dt><dd>{parsed.details.fullName}</dd></div>

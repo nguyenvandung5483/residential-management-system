@@ -31,10 +31,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(account)
   }
 
-  async function refresh() {
+  async function refresh(silent = false) {
     const revision = getSessionRevision()
     const sequence = ++refreshSequence.current
-    setLoading(true)
+    if (!silent) setLoading(true)
     setError('')
     try {
       const account = await api<AuthUser>('/auth/me')
@@ -46,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     catch (cause) {
       if (!isCurrentSessionTransition(revision) || sequence !== refreshSequence.current) return
       if (cause instanceof ApiError && cause.status === 401) applyUser(null)
-      if (!(cause instanceof ApiError && cause.status === 401)) {
+      if (!silent && !(cause instanceof ApiError && cause.status === 401)) {
         setError(cause instanceof Error ? cause.message : 'Không kiểm tra được phiên đăng nhập.')
       }
       setLoading(false)
@@ -57,12 +57,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refresh()
     const expired = () => clearSession(currentUser.current ? 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.' : '')
     const restored = (event: PageTransitionEvent) => { if (event.persisted) void refresh() }
+    const focused = () => { void refresh(true) }
     window.addEventListener('auth:expired', expired)
     window.addEventListener('pageshow', restored)
+    window.addEventListener('focus', focused)
     return () => {
       beginSessionTransition()
       window.removeEventListener('auth:expired', expired)
       window.removeEventListener('pageshow', restored)
+      window.removeEventListener('focus', focused)
     }
   }, [])
 

@@ -10,6 +10,7 @@ import java.time.Instant;
 @Table(name = "period_fee_items")
 public class PeriodFeeItem {
     public static final String UNIT = "VND/M2/MONTH";
+    public static final String VEHICLE_UNIT = "VND/VEHICLE/MONTH";
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -28,7 +29,7 @@ public class PeriodFeeItem {
 
     protected PeriodFeeItem() {}
     public PeriodFeeItem(FeePeriod period, FeeType feeType, BigDecimal unitPrice) {
-        this.period = period; this.feeType = feeType; updatePrice(unitPrice);
+        this.period = period; this.feeType = feeType; this.unit=feeType.getUnit(); updatePrice(unitPrice);
     }
     public void updatePrice(BigDecimal price) { unitPrice = price.setScale(2, RoundingMode.UNNECESSARY); }
     public boolean isApplicable() { return applicable; }

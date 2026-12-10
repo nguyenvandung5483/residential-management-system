@@ -4,10 +4,10 @@ import com.bluemoon.modules.fee.entity.PeriodFeeItem;
 import java.time.Instant;
 
 public record PeriodFeeItemResponse(String id, String feeTypeId, String feeCode, String feeName, boolean feeActive,
-        String unit, String unitPrice, Instant createdAt) {
+        String unit, String unitPrice, Instant createdAt, com.bluemoon.modules.fee.entity.CalculationMethod calculationMethod) {
     public static PeriodFeeItemResponse from(PeriodFeeItem item) {
         var fee = item.getFeeType();
         return new PeriodFeeItemResponse(item.getId().toString(), fee.getId().toString(), fee.getCode(), fee.getName(),
-                fee.isActive(), item.getUnit(), item.getUnitPrice().toPlainString(), item.getCreatedAt());
+                fee.isActive(), item.getUnit(), item.getUnitPrice().toPlainString(), item.getCreatedAt(),fee.getCalculationMethod());
     }
 }

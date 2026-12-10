@@ -2,12 +2,28 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/hooks/AuthProvider';
 import { billingApi, type InvoiceDto, type NotificationLogDto } from './billingApi';
+import { api } from '../../lib/api';
+import type { VehicleResultNotification as VehicleResult } from '../vehicles/types';
 
 export function NotificationBell() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [myInvoices, setMyInvoices] = useState<InvoiceDto[]>([]);
   const [logs, setLogs] = useState<NotificationLogDto[]>([]);
+  const [vehicleResults, setVehicleResults] = useState<VehicleResult[]>([]);
+  useEffect(() => {
+    setVehicleResults([]);
+    if (user?.role !== 'RESIDENT') return;
+    let active = true;
+    const controller = new AbortController();
+    const refresh = () => api<VehicleResult[]>('/my-vehicles/notifications', { signal: controller.signal })
+      .then(results => { if (active) setVehicleResults(results) }).catch(() => {});
+    void refresh();
+    const timer = window.setInterval(refresh, 30000);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('vehicle-requests:changed', refresh);
+    return () => { active = false; controller.abort(); clearInterval(timer); window.removeEventListener('focus', refresh); window.removeEventListener('vehicle-requests:changed', refresh); };
+  }, [user]);
   const containerRef = useRef<HTMLDivElement>(null);
   const storageKey = `bluemoon_notif_seen_${user?.username ?? 'guest'}`;
   const [seenCount, setSeenCount] = useState<number>(() => {
@@ -42,7 +58,7 @@ export function NotificationBell() {
   if (!user) return null;
 
   const isResident = user.role === 'RESIDENT';
-  const totalCount = isResident ? myInvoices.length : logs.length;
+  const totalCount = isResident ? myInvoices.length + vehicleResults.length : logs.length;
 
   const badgeCount = Math.max(0, totalCount - seenCount);
 
@@ -122,16 +138,20 @@ export function NotificationBell() {
           }}
         >
           <div style={{ padding: '12px 16px', borderBottom: '1px solid #f1f5f9', fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>
-            {isResident ? 'Thông báo hóa đơn' : 'Thông báo hệ thống'}
+            {isResident ? 'Thông báo của bạn' : 'Thông báo hệ thống'}
           </div>
 
           <div style={{ maxHeight: '280px', overflowY: 'auto' }}>
+            {isResident && vehicleResults.map(result => <Link key={'vehicle-' + result.requestId} to="/my-vehicles" onClick={() => setOpen(false)}
+              style={{ display: 'block', padding: '12px 16px', borderBottom: '1px solid #f8fafc', textDecoration: 'none', color: 'inherit', fontSize: '13px' }}>
+              <strong>Kết quả yêu cầu phương tiện</strong><div>{result.message}</div>
+            </Link>)}
             {isResident ? (
-              myInvoices.length === 0 ? (
+              myInvoices.length === 0 ? (vehicleResults.length ? null : (
                 <div style={{ padding: '20px 16px', textAlign: 'center', fontSize: '13px', color: '#64748b' }}>
-                  Bạn chưa có thông báo hóa đơn nào.
+                  Bạn chưa có thông báo nào.
                 </div>
-              ) : (
+              )) : (
                 myInvoices.slice(0, 6).map((inv) => (
                   <Link
                     key={inv.id}

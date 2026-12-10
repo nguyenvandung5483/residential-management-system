@@ -1,6 +1,8 @@
 import type { Gender, RegistrationType } from './types'
 
 export type RequestType =
+  | 'REGISTER_VEHICLE'
+  | 'STOP_VEHICLE'
   | 'ADD_RESIDENT'
   | 'UPDATE_RESIDENT'
   | 'REMOVE_RESIDENT'
@@ -113,6 +115,8 @@ export const REQUEST_TONES = {
 } as const
 
 export const REQUEST_TYPE_LABELS: Record<RequestType, string> = {
+  REGISTER_VEHICLE: 'Đăng ký gửi xe',
+  STOP_VEHICLE: 'Ngừng gửi xe',
   ADD_RESIDENT: 'Thêm thành viên',
   UPDATE_RESIDENT: 'Cập nhật nhân khẩu',
   REMOVE_RESIDENT: 'Báo rời hộ',
@@ -124,6 +128,8 @@ export const REQUEST_TYPE_LABELS: Record<RequestType, string> = {
 }
 
 export const REQUEST_TYPE_TONES: Record<RequestType, 'success' | 'warning' | 'danger' | 'neutral'> = {
+  REGISTER_VEHICLE: 'success',
+  STOP_VEHICLE: 'warning',
   ADD_RESIDENT: 'success',
   UPDATE_RESIDENT: 'neutral',
   REMOVE_RESIDENT: 'warning',
@@ -168,6 +174,7 @@ export function parseBeforeDetails(raw: unknown): MemberDetails | null {
 }
 
 export type ParsedRequestPayload = {
+  vehicle?: { licensePlate: string; vehicleType: string; startDate: string; endDate: string }
   kind: RequestType
   details: MemberDetails | null
   beforeDetails: MemberDetails | null
@@ -181,6 +188,19 @@ export type ParsedRequestPayload = {
 export function parseRequestPayload(request: OwnRequest): ParsedRequestPayload {
   const payload = parseJsonObject<Record<string, unknown>>(request.data) || {}
   const beforeDetails = parseBeforeDetails(request.beforeSnapshot)
+  if (request.requestType === 'REGISTER_VEHICLE' || request.requestType === 'STOP_VEHICLE') {
+    const before = parseJsonObject<Record<string, unknown>>(request.beforeSnapshot) || {}
+    return {
+      kind: request.requestType, details: null, beforeDetails: null, addition: null,
+      removeMember: null, changeRepresentative: null, moveOutHousehold: null, registration: null,
+      vehicle: {
+        licensePlate: String(payload.licensePlate || before.licensePlate || ''),
+        vehicleType: String(payload.vehicleType || before.vehicleType || ''),
+        startDate: String(payload.startDate || before.startDate || ''),
+        endDate: String(payload.endDate || ''),
+      },
+    }
+  }
   if (request.requestType === 'ADD_RESIDENT' && 'data' in payload && payload.data && typeof payload.data === 'object') {
     const details = normalizeDetails(payload.data as LegacyDetails)
     return {

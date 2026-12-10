@@ -86,7 +86,7 @@ class IntakeStepValidationTest {
         var users = mock(UserRepository.class);
         var service = new HouseholdService(households, residents, apartments, mock(ResidentValidator.class),
                 mock(AdminWriteGuard.class), users, mock(PasswordEncoder.class), mock(ResidenceEventService.class),
-                mock(ResidenceRegistrationService.class));
+                mock(ResidenceRegistrationService.class), mock(com.bluemoon.modules.vehicle.service.VehicleHouseholdLifecycle.class));
         when(apartments.existsById(1L)).thenReturn(true);
         when(households.existsActiveByApartmentId(1L)).thenReturn(true);
         when(users.existsByUsername("house101")).thenReturn(true);

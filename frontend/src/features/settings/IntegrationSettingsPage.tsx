@@ -61,7 +61,6 @@ export function IntegrationSettingsPage() {
   }
   const secretHint = (configured: boolean) => configured ? undefined : 'Chưa được cấu hình.'
   return <div className="integration-settings">
-    <header><h1>Cấu hình hệ thống</h1><p>Quản lý tài khoản nhận chuyển khoản, kết nối dịch vụ thanh toán và Gmail gửi thông báo.</p></header>
     <div className="settings-tabs" role="tablist" aria-label="Cấu hình hệ thống">{([{key:'payment',label:'Thanh toán'},{key:'email',label:'Email'}] as const).map((item, index) => <button key={item.key} type="button" role="tab" id={`settings-tab-${item.key}`} aria-selected={tab === item.key} aria-controls={`settings-panel-${item.key}`} tabIndex={tab === item.key ? 0 : -1} onClick={() => setTab(item.key)} onKeyDown={event => { if (['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) { event.preventDefault(); const next = event.key === 'Home' ? 'payment' : event.key === 'End' ? 'email' : index === 0 ? 'email' : 'payment'; setTab(next); document.getElementById(`settings-tab-${next}`)?.focus() } }}>{item.label}</button>)}</div>
     <form onSubmit={save} autoComplete="off" onInvalidCapture={event => { const input = event.target as HTMLInputElement; const panel = input.closest('fieldset'); if (panel?.hidden) { event.preventDefault(); setTab(panel.id.endsWith('payment') ? 'payment' : 'email'); requestAnimationFrame(() => { input.focus(); input.reportValidity() }) } }}>
       <fieldset disabled={busy} id="settings-panel-payment" role="tabpanel" aria-labelledby="settings-tab-payment" hidden={tab !== 'payment'}>

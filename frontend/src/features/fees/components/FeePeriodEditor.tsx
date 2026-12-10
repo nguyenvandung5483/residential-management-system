@@ -41,9 +41,10 @@ export function FeePeriodEditor({ period, onClose, onSaved }: { period?: FeePeri
   }
   return <Modal open title={period ? 'Chỉnh sửa đợt thu' : 'Tạo đợt thu'} onClose={onClose} busy={busy} initialFocus={first}>
     <form id="period-form" onSubmit={save} noValidate aria-busy={busy}><div className="fee-form-fields">
-      <Input id="period-year" label="Năm" type="number" min={1} max={9999} required value={year} readOnly={!!period} disabled={busy} error={fields.year} onChange={event => calendar(month, event.target.value)} />
-      <div className="ui-field"><label htmlFor="period-month">Tháng <span className="ui-required">*</span></label><SelectControl id="period-month" value={month} disabled={busy || !!period} aria-invalid={!!fields.month} onChange={event => calendar(event.target.value, year)}>
+      <Input id="period-year" label="Năm sử dụng dịch vụ" type="number" min={1} max={9999} required value={year} readOnly={!!period} disabled={busy} error={fields.year} onChange={event => calendar(month, event.target.value)} />
+      <div className="ui-field"><label htmlFor="period-month">Tháng sử dụng dịch vụ <span className="ui-required">*</span></label><SelectControl id="period-month" value={month} disabled={busy || !!period} aria-invalid={!!fields.month} onChange={event => calendar(event.target.value, year)}>
         {Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>Tháng {i + 1}</option>)}</SelectControl>{fields.month && <p id="period-month-error" role="alert" className="field-error">{fields.month}</p>}</div>
+      <p className="ui-hint">Tháng sử dụng dịch vụ xác định thời gian tính phí. Ngày bắt đầu thu, hạn thanh toán và ngày kết thúc đợt thu được theo dõi riêng.</p>
       <Input id="period-name" ref={first} label="Tên đợt thu" required maxLength={150} value={name} disabled={busy} error={fields.name} onChange={event => { custom.current = true; setName(event.target.value); setFields(current => ({ ...current, name: '' })) }} />
       <Input id="period-description" label="Mô tả" maxLength={500} value={description} disabled={busy} error={fields.description} onChange={event => setDescription(event.target.value)} />
       {!period && <><Input id="period-dueDate" label="Hạn thanh toán" type="date" max="9999-12-31" required value={dueDate} disabled={busy} error={fields.dueDate} onChange={event => setDueDate(event.target.value)} />

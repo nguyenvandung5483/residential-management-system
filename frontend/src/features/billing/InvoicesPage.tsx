@@ -78,12 +78,6 @@ export function InvoicesPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: '#0f172a' }}>Hóa đơn & Thanh toán QR</h1>
-          <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#64748b' }}>
-            Phát hành hóa đơn theo đợt thu, theo dõi thanh toán chuyển khoản và lịch sử gửi Gmail.
-          </p>
-        </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <input
             type="number"

@@ -16,14 +16,14 @@ class ResidenceRequestExportSearchTest {
         var jdbc = mock(JdbcTemplate.class);
         var guard = mock(AdminWriteGuard.class);
         var controller = new ResidenceRequestController(jdbc, null, null, null, null, null,
-                null, null, null, null, guard, new ObjectMapper());
+                null, null, null, null, guard, new ObjectMapper(), null);
         var actor = new SessionUser(5L, "staff", "Staff", Role.STAFF, 0);
-        controller.list(actor, "", "", "102", 2);
+        controller.list(actor, "", "", "102", "", 2);
         var sql = ArgumentCaptor.forClass(String.class);
         var values = ArgumentCaptor.forClass(Object[].class);
         verify(jdbc).queryForList(sql.capture(), values.capture());
         assertThat(sql.getValue()).contains("where 1=1 and (").doesNotContain("1=1and");
-        assertThat(values.getValue()).containsExactly("%102%", "%102%", "%102%", "%102%", 40);
+        assertThat(values.getValue()).containsExactly("%102%", "%102%", "%102%", "%102%", "%102%", 40);
         verify(guard).authorizeManagementRead(eq(actor), anyString());
     }
 }

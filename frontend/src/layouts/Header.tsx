@@ -39,7 +39,7 @@ export function Header({ menuOpen, onToggleMenu }: Props) {
           aria-controls="app-sidebar" aria-expanded={menuOpen} aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}>
           <AppIcon name={menuOpen ? 'close' : 'menu'} />
         </button></Tooltip>
-        <span className="header-title" title={title}>{title}</span>
+        <h1 className="header-title" title={title}>{title}</h1>
         <NotificationBell />
         <details className="header-account-menu" ref={accountMenu} onKeyDown={event => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus() } }}><summary className="header-account" aria-label={`Menu tài khoản của ${user.fullName}`}>
           <span className="account-avatar" aria-hidden="true">{user.fullName.trim().charAt(0).toLocaleUpperCase('vi')}</span>

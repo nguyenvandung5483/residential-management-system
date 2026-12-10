@@ -40,7 +40,7 @@ class FeePeriodCompletionIntegrationTest {
     @Test void removalPreservesCatalogAndReadditionUsesOneRowAndPositiveDecimal() {
         var id=create(0);assertThat(periods.detail(admin,id).period().serviceFeeState()).isEqualTo("NOT_CONFIGURED");addBoth(id);periods.removeItem(staff,id,service);
         var detail=periods.detail(admin,id);assertThat(detail.items()).hasSize(1);assertThat(detail.period().serviceFeeState()).isEqualTo("NOT_APPLICABLE");assertThat(detail.period().serviceUnitPrice()).isNull();
-        assertThat(jdbc.queryForObject("select count(*) from fee_types",Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from fee_types where code in ('SERVICE','MANAGEMENT')",Integer.class)).isEqualTo(2);
         assertThatThrownBy(()->pricing.lockForIssuance(admin,id)).hasMessageContaining("cả");
         assertThatThrownBy(()->periods.addItem(admin,id,new AddPeriodFeeItemRequest(service,BigDecimal.ZERO))).hasMessageContaining("dương");
         periods.addItem(staff,id,new AddPeriodFeeItemRequest(service,new BigDecimal("1234.56")));assertThat(periods.detail(admin,id).period().serviceUnitPrice()).isEqualTo("1234.56");
