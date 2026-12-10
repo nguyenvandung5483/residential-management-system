@@ -123,13 +123,13 @@ export function FeeTypesPage() {
     <PageHeader title="Danh mục khoản phí" description="Quản lý phí dịch vụ và phí quản lý, tính theo diện tích căn hộ mỗi tháng."
       actions={<><Button onClick={() => { setNotice(''); setEditor({ fee: null }) }}><AppIcon name="plus" />Thêm khoản phí</Button></>} />
     <DataTableCard
-      exportAction={<ExportExcelButton onExport={exportExcel} />} title="Danh sách khoản phí" countLabel="loại phí" count={!loading && !error && data ? data.totalElements : undefined}
+       title="Danh sách khoản phí" countLabel="loại phí" count={!loading && !error && data ? data.totalElements : undefined}
       toolbar={<FilterBar onSubmit={filter}>
         <div className="ui-filter-fields fees-filter-fields"><SearchInput id="fees-search" label="Tìm khoản phí" value={search} maxLength={120} placeholder="Mã, tên hoặc mô tả khoản phí" onChange={event => setSearch(event.target.value)} />
           <div className="ui-field"><label htmlFor="fees-active">Trạng thái sử dụng</label><SelectControl id="fees-active" value={active} onChange={event => updateQuery({ active: event.target.value, page: '0' })}>
             <option value="">Tất cả trạng thái</option><option value="true">Đang sử dụng</option><option value="false">Ngừng sử dụng</option>
           </SelectControl></div></div>
-        <div className="ui-filter-actions"><Button type="submit">Tìm kiếm</Button><ActionButton action="clearFilters" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</ActionButton></div>
+        <div className="ui-filter-actions"><Button type="submit">Tìm kiếm</Button><ActionButton action="clearFilters" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</ActionButton><ExportExcelButton onExport={exportExcel} /></div>
       </FilterBar>}>
       <Table caption="Danh mục khoản phí" rows={data?.items || []} rowKey={fee => fee.id} loading={loading} error={error} onRetry={() => setAttempt(value => value + 1)} columns={[
         { key: 'code', title: 'Mã loại phí', render: fee => <strong>{fee.code}</strong> },

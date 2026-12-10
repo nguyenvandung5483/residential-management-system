@@ -11,6 +11,7 @@ import { PageState } from '../../../components/ui/PageState'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import { ResidenceEventsSection } from '../../households/components/ResidenceEventsSection'
 import { ResidentFormModal } from '../components/ResidentFormModal'
+import { householdReturnTo } from '../../households/householdNavigation'
 import { ResidentMoveOutModal } from '../components/ResidentMoveOutModal'
 import { GENDER_LABELS } from '../types'
 import type { Resident } from '../types'
@@ -21,7 +22,7 @@ const tabs = ['Thông tin cá nhân', 'Đăng ký cư trú', 'Lịch sử biến
 export function ResidentDetailPage() {
   const { id } = useParams()
   const [params] = useSearchParams()
-  const backUrl = `/residents${params.size ? `?${params}` : ''}`
+  const backUrl = householdReturnTo(params.get('returnTo')) || `/residents${params.size ? `?${params}` : ''}`
   const { user } = useAuth()
   const canManage = user?.role === 'ADMIN' || user?.role === 'STAFF'
   const [data, setData] = useState<Resident | null>(null)

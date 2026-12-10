@@ -26,7 +26,7 @@ export function HouseholdInvoices({ householdId }: { householdId: string }) {
   return <section className="panel" aria-labelledby="household-invoices-title">
     <div className="panel-heading"><h2 id="household-invoices-title">Hóa đơn của hộ{data ? ` (${data.totalElements})` : ''}</h2></div>
     <Table caption="Hóa đơn của hộ gia đình" rows={data?.items || []} rowKey={invoice => invoice.id} loading={loading} error={error} onRetry={() => setAttempt(value => value + 1)} columns={[
-      { key: 'number', title: 'Mã hóa đơn', render: invoice => <Link className="apartment-link" to={`/invoices/${invoice.id}`}>{invoice.invoiceNo}</Link> },
+      { key: 'number', title: 'Mã hóa đơn', render: invoice => <Link className="apartment-link" to={`/invoices/${invoice.id}?${new URLSearchParams({ returnTo: `/households/${householdId}?tab=invoices` })}`}>{invoice.invoiceNo}</Link> },
       { key: 'period', title: 'Đợt thu', render: invoice => invoice.feePeriodName },
       { key: 'amount', title: 'Tổng tiền', render: invoice => formatMoney(invoice.totalAmount) },
       { key: 'due', title: 'Hạn thanh toán', render: invoice => formatDate(invoice.dueDate) },

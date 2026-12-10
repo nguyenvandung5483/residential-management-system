@@ -109,7 +109,7 @@ export function UsersPage() {
     <PageHeader title="Quản lý tài khoản" description="Quản lý quyền truy cập và tình trạng tài khoản."
       actions={<>{isAdmin && <Button onClick={() => { setNotice(''); setEditor({ account: null }) }}><AppIcon name="createUser" />Cấp tài khoản</Button>}</>} />
     <DataTableCard
-      exportAction={<ExportExcelButton onExport={exportExcel} />} title="Danh sách tài khoản" count={!loading && !error && data ? data.totalElements : undefined}
+       title="Danh sách tài khoản" count={!loading && !error && data ? data.totalElements : undefined}
       toolbar={
       <FilterBar onSubmit={filter}>
         <div className="ui-filter-fields ui-filter-fields--four">
@@ -125,7 +125,7 @@ export function UsersPage() {
         <div className="ui-filter-actions">
           <ActionButton action="clearFilters" variant="secondary" onClick={() => { setSearch(''); setQ(''); setRole(''); setStatus(''); setSort('createdAt,desc'); setPage(0) }}>Xóa bộ lọc</ActionButton>
           <Button type="submit">Tìm kiếm</Button>
-        </div>
+        <ExportExcelButton onExport={exportExcel} /></div>
       </FilterBar>}>
       {notice && <p className="profile-success" role="status">{notice}</p>}
       <p className="users-scroll-hint ui-hint">Vuốt ngang bảng để xem đầy đủ thông tin và thao tác.</p>

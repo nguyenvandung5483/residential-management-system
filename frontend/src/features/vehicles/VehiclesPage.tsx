@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../lib/api'
-import { formatDate, formatMoney } from '../../lib/format'
+import { formatDate } from '../../lib/format'
 import { exportToExcel, fetchAllPages } from '../../lib/excelExport'
 import { ExportExcelButton } from '../../components/ui/ExportExcelButton'
 import { StatCard } from '../../components/ui/StatCard'
 import { AppIcon } from '../../components/ui/AppIcon'
-import { PageHeader } from '../../components/ui/PageHeader'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
 import { Table } from '../../components/ui/Table'
@@ -18,50 +17,52 @@ import { VehicleDetail } from './VehicleDetail'
 import { vehicleMutation } from './api'
 import { statusLabels, today, typeLabels } from './types'
 import type { Vehicle, VehiclePage } from './types'
+import { householdReturnTo } from '../households/householdNavigation'
+export { HouseholdVehicles } from './HouseholdVehicles'
 import './vehicles.css'
 
 type VehicleStats = {
   totalActive: number
   motorbikeActive: number
   carActive: number
-  parkingFeeTotal: string | number
-  parkingFeePaid: string | number
-  parkingFeeUnpaid: string | number
 }
 
 export function VehiclesPage() {
   const [stats, setStats] = useState<VehicleStats | null>(null)
+  const [pendingRequests, setPendingRequests] = useState<number | null>(null)
   useEffect(() => {
     const controller = new AbortController()
     api<VehicleStats>('/vehicles/statistics', { signal: controller.signal })
       .then(setStats)
       .catch(() => {})
+    api<{ PENDING: number }>('/residence-requests/statistics?scope=VEHICLE', { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setPendingRequests(result.PENDING) })
+      .catch(() => {})
     return () => controller.abort()
   }, [])
   return (
     <>
-      <PageHeader
-        title="Quản lý phương tiện"
-        description="Đăng ký và theo dõi phương tiện gửi xe của các hộ gia đình."
-        actions={<Link to="/vehicle-requests" className="ui-button ui-button--secondary">Xét duyệt yêu cầu phương tiện</Link>}
-      />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', marginBottom: '20px' }}>
-        <StatCard label="Tổng xe đang gửi" icon={<AppIcon name="building" />} tone="primary" value={stats ? stats.totalActive.toLocaleString('vi-VN') : '—'} />
-        <StatCard label="Xe máy" icon={<AppIcon name="people" />} tone="neutral" value={stats ? stats.motorbikeActive.toLocaleString('vi-VN') : '—'} />
-        <StatCard label="Ô tô" icon={<AppIcon name="house" />} tone="neutral" value={stats ? stats.carActive.toLocaleString('vi-VN') : '—'} />
-        <StatCard label="Phí gửi xe phải thu" icon={<AppIcon name="invoice" />} tone="primary" value={stats ? formatMoney(stats.parkingFeeTotal) : '—'} />
-        <StatCard label="Đã thu" icon={<AppIcon name="approve" />} tone="success" value={stats ? formatMoney(stats.parkingFeePaid) : '—'} />
-        <StatCard label="Chưa thu" icon={<AppIcon name="wallet" />} tone="warning" value={stats ? formatMoney(stats.parkingFeeUnpaid) : '—'} />
+      <div className="vehicle-statistics">
+        <StatCard label="Tổng xe đang gửi" icon={<AppIcon name="parking" />} tone="primary" value={stats ? stats.totalActive.toLocaleString('vi-VN') : '—'} />
+        <StatCard label="Xe máy" icon={<AppIcon name="motorbike" />} tone="neutral" value={stats ? stats.motorbikeActive.toLocaleString('vi-VN') : '—'} />
+        <StatCard label="Ô tô" icon={<AppIcon name="car" />} tone="neutral" value={stats ? stats.carActive.toLocaleString('vi-VN') : '—'} />
+        <Link className="vehicle-request-card" to="/vehicle-requests?status=PENDING" aria-label="Xem và xét duyệt yêu cầu phương tiện đang chờ">
+          <StatCard label="Yêu cầu" description="Chờ xét duyệt" icon={<AppIcon name="residenceRequest" />} tone="warning" value={pendingRequests === null ? '—' : pendingRequests.toLocaleString('vi-VN')} />
+        </Link>
       </div>
       <VehicleList />
     </>
   )
 }
-export function HouseholdVehicles({ householdId, active }: { householdId: string; active: boolean }) {
-  return <section className="panel"><h2>Phương tiện của hộ gia đình</h2><VehicleList householdId={householdId} allowCreate={active} /></section>
-}
 function VehicleList({ householdId, allowCreate = true }: { householdId?: string; allowCreate?: boolean }) {
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const returnTo = householdReturnTo(params.get('returnTo'))
+  const fixedHouseholdId = householdId || params.get('householdId') || undefined
+  function finishLinkedAction() {
+    if (returnTo) { navigate(returnTo); return }
+    setParams(current => { const next = new URLSearchParams(current); next.delete('action'); next.delete('vehicleId'); return next }, { replace: true })
+  }
   const prefix = householdId ? 'vehicle' : ''
   const q = params.get(prefix + 'q') || ''
   const type = params.get(prefix + 'type') || ''
@@ -72,8 +73,8 @@ function VehicleList({ householdId, allowCreate = true }: { householdId?: string
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
-  const [editor, setEditor] = useState<{ vehicle?: Vehicle; registerAgain?: boolean } | null>(null)
-  const [detail, setDetail] = useState<string | null>(null)
+  const [editor, setEditor] = useState<{ vehicle?: Vehicle; registerAgain?: boolean } | null>(params.get('action') === 'register' ? {} : null)
+  const [detail, setDetail] = useState<string | null>(/^\d+$/.test(params.get('vehicleId') || '') ? params.get('vehicleId') : null)
   const [stopping, setStopping] = useState<Vehicle | null>(null)
   const [endDate, setEndDate] = useState(today())
   const [stopError, setStopError] = useState('')
@@ -92,7 +93,7 @@ function VehicleList({ householdId, allowCreate = true }: { householdId?: string
     const controller = new AbortController()
     setLoading(true); setError('')
     const queryParams = new URLSearchParams({ q, type, status, page: String(page), size: '20' })
-    if (householdId) queryParams.set('householdId', householdId)
+    if (fixedHouseholdId) queryParams.set('householdId', fixedHouseholdId)
     api<VehiclePage>('/vehicles?' + queryParams, { signal: controller.signal })
       .then(result => {
         if (controller.signal.aborted) return
@@ -103,7 +104,7 @@ function VehicleList({ householdId, allowCreate = true }: { householdId?: string
       .catch((e: unknown) => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Không tải được phương tiện') })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [q, type, status, page, householdId, attempt, prefix, setParams])
+  }, [q, type, status, page, fixedHouseholdId, attempt, prefix, setParams])
   async function stop() {
     if (!stopping || pending.current) return
     pending.current = true; setBusy(true); setStopError('')
@@ -115,7 +116,7 @@ function VehicleList({ householdId, allowCreate = true }: { householdId?: string
   }
   async function exportExcel() {
     const queryParams = new URLSearchParams({ q, type, status })
-    if (householdId) queryParams.set('householdId', householdId)
+    if (fixedHouseholdId) queryParams.set('householdId', fixedHouseholdId)
     const rows = await fetchAllPages<Vehicle>(p => api<VehiclePage>(`/vehicles?${queryParams}&page=${p}&size=100`))
     await exportToExcel({
       fileName: 'danh-sach-phuong-tien.xlsx',
@@ -136,12 +137,12 @@ function VehicleList({ householdId, allowCreate = true }: { householdId?: string
   }
   return <div className="vehicle-list">
     {notice && <p className="profile-success" role="status">{notice}</p>}
-    <div className="vehicle-actions">{allowCreate && <Button onClick={() => setEditor({})}>Đăng ký phương tiện</Button>}<ExportExcelButton onExport={exportExcel} /><span>{!loading && !error && data ? `${data.totalElements} phương tiện` : ''}</span></div>
+    <div className="vehicle-actions">{allowCreate && <Button onClick={() => setEditor({})}>Đăng ký phương tiện</Button>}<span>{!loading && !error && data ? `${data.totalElements} phương tiện` : ''}</span></div>
     <form className="vehicle-filters" onSubmit={e => { e.preventDefault(); query({ q: search.trim(), page: '0' }) }}>
       <div className="ui-field"><label htmlFor={prefix + 'search'}>Tìm kiếm</label><input className="ui-input" id={prefix + 'search'} placeholder="Biển số, căn hộ, chủ hộ" maxLength={120} value={search} onChange={e => setSearch(e.target.value)} /></div>
       <div className="ui-field"><label htmlFor={prefix + 'type'}>Loại phương tiện</label><select className="ui-input" id={prefix + 'type'} value={type} onChange={e => query({ type: e.target.value, page: '0' })}><option value="">Tất cả loại xe</option>{Object.entries(typeLabels).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
       <div className="ui-field"><label htmlFor={prefix + 'status'}>Trạng thái</label><select className="ui-input" id={prefix + 'status'} value={status} onChange={e => query({ status: e.target.value, page: '0' })}><option value="">Tất cả trạng thái</option><option value="ACTIVE">Đang gửi xe</option><option value="INACTIVE">Đã ngừng gửi</option></select></div>
-      <Button type="submit">Tìm kiếm</Button><Button variant="secondary" onClick={() => { setSearch(''); query({ q: '', type: '', status: '', page: '' }) }}>Xóa bộ lọc</Button>
+      <div className="ui-filter-actions"><Button type="submit">Tìm kiếm</Button><Button variant="secondary" onClick={() => { setSearch(''); query({ q: '', type: '', status: '', page: '' }) }}>Xóa bộ lọc</Button><ExportExcelButton onExport={exportExcel} /></div>
     </form>
     {loading ? <PageState kind="loading" title="Đang tải phương tiện…" /> : error ? <PageState kind="error" title="Không tải được phương tiện" description={error} onRetry={() => setAttempt(v => v + 1)} /> : !data?.items.length ? <PageState kind="empty" title="Không có phương tiện phù hợp" /> : <>
       <Table caption="Danh sách phương tiện" rows={data.items} rowKey={v => v.id} columns={[
@@ -156,8 +157,8 @@ function VehicleList({ householdId, allowCreate = true }: { householdId?: string
       ]} />
       <Pagination page={page + 1} pageSize={20} total={data.totalElements} onPageChange={p => query({ page: String(p - 1) })} />
     </>}
-    {editor && <VehicleEditor vehicle={editor.vehicle} registerAgain={editor.registerAgain} householdId={householdId} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); setAttempt(v => v + 1); setNotice('Đã lưu thông tin phương tiện.')}} />}
-    {detail && <VehicleDetail id={detail} onClose={() => setDetail(null)} />}
+    {editor && <VehicleEditor vehicle={editor.vehicle} registerAgain={editor.registerAgain} householdId={fixedHouseholdId} onClose={() => { setEditor(null); finishLinkedAction() }} onSaved={() => { setEditor(null); setAttempt(v => v + 1); setNotice('Đã lưu thông tin phương tiện.'); finishLinkedAction() }} />}
+    {detail && <VehicleDetail id={detail} onClose={() => { setDetail(null); finishLinkedAction() }} />}
     {stopping && <Modal open title={`Ngừng gửi xe ${stopping.licensePlate}`} onClose={() => setStopping(null)} busy={busy}><form onSubmit={e => { e.preventDefault(); void stop() }}>
       <p>Xác nhận kết thúc đăng ký gửi xe. Lịch sử sẽ được giữ lại.</p>
       <div className="ui-field"><label htmlFor="vehicle-end">Ngày kết thúc</label><input className="ui-input" id="vehicle-end" type="date" required min={stopping.startDate || undefined} max={today()} value={endDate} disabled={busy} onChange={e => setEndDate(e.target.value)} /></div>

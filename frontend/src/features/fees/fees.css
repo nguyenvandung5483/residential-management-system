@@ -8,7 +8,6 @@
 .fee-detail dt { color: var(--color-text-secondary); font-size: 13px; margin-bottom: 6px; }
 .fee-detail dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .fees-list-page .fees-filter-fields { grid-template-columns: minmax(0, 1fr); } }
-.periods-list-page .period-filter-fields { grid-template-columns: minmax(220px, 1.5fr) minmax(110px, .7fr) minmax(140px, 1fr) minmax(160px, 1fr) minmax(160px, 1fr); flex-basis: 100%; }
 .periods-list-page .ui-filter-actions { margin-left: auto; }
 .periods-list-page .ui-table, .period-detail-page .ui-table { min-width: 900px; }
 .period-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 20px; margin: 0 0 20px; }

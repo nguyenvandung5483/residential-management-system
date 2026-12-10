@@ -641,8 +641,8 @@ public class ResidenceRequestController {
                        q.review_note reviewNote,
                        reqUser.full_name requestedByName,
                        revUser.full_name reviewedByName,
-                       q.created_at createdAt,
-                       q.reviewed_at reviewedAt
+                       date_format(q.created_at, '%Y-%m-%dT%H:%i:%s.%fZ') createdAt,
+                       date_format(q.reviewed_at, '%Y-%m-%dT%H:%i:%s.%fZ') reviewedAt
                 from residence_requests q
                 join households h on h.id = q.household_id
                 join apartments a on a.id = h.apartment_id
@@ -790,8 +790,8 @@ public class ResidenceRequestController {
                        q.reason,
                        q.status,
                        q.review_note reviewNote,
-                       q.created_at createdAt,
-                       q.reviewed_at reviewedAt""";
+                       date_format(q.created_at, '%Y-%m-%dT%H:%i:%s.%fZ') createdAt,
+                       date_format(q.reviewed_at, '%Y-%m-%dT%H:%i:%s.%fZ') reviewedAt""";
         List<Object> pageParams = new ArrayList<>(filterParams);
         pageParams.add(page * 20);
         var items = jdbc.queryForList(
@@ -825,9 +825,7 @@ public class ResidenceRequestController {
         if (!decision.approved() && (note == null || note.isBlank())) {
             throw invalid("Vui lòng nhập lý do từ chối");
         }
-        if (Set.of("REGISTER_VEHICLE", "STOP_VEHICLE").contains(String.valueOf(request.get("request_type"))) && (note == null || note.isBlank())) {
-            throw invalid("Vui lòng ghi nhận lý do xét duyệt phương tiện");
-        }
+        if (note != null && note.isBlank()) note = null;
         if (decision.approved()) {
             approveRequest(actor, id, request, decision);
         }

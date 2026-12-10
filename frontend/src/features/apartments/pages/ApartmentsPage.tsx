@@ -136,7 +136,7 @@ export function ApartmentsPage() {
       {statisticsError && <p className="login-error" role="alert">{statisticsError} <ActionButton action="refresh" variant="secondary" onClick={() => setAttempt(value => value + 1)}>Thử lại</ActionButton></p>}
     </StatCardGroup>}
     <DataTableCard
-      exportAction={canManage && <ExportExcelButton onExport={exportExcel} />} className="apartments-panel" countLabel="căn hộ" title={isResident ? 'Căn hộ đang cư trú' : 'Danh sách căn hộ'} count={!loading && !error && data ? data.totalElements : undefined}
+       className="apartments-panel" countLabel="căn hộ" title={isResident ? 'Căn hộ đang cư trú' : 'Danh sách căn hộ'} count={!loading && !error && data ? data.totalElements : undefined}
       toolbar={canManage && (
         <FilterBar className="apartments-filters" onSubmit={filter} noValidate>
           <div className="ui-filter-fields ui-filter-fields--four">
@@ -152,7 +152,7 @@ export function ApartmentsPage() {
             <div className="ui-filter-actions">
               <ActionButton action="clearFilters" variant="secondary" onClick={() => { setParams({}); setSearch(''); setFloorInput(''); setFilterError('') }}>Xóa bộ lọc</ActionButton>
               <Button type="submit">Tìm kiếm</Button>
-            </div>
+            {canManage && <ExportExcelButton onExport={exportExcel} />}</div>
         </FilterBar>
       )}>
       {notice && <p className="profile-success" role="status">{notice}</p>}

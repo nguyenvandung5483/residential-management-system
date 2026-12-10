@@ -4,7 +4,7 @@ import { AppIcon } from '../../../components/ui/AppIcon'
 import { SelectControl } from '../../../components/ui/SelectControl'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../../lib/api'
 import { describeExcelSort, exportToExcel, fetchAllPages } from '../../../lib/excelExport'
 import { formatDate } from '../../../lib/format'
@@ -16,6 +16,7 @@ import { Pagination } from '../../../components/ui/Pagination'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import type { Apartment } from '../../apartments/types'
 import { StatCard } from '../../../components/ui/StatCard'
+import { householdReturnTo } from '../../households/householdNavigation'
 import '../residents.css'
 import { householdTitle } from '../../households/types'
 import type { Household } from '../../households/types'
@@ -28,6 +29,14 @@ export function ResidentsPage() {
   const { user } = useAuth()
   const canManage = user?.role === 'ADMIN' || user?.role === 'STAFF'
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const returnTo = householdReturnTo(params.get('returnTo'))
+  const linkedCreate = params.get('action') === 'create'
+  const [fixedHousehold, setFixedHousehold] = useState<Household | null>(null)
+  function finishLinkedAction() {
+    if (returnTo) { navigate(returnTo); return }
+    setParams(current => { const next = new URLSearchParams(current); next.delete('action'); return next }, { replace: true })
+  }
   const q = params.get('q') || ''
   const apartmentId = params.get('apartmentId') || ''
   const householdId = params.get('householdId') || ''
@@ -38,7 +47,6 @@ export function ResidentsPage() {
 
   const [search, setSearch] = useState(q)
   const [apartments, setApartments] = useState<Apartment[]>([])
-  const [households, setHouseholds] = useState<Household[]>([])
   const [data, setData] = useState<ResidentPage | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -46,9 +54,18 @@ export function ResidentsPage() {
   const [notice, setNotice] = useState('')
   const [statistics, setStatistics] = useState<number[] | null>(null)
   const [statisticsError, setStatisticsError] = useState('')
-  const [editor, setEditor] = useState<{ resident: Resident | null } | null>(null)
+  const [editor, setEditor] = useState<{ resident: Resident | null } | null>(linkedCreate ? { resident: null } : null)
 
   useEffect(() => { setSearch(q) }, [q])
+  useEffect(() => {
+    if (!linkedCreate || !householdId) return
+    const controller = new AbortController()
+    setFixedHousehold(null)
+    api<Household>(`/households/${householdId}`, { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setFixedHousehold(result) })
+      .catch(cause => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Không tải được hộ gia đình.') })
+    return () => controller.abort()
+  }, [linkedCreate, householdId])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -62,16 +79,8 @@ export function ResidentsPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    Promise.all([
-      api<{ items: Apartment[] }>('/apartments?size=100&sort=code,asc', { signal: controller.signal }),
-      api<{ items: Household[] }>('/households?size=100&sort=moveInDate,desc', { signal: controller.signal }),
-    ])
-      .then(([aptResult, hhResult]) => {
-        if (!controller.signal.aborted) {
-          setApartments(aptResult.items)
-          setHouseholds(hhResult.items)
-        }
-      })
+    api<{ items: Apartment[] }>('/apartments?size=100&sort=code,asc', { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setApartments(result.items) })
       .catch(() => {})
     return () => controller.abort()
   }, [])
@@ -157,12 +166,11 @@ export function ResidentsPage() {
     </div>
     <StatCardGroup label="Thống kê nhân khẩu">
       {statisticsError ? <p className="login-error" role="alert">{statisticsError} <ActionButton action="refresh" onClick={() => setAttempt(v => v + 1)}>Thử lại</ActionButton></p>
-        : ([{ label: 'Tổng nhân khẩu', active: '', icon: 'people', tone: 'primary' }, { label: 'Đang cư trú', active: 'true', icon: 'addMember', tone: 'success' }, { label: 'Đã chuyển đi', active: 'false', icon: 'moveOut', tone: 'neutral' }] as const).map((item, index) =>
+        : ([{ label: 'Tổng nhân khẩu', active: '', icon: 'people', tone: 'primary' }, { label: 'Đang cư trú', active: 'true', icon: 'residentActive', tone: 'success' }, { label: 'Đã chuyển đi', active: 'false', icon: 'moveOut', tone: 'neutral' }] as const).map((item, index) =>
           <StatCard key={item.label} label={item.label} value={statistics ? statistics[index].toLocaleString('vi-VN') : '—'} icon={<AppIcon name={item.icon} />} tone={item.tone}
             onClick={() => updateQuery({ active: item.active, page: '0' })} selected={active === item.active} />)}
     </StatCardGroup>
     <DataTableCard title="Danh sách nhân khẩu" countLabel="nhân khẩu" count={!loading && !error && data ? data.totalElements : undefined}
-      exportAction={canManage && <ExportExcelButton onExport={exportExcel} />}
       toolbar={
       <FilterBar onSubmit={filter} noValidate>
         <div className="ui-filter-fields residents-filter-fields">
@@ -196,23 +204,10 @@ export function ResidentsPage() {
           </SelectControl>
         </div>
         </div>
-        <div className="ui-filter-actions"><Button type="submit">Tìm kiếm</Button>
+        <div className="ui-filter-actions residents-filter-actions"><Button type="submit">Tìm kiếm</Button>
         <ActionButton action="clearFilters" variant="secondary" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</ActionButton>
+        {canManage && <ExportExcelButton onExport={exportExcel} />}
         </div>
-        <details className="residents-advanced" open={householdId ? true : undefined}><summary>Bộ lọc nâng cao</summary>
-        <div className="ui-field">
-          <label htmlFor="residents-household">Hộ gia đình</label>
-          <SelectControl id="residents-household" className="ui-input" value={householdId}
-            onChange={event => updateQuery({ householdId: event.target.value, page: '0' })}>
-            <option value="">Tất cả hộ</option>
-            {households.map(hh => (
-              <option key={hh.id} value={hh.id}>
-                {householdTitle(hh)} — Căn {hh.apartment.code}{hh.active ? '' : ' (Đã chuyển đi)'}
-              </option>
-            ))}
-          </SelectControl>
-        </div>
-        </details>
       </FilterBar>}>
 
       {notice && <p className="profile-success" role="status">{notice}</p>}
@@ -271,12 +266,13 @@ export function ResidentsPage() {
       </>}
     </DataTableCard>
 
-    {editor && (
-      <ResidentFormModal resident={editor.resident} onClose={() => setEditor(null)}
+    {editor && (!linkedCreate || !householdId || fixedHousehold) && (
+      <ResidentFormModal resident={editor.resident} fixedHousehold={fixedHousehold ? { id: fixedHousehold.id, label: householdTitle(fixedHousehold), apartmentCode: fixedHousehold.apartment.code } : undefined} onClose={() => { setEditor(null); finishLinkedAction() }}
         onSaved={saved => {
           setEditor(null)
           setNotice(editor.resident ? `Đã cập nhật thông tin nhân khẩu ${saved.fullName}.` : `Đã thêm nhân khẩu ${saved.fullName}.`)
           setAttempt(v => v + 1)
+          finishLinkedAction()
         }} />
     )}
   </ListPageLayout>

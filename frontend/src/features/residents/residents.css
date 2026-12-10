@@ -1,10 +1,9 @@
-.residents-list-page .residents-filter-fields { grid-template-columns: minmax(280px, 1.6fr) minmax(170px, 1fr) minmax(170px, 1fr) minmax(200px, 1fr); flex-basis: 100%; }
+.residents-list-page .residents-filter-fields { grid-template-columns: minmax(200px, 1.6fr) repeat(3, minmax(130px, 1fr)); flex: 1 1 680px; min-width: 0; }
 .residents-list-page .ui-filter-actions { margin-left: auto; }
+.residents-list-page .residents-filter-actions { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.residents-filter-actions > * { white-space: nowrap; }
 .residents-page-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .residents-page-toolbar p { margin: 0; color: var(--color-text-secondary); font-size: 14px; }
-.residents-advanced { order: 3; flex-basis: 100%; }
-.residents-advanced summary { cursor: pointer; color: var(--color-text-secondary); font-size: 13px; }
-.residents-advanced .ui-field { margin-top: 12px; max-width: 520px; }
 .residents-list-page .ui-table { min-width: 1060px; }
 .resident-name { display: flex; align-items: center; gap: 10px; min-width: 180px; }
 .resident-avatar { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; background: var(--color-primary-subtle); color: var(--color-primary); font-weight: 600; }

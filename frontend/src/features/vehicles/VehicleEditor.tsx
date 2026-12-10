@@ -24,6 +24,16 @@ export function VehicleEditor({ vehicle, householdId, registerAgain, onClose, on
   const pending = useRef(false)
   const [error, setError] = useState('')
   const [fields, setFields] = useState<Record<string, string>>({})
+  const [householdLabel, setHouseholdLabel] = useState('')
+  useEffect(() => {
+    if (!householdId || vehicle) return
+    const controller = new AbortController()
+    setHouseholdLabel('')
+    api<HouseholdPage['items'][number]>(`/households/${householdId}`, { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setHouseholdLabel(`Căn ${result.apartment.code} · ${householdTitle(result)}`) })
+      .catch(cause => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Không tải được hộ gia đình.') })
+    return () => controller.abort()
+  }, [householdId, vehicle])
   useEffect(() => {
     if (householdId || vehicle) return
     const controller = new AbortController()
@@ -51,6 +61,7 @@ export function VehicleEditor({ vehicle, householdId, registerAgain, onClose, on
   return <Modal open title={registerAgain ? 'Đăng ký gửi xe lại' : vehicle ? 'Chỉnh sửa phương tiện' : 'Đăng ký phương tiện'} onClose={onClose} busy={busy}>
     <form onSubmit={submit}>
       <fieldset disabled={busy} className="vehicle-form">
+        {householdId && !vehicle && <div className="ui-field"><label htmlFor="vehicle-fixed-household">Hộ gia đình</label><input className="ui-input" id="vehicle-fixed-household" readOnly value={householdLabel || `Hộ #${householdId}`} /></div>}
         {vehicle && <div className="ui-field"><label htmlFor="vehicle-owner">Hộ gia đình</label><input className="ui-input" id="vehicle-owner" readOnly value={'Căn ' + vehicle.apartmentCode + ' · ' + (vehicle.headName || 'Hộ #' + vehicle.householdId)} /></div>}
         {!householdId && !vehicle && <div className="ui-field"><label htmlFor="vehicle-household-search">Tìm hộ theo căn hộ, chủ hộ</label>
           <input className="ui-input" id="vehicle-household-search" value={query} maxLength={120} onChange={e => { setQuery(e.target.value); setPage(0) }} />

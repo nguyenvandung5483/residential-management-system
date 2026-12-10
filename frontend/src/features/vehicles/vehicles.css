@@ -1,7 +1,15 @@
 .vehicle-list { display: grid; gap: 20px; }
+.vehicle-statistics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+.vehicle-request-card { display: block; color: inherit; text-decoration: none; border-radius: 16px; }
+.vehicle-request-card .ui-stat-card { height: 100%; box-sizing: border-box; }
+.vehicle-request-card:hover .ui-stat-card { border-color: var(--color-primary, #2563eb); }
+.vehicle-request-card:focus-visible { outline: 2px solid var(--color-primary, #2563eb); outline-offset: 4px; }
+@media (max-width: 1000px) { .vehicle-statistics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 540px) { .vehicle-statistics { grid-template-columns: minmax(0, 1fr); } }
 .vehicle-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .vehicle-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 16px; border-radius: 12px; background: var(--surface, #fff); }
 .vehicle-filters .ui-field { flex: 1 1 180px; }
+.vehicle-filters > .ui-filter-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
 .vehicle-form { display: grid; gap: 16px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .vehicle-detail-link { border: 0; background: transparent; color: var(--primary, #2563eb); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
 .vehicle-list input, .vehicle-list select, .vehicle-form input, .vehicle-form select { min-width: 0; width: 100%; }

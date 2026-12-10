@@ -1,143 +1,71 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
-import { useAuth } from '../auth/hooks/AuthProvider'
+import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { AppIcon } from '../../components/ui/AppIcon'
-import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
-import { DataTableCard, ListPageLayout } from '../../components/ui/ListPageLayout'
-import { PageHeader } from '../../components/ui/PageHeader'
+import { Input } from '../../components/ui/Input'
+import { SelectControl } from '../../components/ui/SelectControl'
 import { PageState } from '../../components/ui/PageState'
-import { formatDate, formatDateTime, formatMoney } from '../../lib/format'
-import { billingApi, type InvoiceDto, type NotificationLogDto } from './billingApi'
-import { api } from '../../lib/api'
-import type { VehicleResultNotification } from '../vehicles/types'
-import '../reports/reports.css'
+import { Pagination } from '../../components/ui/Pagination'
+import { Modal } from '../../components/ui/Modal'
+import { formatDate, formatDateTime } from '../../lib/format'
+import { useNotifications } from './useNotifications'
+import { notificationDay } from './notifications'
+import type { InboxItem } from './notifications'
+import { NotificationItem } from './NotificationItem'
+import './notifications.css'
 
+const tabs = [['ALL', 'Tất cả'], ['UNREAD', 'Chưa đọc'], ['INVOICE', 'Hóa đơn'], ['REQUEST', 'Yêu cầu'], ['NEWS', 'Tin tức'], ['DONATION', 'Đóng góp'], ['SYSTEM', 'Hệ thống']] as const
 export function NotificationsPage() {
-  const { user } = useAuth()
-  const [logs, setLogs] = useState<NotificationLogDto[]>([])
-  const [myInvoices, setMyInvoices] = useState<InvoiceDto[]>([])
-  const [vehicleResults, setVehicleResults] = useState<VehicleResultNotification[]>([])
-  const [filter, setFilter] = useState<'ALL' | 'INVOICE' | 'PAYMENT'>('ALL')
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [attempt, setAttempt] = useState(0)
-
-  const isResident = user?.role === 'RESIDENT'
-
-  useEffect(() => {
-    if (!user) return
-    let cancelled = false
-    setLoading(true)
-    setError('')
-    const request = isResident
-      ? Promise.all([billingApi.listMyInvoices(), api<VehicleResultNotification[]>('/my-vehicles/notifications')])
-        .then(([invoices, results]) => { if (!cancelled) { setMyInvoices(invoices); setVehicleResults(results) } })
-      : billingApi.listNotifications().then(data => { if (!cancelled) setLogs(data) })
-    request
-      .catch((cause: unknown) => {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Không tải được thông báo.')
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => { cancelled = true }
-  }, [user, isResident, attempt])
-
-  const getTargetLink = (log: NotificationLogDto) => {
-    if (log.notificationType === 'DONATION_CAMPAIGN') return '/donation-campaigns'
-    const subj = log.subject.toLowerCase()
-    if (subj.includes('quyên góp')) return '/statistics/donations'
-    if (subj.includes('mật khẩu')) return '/users'
-    return '/invoices'
+  const feed = useNotifications()
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('category') || 'ALL', range = params.get('range') || ''
+  const [query, setQuery] = useState(params.get('q') || '')
+  const page = Math.max(1, Number(params.get('page')) || 1)
+  function filter(values: Record<string, string>) {
+    setParams(current => { const next = new URLSearchParams(current); next.delete('page'); for (const [key, value] of Object.entries(values)) { if (value) next.set(key, value); else next.delete(key) }; return next }, { replace: true })
   }
-
-  const filteredLogs = logs.filter(log => {
-    if (filter === 'ALL') return true
-    if (filter === 'INVOICE') return log.notificationType === 'INVOICE_ISSUED' || log.notificationType === 'PAYMENT_REMINDER'
-    if (filter === 'PAYMENT') return log.notificationType === 'PAYMENT_SUCCESS' || log.notificationType === 'DONATION_CAMPAIGN'
-    return true
-  })
-
-  return (
-    <ListPageLayout className="reports-page">
-      <PageHeader
-        title="Thông báo hệ thống"
-        description="Tổng hợp thông báo hóa đơn, thanh toán, quyên góp và tài khoản."
-      />
-
-      {!isResident && (
-        <div className="reports-filter-actions" role="tablist" aria-label="Lọc thông báo">
-          {(['ALL', 'INVOICE', 'PAYMENT'] as const).map(tab => (
-            <Button
-              key={tab}
-              type="button"
-              variant={filter === tab ? 'primary' : 'secondary'}
-              onClick={() => setFilter(tab)}
-            >
-              {tab === 'ALL' ? 'Tất cả' : tab === 'INVOICE' ? 'Hóa đơn & Nhắc nợ' : 'Thanh toán & Quyên góp'}
-            </Button>
-          ))}
-        </div>
-      )}
-
-      {isResident && !loading && !error && !!vehicleResults.length && <DataTableCard title="Kết quả yêu cầu phương tiện" count={vehicleResults.length} countLabel="thông báo">
-        <div className="overview-events-list">{vehicleResults.map(result => <Link key={result.requestId} to="/my-vehicles" className="overview-task">
-          <span className="overview-task-icon"><AppIcon name="vehicle" /></span>
-          <span className="overview-task-copy"><strong>{result.message}</strong><span>{formatDateTime(result.createdAt)}</span></span>
-          <span className="overview-task-action">Xem <AppIcon name="next" /></span>
-        </Link>)}</div>
-      </DataTableCard>}
-      <DataTableCard
-        title={isResident ? 'Thông báo hóa đơn của tôi' : 'Nhật ký thông báo'}
-        count={isResident ? myInvoices.length : filteredLogs.length}
-        countLabel="thông báo"
-      >
-        {loading ? (
-          <PageState kind="loading" title="Đang tải thông báo…" />
-        ) : error ? (
-          <PageState kind="error" title="Không tải được thông báo" description={error} onRetry={() => setAttempt(n => n + 1)} />
-        ) : isResident ? (
-          myInvoices.length === 0 ? (
-            <PageState kind="empty" title="Bạn chưa có thông báo nào" description="Các thông báo phát hành và thanh toán hóa đơn sẽ hiển thị tại đây." />
-          ) : (
-            <div className="overview-events-list">
-              {myInvoices.map(inv => (
-                <Link key={inv.id} to="/my-invoices" className="overview-task">
-                  <span className="overview-task-icon"><AppIcon name="invoice" /></span>
-                  <span className="overview-task-copy">
-                    <strong>{inv.feePeriodName}</strong>
-                    <span>
-                      <Badge tone={inv.status === 'PAID' ? 'success' : 'warning'}>
-                        {inv.status === 'PAID' ? 'Đã thanh toán' : 'Cần thanh toán'}
-                      </Badge>{' '}
-                      {inv.status === 'PAID'
-                        ? formatMoney(inv.paidAmount)
-                        : `${formatMoney(inv.totalAmount - inv.paidAmount)} · Hạn ${formatDate(inv.dueDate)}`}
-                    </span>
-                  </span>
-                  <span className="overview-task-action">Xem <AppIcon name="next" /></span>
-                </Link>
-              ))}
-            </div>
-          )
-        ) : filteredLogs.length === 0 ? (
-          <PageState kind="empty" title="Chưa có thông báo nào" description="Thông báo gửi qua hệ thống sẽ được ghi nhận tại đây." />
-        ) : (
-          <div className="overview-events-list">
-            {filteredLogs.map(log => (
-              <Link key={log.id} to={getTargetLink(log)} className="overview-task">
-                <span className="overview-task-icon"><AppIcon name="requests" /></span>
-                <span className="overview-task-copy">
-                  <strong>{log.subject}</strong>
-                  <span>{log.recipientEmail || 'Hệ thống'} · {log.status} · {formatDateTime(log.sentAt)}</span>
-                </span>
-                <span className="overview-task-action">Mở <AppIcon name="next" /></span>
-              </Link>
-            ))}
-          </div>
-        )}
-      </DataTableCard>
-    </ListPageLayout>
-  )
+  const today = notificationDay(new Date().toISOString())
+  const normalize = (value: string) => value.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLocaleLowerCase('vi')
+  const search = normalize(params.get('q') || '')
+  const days = range === 'today' ? 1 : range === '7' ? 7 : range === '30' ? 30 : 0
+  const cutoff = days ? Date.parse(`${today}T00:00:00+07:00`) - (days - 1) * 86400000 : 0
+  const filtered = feed.items.filter(item => (tab === 'ALL' || tab === 'UNREAD' && feed.isUnread(item.id) || tab === item.category)
+    && (!days || Date.parse(item.createdAt) >= cutoff && Date.parse(item.createdAt) <= Date.parse(`${today}T23:59:59.999+07:00`))
+    && (!search || normalize(`${item.title} ${item.description} ${item.status || ''}`).includes(search)))
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / 20)))
+  const visible = filtered.slice((currentPage - 1) * 20, currentPage * 20)
+  const detail = feed.items.find(item => item.id === params.get('notificationId'))
+  function closeDetail() { setParams(current => { const next = new URLSearchParams(current); next.delete('notificationId'); return next }, { replace: true }) }
+  const groups = new Map<string, InboxItem[]>()
+  visible.forEach(item => { const day = notificationDay(item.createdAt); const group = groups.get(day) || []; group.push(item); groups.set(day, group) })
+  return <div className="notifications-page">
+    <section className="notifications-panel" aria-label="Danh sách thông báo">
+      <div className="notifications-controls">
+        <form onSubmit={event => { event.preventDefault(); filter({ q: query.trim() }) }} className="notifications-search">
+          <Input id="notifications-search" label="Tìm kiếm thông báo" aria-label="Tìm kiếm thông báo" placeholder="Tìm kiếm thông báo…" maxLength={150} value={query} onChange={event => { setQuery(event.target.value); filter({ q: event.target.value }) }} endAdornment={<AppIcon name="search" />} />
+        </form>
+        <div className="notifications-time-filter"><SelectControl id="notifications-range" className="notifications-range" aria-label="Lọc thời gian thông báo" value={range} onChange={event => filter({ range: event.target.value })}>
+          <option value="">Tất cả thời gian</option><option value="today">Hôm nay</option><option value="7">7 ngày gần đây</option><option value="30">30 ngày gần đây</option>
+        </SelectControl></div>
+        <Button className="notifications-mark-read" variant="secondary" disabled={feed.loading || !feed.unreadCount} onClick={feed.markAllRead}><AppIcon name="check" />Đánh dấu đã đọc tất cả</Button>
+      </div>
+      <nav className="notifications-tabs" aria-label="Phân loại thông báo">{tabs.map(([value, label]) => <button type="button" key={value} aria-current={tab === value ? 'page' : undefined} onClick={() => filter({ category: value })}>{label}{value === 'UNREAD' && feed.unreadCount > 0 && <span>{feed.unreadCount}</span>}</button>)}</nav>
+      <div className="notifications-content">
+        {feed.warning && <div className="notifications-warning" role="alert"><span>{feed.warning}</span><Button variant="secondary" onClick={feed.refresh}>Tải lại</Button></div>}
+        {feed.loading ? <PageState kind="loading" title="Đang tải thông báo…" /> : !filtered.length ? <PageState kind="empty" title={tab === 'UNREAD' ? 'Bạn đã đọc hết thông báo' : 'Không có thông báo phù hợp'} description="Thông báo mới sẽ xuất hiện tại đây." />
+          : [...groups].map(([day, items]) => <section className="notification-day" key={day || 'unknown'} aria-label={day === today ? 'Hôm nay' : formatDate(day)}>
+            <h3 className="notification-day-title">{day === today ? 'Hôm nay' : day ? formatDate(day) : 'Thông báo khác'}</h3>
+            <div className="notification-day-items">{items.map(item => <NotificationItem key={item.id} item={item} unread={feed.isUnread(item.id)} onRead={() => feed.markRead([item.id])} />)}</div>
+          </section>)}
+        {!feed.loading && !!filtered.length && <footer className="notifications-footer"><span>Hiển thị {visible.length}/{filtered.length} thông báo gần đây</span>
+          {filtered.length > 20 && <Pagination page={currentPage} pageSize={20} total={filtered.length} onPageChange={next => setParams(current => { const value = new URLSearchParams(current); value.set('page', String(next)); return value })} />}
+        </footer>}
+      </div>
+    </section>
+    {detail && <Modal open title={detail.title} onClose={closeDetail}>
+      <p className="notification-modal-description">{detail.description}</p>
+      <dl className="account-details"><div><dt>Thời gian</dt><dd>{formatDateTime(detail.createdAt)}</dd></div></dl>
+      <div className="ui-modal-actions"><Button variant="secondary" onClick={closeDetail}>Đóng</Button></div>
+    </Modal>}
+  </div>
 }

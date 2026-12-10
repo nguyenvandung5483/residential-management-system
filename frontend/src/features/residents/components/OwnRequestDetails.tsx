@@ -1,5 +1,6 @@
 import { Modal } from '../../../components/ui/Modal'
 import { Badge } from '../../../components/ui/Badge'
+import { Button } from '../../../components/ui/Button'
 import { formatDate, formatDateTime } from '../../../lib/format'
 import { GENDER_LABELS, REGISTRATION_TYPE_LABELS } from '../types'
 import {
@@ -10,6 +11,7 @@ import {
 } from '../ownRequests'
 import type { MemberDetails, OwnRequest } from '../ownRequests'
 import { typeLabels } from '../../vehicles/types'
+import '../request-details.css'
 
 function MemberDetailsList({ data }: { data: MemberDetails }) {
   return (
@@ -26,14 +28,13 @@ function MemberDetailsList({ data }: { data: MemberDetails }) {
 export function RequestDetailsBody({ request }: { request: OwnRequest }) {
   const parsed = parseRequestPayload(request)
   return (
-    <>
+    <div className="request-details">
       <div className="resident-modal-context">
         <div>
           <strong>{REQUEST_TYPE_LABELS[request.requestType] || request.requestType}</strong>
-          <div className="muted">
-            {request.apartmentCode ? `Căn hộ ${request.apartmentCode} — ` : ''}
-            {request.residentName || request.headName || 'Hộ gia đình'}
-          </div>
+          {(request.apartmentCode || (!parsed.vehicle && (request.residentName || request.headName))) && <div className="muted">
+            {[request.apartmentCode ? `Căn hộ ${request.apartmentCode}` : '', !parsed.vehicle ? request.residentName || request.headName || 'Hộ gia đình' : ''].filter(Boolean).join(' · ')}
+          </div>}
         </div>
         <Badge tone={REQUEST_TONES[request.status]}>{REQUEST_LABELS[request.status]}</Badge>
       </div>
@@ -51,7 +52,6 @@ export function RequestDetailsBody({ request }: { request: OwnRequest }) {
         </div>
       ) : (
         <dl className="account-details">
-          <div><dt>Loại yêu cầu</dt><dd>{REQUEST_TYPE_LABELS[request.requestType] || request.requestType}</dd></div>
           {request.apartmentCode && <div><dt>Căn hộ</dt><dd>{request.apartmentCode}</dd></div>}
           {request.headName && <div><dt>Chủ hộ</dt><dd>{request.headName}</dd></div>}
           {parsed.vehicle && <>
@@ -127,7 +127,8 @@ export function RequestDetailsBody({ request }: { request: OwnRequest }) {
         </dl>
       )}
 
-      <dl className="account-details">
+      <h3 className="request-details-section-title">Thông tin xử lý</h3>
+      <dl className="account-details request-details-processing">
         <div><dt>Lý do yêu cầu</dt><dd>{request.reason}</dd></div>
         {request.requestedByName && <div><dt>Người gửi</dt><dd>{request.requestedByName}</dd></div>}
         <div><dt>Ngày gửi</dt><dd>{formatDateTime(request.createdAt)}</dd></div>
@@ -137,7 +138,7 @@ export function RequestDetailsBody({ request }: { request: OwnRequest }) {
           <div><dt>{request.status === 'REJECTED' ? 'Lý do từ chối' : 'Ý kiến Ban quản trị'}</dt><dd>{request.reviewNote}</dd></div>
         )}
       </dl>
-    </>
+    </div>
   )
 }
 
@@ -145,6 +146,7 @@ export function OwnRequestDetails({ request, onClose }: { request: OwnRequest; o
   return (
     <Modal open title={`Yêu cầu #${request.id}`} onClose={onClose}>
       <RequestDetailsBody request={request} />
+      <div className="ui-modal-actions"><Button variant="secondary" onClick={onClose}>Đóng</Button></div>
     </Modal>
   )
 }

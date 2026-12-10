@@ -52,6 +52,7 @@ textarea:focus-visible, [tabindex]:focus-visible {
   border-radius: var(--radius-control); font-size: var(--text-body); font-weight: 600; line-height: 1.4;
   transition: background-color var(--duration-ui), border-color var(--duration-ui), color var(--duration-ui);
 }
+a.ui-button, a.ui-button:hover, a.ui-button:focus, a.ui-button:active { text-decoration: none; }
 .ui-button--primary { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
 .ui-button--primary:not(:disabled):hover { background: var(--color-primary-hover); border-color: var(--color-primary-hover); }
 .ui-button--secondary { background: var(--color-surface); border-color: var(--color-border); color: var(--color-neutral); }

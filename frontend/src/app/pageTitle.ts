@@ -6,7 +6,7 @@ export function pageTitle(pathname: string, dev = false): string {
     '/my-vehicles': 'Phương tiện của hộ',
     '/vehicle-requests': 'Yêu cầu phương tiện',
     '/settings/integrations': 'Cấu hình hệ thống',
-    '/': 'Giới thiệu', '/login': 'Đăng nhập', '/dashboard': 'Tổng quan', '/notifications': 'Thông báo hệ thống',
+    '/': 'Giới thiệu', '/login': 'Đăng nhập', '/dashboard': 'Tổng quan', '/notifications': 'Thông báo',
     '/profile': 'Hồ sơ cá nhân', '/users': 'Quản lý tài khoản',
     '/apartments': 'Căn hộ', '/households': 'Hộ gia đình',
     '/residents': 'Nhân khẩu', '/residence-requests': 'Yêu cầu nhân khẩu',

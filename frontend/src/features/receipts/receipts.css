@@ -235,7 +235,9 @@
 .donation-receipts-page .donation-receipts-card { padding: 20px 22px; gap: 20px; }
 .donation-receipts-card .ui-data-card-heading h2 { font-size: 24px; font-weight: 700; }
 .donation-receipts-card .ui-list-count { border-radius: 24px; background: #edf2fc; color: #101538; padding: 8px 16px; font-size: 15px; }
-.donation-receipts-page .donation-receipts-filters { display: grid; grid-template-columns: minmax(250px, 1.8fr) minmax(180px, 1.1fr) minmax(165px, 1fr) minmax(160px, 1fr) auto; gap: 12px; align-items: start; }
+.donation-receipts-page .donation-receipts-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.donation-receipts-filters > .donation-receipts-select { flex: 1 1 150px; min-width: 0; }
+.donation-receipts-filters > .donation-receipts-date-range { flex-basis: 100%; }
 .donation-receipts-filters > .ui-field > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .donation-receipts-filters > .ui-field { min-width: 0; }
 .donation-receipts-filters .ui-input, .donation-receipts-filters .ui-dropdown-trigger, .donation-receipts-filters > .ui-button { min-height: 44px; border-radius: 9px; }

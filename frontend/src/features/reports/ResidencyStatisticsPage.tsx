@@ -119,8 +119,8 @@ export function ResidencyStatisticsPage() {
         <StatCard label="Tạm vắng" value={data.registrations.temporaryAbsence.toLocaleString('vi-VN')} tone="purple" icon={<AppIcon name="moveOut" />} onClick={() => navigate('/residence-registrations?registrationType=TEMPORARY_ABSENCE&effectiveState=EFFECTIVE')} />
       </StatCardGroup>
       <section className="panel residency-events-panel" aria-labelledby="residency-events-title">
-        <h3 id="residency-events-title"><AppIcon name="history" />Biến động cư trú</h3>
-        <ExportTableToolbar count={!eventsLoading && !eventsError ? events?.totalElements : undefined} countLabel="biến động"><ExportExcelButton disabled={invalidRange || eventsLoading || Boolean(eventsError)} onExport={exportExcel} /></ExportTableToolbar>
+        <div className="panel-heading"><h3 id="residency-events-title"><AppIcon name="history" />Biến động cư trú</h3>
+        <ExportTableToolbar count={!eventsLoading && !eventsError ? events?.totalElements : undefined} countLabel="biến động"><ExportExcelButton disabled={invalidRange || eventsLoading || Boolean(eventsError)} onExport={exportExcel} /></ExportTableToolbar></div>
         {invalidRange ? <p role="alert" className="field-error">Đến ngày phải lớn hơn hoặc bằng từ ngày.</p> : <>
           <ResidenceEventsList compact showResident showApartment events={events?.items ?? []} loading={eventsLoading} error={eventsError} onRetry={() => setEventsAttempt(n => n + 1)} emptyDescription="Không có biến động cư trú phù hợp với bộ lọc." />
           {!eventsLoading && !eventsError && events && <footer className="residency-events-footer">

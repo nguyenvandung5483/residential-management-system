@@ -1,6 +1,6 @@
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { ActionButton } from '../../../components/ui/ActionButton'
 import { AppIcon } from '../../../components/ui/AppIcon'
 import { Badge } from '../../../components/ui/Badge'
@@ -33,12 +33,21 @@ import type {
   ResidentPage,
 } from '../types'
 
+import { householdReturnTo } from '../../households/householdNavigation'
+
 const STATE_OPTIONS = ['EFFECTIVE', 'UPCOMING', 'EXPIRED', 'ENDED', 'CANCELLED'] as const
 
 export function ResidenceRegistrationsPage() {
   const { user: exportUser } = useAuth()
   const today = todayIsoVietnam()
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const householdId = params.get('householdId') || ''
+  const returnTo = householdReturnTo(params.get('returnTo'))
+  function finishLinkedAction() {
+    if (returnTo) { navigate(returnTo); return }
+    setParams(current => { const next = new URLSearchParams(current); next.delete('action'); next.delete('registrationId'); return next }, { replace: true })
+  }
   const q = params.get('q') || ''
   const registrationType = params.get('registrationType') || ''
   const effectiveState = params.get('effectiveState') || ''
@@ -54,7 +63,16 @@ export function ResidenceRegistrationsPage() {
 
   const [detail, setDetail] = useState<ResidenceRegistration | null>(null)
   const [ending, setEnding] = useState<ResidenceRegistration | null>(null)
-  const [createOpen, setCreateOpen] = useState(false)
+  const [createOpen, setCreateOpen] = useState(params.get('action') === 'create')
+  const linkedRegistrationId = params.get('registrationId') || ''
+  useEffect(() => {
+    if (!/^\d+$/.test(linkedRegistrationId)) return
+    const controller = new AbortController()
+    api<ResidenceRegistration>(`/residence-registrations/${linkedRegistrationId}`, { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setDetail(result) })
+      .catch(cause => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Không tải được hồ sơ cư trú.') })
+    return () => controller.abort()
+  }, [linkedRegistrationId])
 
   useEffect(() => { setQueryInput(q) }, [q])
 
@@ -64,6 +82,7 @@ export function ResidenceRegistrationsPage() {
     const searchParams = new URLSearchParams({
       q,
       registrationType,
+      householdId,
       effectiveState,
       asOfDate,
       page: String(page),
@@ -86,7 +105,7 @@ export function ResidenceRegistrationsPage() {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [q, registrationType, effectiveState, asOfDate, page, attempt, params, setParams])
+  }, [q, householdId, registrationType, effectiveState, asOfDate, page, attempt, params, setParams])
 
   function updateFilters(patch: Record<string, string>) {
     const next = new URLSearchParams(params)
@@ -105,6 +124,7 @@ export function ResidenceRegistrationsPage() {
       const searchParams = new URLSearchParams({
         q,
         registrationType,
+        householdId,
         effectiveState,
         asOfDate,
         page: String(p),
@@ -153,7 +173,7 @@ export function ResidenceRegistrationsPage() {
       {notice && <p className="profile-success" role="status">{notice}</p>}
 
       <DataTableCard
-      exportAction={<ExportExcelButton onExport={exportExcel} />}
+      
         title="Danh sách hồ sơ đăng ký"
         count={!loading && !error && data ? data.totalElements : undefined}
         toolbar={
@@ -207,7 +227,7 @@ export function ResidenceRegistrationsPage() {
                   Xóa lọc
                 </ActionButton>
               )}
-            </div>
+            <ExportExcelButton onExport={exportExcel} /></div>
           </FilterBar>
         }
       >
@@ -225,7 +245,7 @@ export function ResidenceRegistrationsPage() {
               render: row => (
                 <div>
                   <strong className="ui-row-name">{row.residentName}</strong>
-                  <div className="muted">{maskIdentityNumber(row.residentIdentityNumber)}</div>
+                  <div className="muted">{exportUser?.role === 'ADMIN' ? row.residentIdentityNumber || '—' : maskIdentityNumber(row.residentIdentityNumber)}</div>
                 </div>
               ),
             },
@@ -291,7 +311,7 @@ export function ResidenceRegistrationsPage() {
       </DataTableCard>
 
       {detail && (
-        <Modal open title={`Hồ sơ đăng ký #${detail.id}`} onClose={() => setDetail(null)}>
+        <Modal open title={`Hồ sơ đăng ký #${detail.id}`} onClose={() => { setDetail(null); finishLinkedAction() }}>
           <div className="resident-modal-context">
             <div>
               <strong>{detail.residentName}</strong>
@@ -318,18 +338,20 @@ export function ResidenceRegistrationsPage() {
                 Kết thúc đăng ký
               </ActionButton>
             )}
-            <Button onClick={() => setDetail(null)}>Đóng</Button>
+            <Button onClick={() => { setDetail(null); finishLinkedAction() }}>Đóng</Button>
           </div>
         </Modal>
       )}
 
       {createOpen && (
         <CreateRegistrationModal
-          onClose={() => setCreateOpen(false)}
+          fixedHouseholdId={householdId || undefined}
+          onClose={() => { setCreateOpen(false); finishLinkedAction() }}
           onCreated={msg => {
             setCreateOpen(false)
             setNotice(msg)
             setAttempt(n => n + 1)
+            finishLinkedAction()
           }}
         />
       )}
@@ -342,6 +364,7 @@ export function ResidenceRegistrationsPage() {
             setEnding(null)
             setNotice('Đã kết thúc hồ sơ đăng ký cư trú.')
             setAttempt(n => n + 1)
+            finishLinkedAction()
           }}
         />
       )}
@@ -350,12 +373,15 @@ export function ResidenceRegistrationsPage() {
 }
 
 function CreateRegistrationModal({
+  fixedHouseholdId,
   onClose,
   onCreated,
 }: {
   onClose: () => void
   onCreated: (message: string) => void
+  fixedHouseholdId?: string
 }) {
+  const { user } = useAuth()
   const today = todayIsoVietnam()
   const [registrationType, setRegistrationType] = useState<RegistrationType>('TEMPORARY_RESIDENCE')
   const [subjectMode, setSubjectMode] = useState<'existing' | 'newGuest'>('existing')
@@ -364,7 +390,7 @@ function CreateRegistrationModal({
   const [households, setHouseholds] = useState<HouseholdPage['items']>([])
   const [residentFilter, setResidentFilter] = useState('')
   const [residentId, setResidentId] = useState('')
-  const [householdId, setHouseholdId] = useState('')
+  const [householdId, setHouseholdId] = useState(fixedHouseholdId || '')
 
   const [startDate, setStartDate] = useState(today)
   const [endDate, setEndDate] = useState(today)
@@ -386,8 +412,8 @@ function CreateRegistrationModal({
   useEffect(() => {
     const controller = new AbortController()
     Promise.all([
-      api<ResidentPage>('/residents?active=true&size=100&sort=fullName,asc', { signal: controller.signal }),
-      api<HouseholdPage>('/households?status=RESIDING&size=100&sort=moveInDate,desc', { signal: controller.signal }),
+      api<ResidentPage>('/residents?active=true&size=100&sort=fullName,asc' + (fixedHouseholdId ? '&householdId=' + encodeURIComponent(fixedHouseholdId) : ''), { signal: controller.signal }),
+      fixedHouseholdId ? api<HouseholdPage['items'][number]>(`/households/${fixedHouseholdId}`, { signal: controller.signal }).then(household => ({ items: [household] })) : api<HouseholdPage>('/households?status=RESIDING&size=100&sort=moveInDate,desc', { signal: controller.signal }),
     ]).then(([resPage, hhPage]) => {
       if (controller.signal.aborted) return
       setResidents(resPage.items)
@@ -398,7 +424,7 @@ function CreateRegistrationModal({
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Không tải được danh sách hộ / cư dân.')
     })
     return () => controller.abort()
-  }, [])
+  }, [fixedHouseholdId])
 
   const filteredResidents = useMemo(() => {
     const term = residentFilter.trim().toLowerCase()
@@ -541,7 +567,7 @@ function CreateRegistrationModal({
           >
             {filteredResidents.map(r => (
               <option key={r.id} value={r.id}>
-                {r.fullName} — Căn {r.apartmentCode} ({maskIdentityNumber(r.identityNumber)})
+                {r.fullName} — Căn {r.apartmentCode} ({user?.role === 'ADMIN' ? r.identityNumber || 'Chưa cập nhật CCCD' : maskIdentityNumber(r.identityNumber)})
               </option>
             ))}
           </Select>

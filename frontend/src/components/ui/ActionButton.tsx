@@ -13,7 +13,7 @@ const actions = {
   lock: ['lock', 'danger'], unlock: ['unlock', 'success'], key: ['key', 'warning'],
   createUser: ['createUser', 'primary'], addMember: ['addMember', 'primary'], moveOut: ['moveOut', 'danger'],
   delete: ['delete', 'danger'], approve: ['approve', 'success'], reject: ['reject', 'danger'],
-  cancel: ['reject', 'neutral'],
+  cancel: ['minusCircle', 'neutral'],
   history: ['history', 'neutral'], search: ['search', 'neutral'], filter: ['filter', 'neutral'],
   clearFilters: ['clearFilters', 'neutral'], refresh: ['refresh', 'neutral'], logout: ['logout', 'neutral'],
   settings: ['settings', 'neutral'], qr: ['qr', 'primary'], cash: ['cash', 'success'], invoice: ['invoice', 'primary'],

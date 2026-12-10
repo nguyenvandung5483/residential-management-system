@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { ActionButton } from '../../../components/ui/ActionButton'
 import { AppIcon } from '../../../components/ui/AppIcon'
@@ -29,6 +29,8 @@ export function MyRequestsPage({ vehicleOnly = false, reloadKey = 0 }: { vehicle
   const status = params.get('status') || ''
   const requestType = params.get('requestType') || ''
   const q = params.get('q') || ''
+  const linkedRequestId = params.get('requestId') || ''
+  const openedNotification = useRef('')
   const page = Math.max(0, Number(params.get('page')) || 0)
 
   const [queryInput, setQueryInput] = useState(q)
@@ -58,13 +60,15 @@ export function MyRequestsPage({ vehicleOnly = false, reloadKey = 0 }: { vehicle
           return
         }
         setData(result)
+        const linked = result.items.find(request => request.id === linkedRequestId)
+        if (linked && openedNotification.current !== linkedRequestId) { openedNotification.current = linkedRequestId; setDetail(linked) }
       })
       .catch(cause => {
         if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Không tải được yêu cầu.')
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [status, requestType, q, page, attempt, params, setParams, vehicleOnly, reloadKey])
+  }, [status, requestType, q, page, attempt, params, setParams, vehicleOnly, reloadKey, linkedRequestId])
 
   function updateFilters(patch: Record<string, string>) {
     const next = new URLSearchParams(params)
@@ -92,7 +96,7 @@ export function MyRequestsPage({ vehicleOnly = false, reloadKey = 0 }: { vehicle
             label={REQUEST_LABELS[key]}
             value={counts ? counts[key].toLocaleString('vi-VN') : '—'}
             tone={REQUEST_TONES[key]}
-            icon={<AppIcon name={key === 'PENDING' ? 'history' : key === 'APPROVED' ? 'approve' : 'reject'} />}
+            icon={<AppIcon name={key === 'PENDING' ? 'clock' : key === 'APPROVED' ? 'approve' : key === 'CANCELLED' ? 'minusCircle' : 'reject'} />}
           />
         ))}
       </StatCardGroup>
@@ -158,6 +162,7 @@ export function MyRequestsPage({ vehicleOnly = false, reloadKey = 0 }: { vehicle
               ),
             },
             { key: 'name', title: 'Đối tượng', render: item => item.residentName || 'Toàn hộ gia đình' },
+            { key: 'reason', title: 'Lý do', render: item => <div className="request-reason-cell">{item.reason || '—'}</div> },
             { key: 'date', title: 'Ngày gửi', render: item => formatDateTime(item.createdAt) },
             { key: 'status', title: 'Trạng thái', render: item => <Badge tone={REQUEST_TONES[item.status]}>{REQUEST_LABELS[item.status]}</Badge> },
             {

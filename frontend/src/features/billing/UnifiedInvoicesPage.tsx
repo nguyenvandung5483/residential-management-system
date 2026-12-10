@@ -1,4 +1,5 @@
 import { unitLabel } from '../fees/types'
+import { householdReturnTo } from '../households/householdNavigation'
 import { useAuth } from '../auth/hooks/AuthProvider'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
@@ -69,14 +70,14 @@ export function UnifiedInvoicesPage() {
     <PageHeader title="Hóa đơn" description="Tra cứu hóa đơn theo đợt thu, xem chi tiết và theo dõi thanh toán chuyển khoản." actions={<><Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>Làm mới</Button></>} />
     <p className="ui-hint">Hóa đơn được phát hành khi bắt đầu đợt thu phí. Mở chi tiết để xem khoản phí, thanh toán QR hoặc gửi email nhắc thanh toán.</p>
     <DataTableCard
-      exportAction={<ExportExcelButton onExport={exportExcel} />} title="Danh sách hóa đơn" count={!loading && !error ? data?.totalElements : undefined} countLabel="hóa đơn" toolbar={
+      title="Danh sách hóa đơn" count={!loading && !error ? data?.totalElements : undefined} countLabel="hóa đơn" toolbar={
       <FilterBar onSubmit={event => { event.preventDefault(); filter({ q: search.trim() }) }}>
         <SearchInput id="billing-search" label="Tìm kiếm" placeholder="Mã hóa đơn, căn hộ hoặc chủ hộ" value={search} maxLength={150} onChange={event => setSearch(event.target.value)} />
         <InvoicePeriodFilter value={period} onChange={value => filter({ feePeriodId: value })} />
         <div className="ui-field"><label htmlFor="billing-status">Thanh toán</label><SelectControl id="billing-status" value={status} onChange={event => filter({ status: event.target.value })}>
           <option value="">Tất cả trạng thái</option><option value="UNPAID">Chưa thanh toán</option><option value="PAID">Đã thanh toán</option><option value="OVERDUE">Quá hạn</option>
         </SelectControl></div>
-        <Button type="submit">Tìm kiếm</Button><Button variant="secondary" onClick={() => setParams({})}>Xóa bộ lọc</Button>
+        <div className="ui-filter-actions"><Button type="submit">Tìm kiếm</Button><Button variant="secondary" onClick={() => setParams({})}>Xóa bộ lọc</Button><ExportExcelButton onExport={exportExcel} /></div>
       </FilterBar>}>
       <Table caption="Danh sách hóa đơn" rows={data?.items || []} rowKey={invoice => invoice.id} loading={loading} error={error} onRetry={() => setAttempt(n => n + 1)} columns={[
         { key: 'code', title: 'Mã hóa đơn / chuyển khoản', render: invoice => <Link to={`/invoices/${invoice.id}?${params}`}>{invoice.paymentCode}</Link> },
@@ -117,7 +118,7 @@ export function UnifiedInvoiceDetailPage() {
     finally { setBusy(false) }
   }
   return <ListPageLayout>
-    <PageHeader title="Chi tiết hóa đơn" actions={<Link className="ui-button ui-button--secondary" to={`/invoices?${params}`}>Quay lại</Link>} />
+    <PageHeader title="Chi tiết hóa đơn" actions={<Link className="ui-button ui-button--secondary" to={householdReturnTo(params.get('returnTo')) || `/invoices?${params}`}>Quay lại</Link>} />
     {message && <p className="panel" role="status">{message}</p>}
     {loading ? <PageState kind="loading" title="Đang tải hóa đơn…" /> : error ? <PageState kind="error" title="Không tải được hóa đơn" description={error} onRetry={() => setAttempt(n => n + 1)} /> : invoice && <>
       <section className="panel"><h2>{invoice.paymentCode}</h2><p>{statusLabel(invoice.status)}</p><dl className="invoice-summary">

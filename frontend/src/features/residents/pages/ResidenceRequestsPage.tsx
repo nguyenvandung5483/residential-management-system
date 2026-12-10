@@ -1,5 +1,5 @@
 import { useAuth } from '../../auth/hooks/AuthProvider'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { ActionButton } from '../../../components/ui/ActionButton'
 import { AppIcon } from '../../../components/ui/AppIcon'
@@ -97,7 +97,7 @@ export function ResidenceRequestsPage({ vehicleOnly = false }: { vehicleOnly?: b
     setParams(next)
   }
 
-  function openReview(item: OwnRequest) {
+  const openReview = useCallback((item: OwnRequest) => {
     setSelectedRequest(item)
     setReviewNote('')
     setRepUsername('')
@@ -115,14 +115,23 @@ export function ResidenceRequestsPage({ vehicleOnly = false }: { vehicleOnly?: b
     } else {
       setEffectiveDate('')
     }
-  }
+  }, [])
+
+  const linkedRequestId = params.get('requestId') || ''
+  const openedNotification = useRef('')
+  useEffect(() => {
+    if (!linkedRequestId) { openedNotification.current = ''; return }
+    if (loading || openedNotification.current === linkedRequestId) return
+    const item = items.find(request => request.id === linkedRequestId)
+    if (item) { openedNotification.current = linkedRequestId; openReview(item) }
+  }, [items, loading, linkedRequestId, openReview])
 
   async function submitDecision(approved: boolean) {
     if (!selectedRequest || sending.current) return
     setModalError(''); setModalFields({})
 
-    if ((!approved || selectedRequest.requestType === 'REGISTER_VEHICLE' || selectedRequest.requestType === 'STOP_VEHICLE') && !reviewNote.trim()) {
-      setModalFields({ note: 'Vui lòng nhập lý do xét duyệt.' })
+    if (!approved && !reviewNote.trim()) {
+      setModalFields({ note: 'Vui lòng nhập lý do từ chối.' })
       return
     }
 
@@ -227,13 +236,13 @@ export function ResidenceRequestsPage({ vehicleOnly = false }: { vehicleOnly?: b
             label={REQUEST_LABELS[key]}
             value={stats ? stats[key].toLocaleString('vi-VN') : '—'}
             tone={REQUEST_TONES[key]}
-            icon={<AppIcon name={key === 'PENDING' ? 'history' : key === 'APPROVED' ? 'approve' : 'reject'} />}
+            icon={<AppIcon name={key === 'PENDING' ? 'clock' : key === 'APPROVED' ? 'approve' : key === 'CANCELLED' ? 'minusCircle' : 'reject'} />}
           />
         ))}
       </StatCardGroup>
 
       <DataTableCard
-      exportAction={<ExportExcelButton onExport={exportExcel} />}
+      
         count={!loading && !error ? items.length : undefined}
         countLabel="kết quả trong trang"
         title="Danh sách yêu cầu"
@@ -281,7 +290,7 @@ export function ResidenceRequestsPage({ vehicleOnly = false }: { vehicleOnly?: b
                   Xóa lọc
                 </ActionButton>
               )}
-            </div>
+            <ExportExcelButton onExport={exportExcel} /></div>
           </FilterBar>
         }
       >
@@ -315,13 +324,13 @@ export function ResidenceRequestsPage({ vehicleOnly = false }: { vehicleOnly?: b
             },
             {
               key: 'name',
-              title: 'Đối tượng & Lý do',
-              render: item => (
-                <div>
-                  <strong className="ui-row-name">{item.residentName || 'Toàn hộ gia đình'}</strong>
-                  <div className="muted event-reason-cell">{item.reason}</div>
-                </div>
-              ),
+              title: 'Đối tượng',
+              render: item => <strong className="ui-row-name">{item.residentName || 'Toàn hộ gia đình'}</strong>,
+            },
+            {
+              key: 'reason',
+              title: 'Lý do',
+              render: item => <div className="request-reason-cell">{item.reason || '—'}</div>,
             },
             {
               key: 'createdAt',
@@ -438,12 +447,12 @@ export function ResidenceRequestsPage({ vehicleOnly = false }: { vehicleOnly?: b
 
               <Input
                 id={`review-note-${selectedRequest.id}`}
-                label="Lý do / ý kiến xét duyệt"
+                label="Ý kiến xét duyệt (chỉ bắt buộc khi từ chối)"
                 maxLength={500}
                 value={reviewNote}
                 error={modalFields.note}
                 disabled={busy}
-                onChange={e => setReviewNote(e.target.value)}
+                onChange={e => { setReviewNote(e.target.value); setModalFields(current => ({ ...current, note: '' })) }}
               />
 
               <div className="ui-modal-actions">

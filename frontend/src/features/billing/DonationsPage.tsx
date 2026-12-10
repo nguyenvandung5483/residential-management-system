@@ -108,8 +108,8 @@ export function DonationsPage() {
         </div></div> : <PageState kind="empty" title="Chưa có dữ liệu quyên góp" />}
       </section>
       <section className="panel donation-statistics-table" aria-labelledby="donation-table-title">
-        <h3 id="donation-table-title"><AppIcon name="invoice" />Thống kê theo đợt đóng góp</h3>
-        <ExportTableToolbar count={campaigns.length} countLabel="đợt đóng góp"><ExportExcelButton disabled={loading || Boolean(error)} onExport={exportExcel} /></ExportTableToolbar>
+        <div className="panel-heading"><h3 id="donation-table-title"><AppIcon name="invoice" />Thống kê theo đợt đóng góp</h3>
+        <ExportTableToolbar count={campaigns.length} countLabel="đợt đóng góp"><ExportExcelButton disabled={loading || Boolean(error)} onExport={exportExcel} /></ExportTableToolbar></div>
         <div className="ui-table-region" role="region" aria-label="Thống kê theo đợt đóng góp" tabIndex={0}>
           <table className="ui-table"><caption>Thống kê theo đợt đóng góp</caption>
             <thead><tr><th scope="col">STT</th><th scope="col">Tên đợt đóng góp</th><th scope="col">Trạng thái</th><th scope="col">Lượt ủng hộ</th><th scope="col">Tổng số tiền</th><th scope="col" className="donation-statistics-actions">Chi tiết</th></tr></thead>

@@ -57,7 +57,7 @@ export function Sidebar({ collapsed, onCollapse }: Props) {
   const { user } = useAuth()
   const manage = user?.role === 'ADMIN' || user?.role === 'STAFF', resident = user?.role === 'RESIDENT'
   const groups: {title: string; items: Item[]}[] = [
-    {title:'TỔNG QUAN', items:[{to:'/dashboard',label:'Tổng quan',icon:'dashboard'},{to:'/news',label:'Tin tức',icon:'news'}]},
+    {title:'TỔNG QUAN', items:[{to:'/dashboard',label:'Tổng quan',icon:'dashboard'},{to:'/news',label:'Tin tức',icon:'news'},{to:'/notifications',label:'Thông báo',icon:'bell'}]},
     {title:resident?'THÔNG TIN CƯ TRÚ':'QUẢN LÝ CƯ DÂN',items:[...(manage || resident ? [{to:'/apartments',label:'Căn hộ',icon:'building' as const}] : []),...(manage ? [
       {label:'Hồ sơ cư dân',icon:'residentRecords' as const,children:[{to:'/households',label:'Hộ gia đình',icon:'house' as const},{to:'/residents',label:'Nhân khẩu',icon:'people' as const},{to:'/vehicle-requests',label:'Yêu cầu phương tiện',icon:'requests' as const},{to:'/vehicles',label:'Phương tiện',icon:'vehicle' as const}]},
       {label:'Quản lý cư trú',icon:'residencyManagement' as const,children:[{to:'/residence-requests',label:'Yêu cầu nhân khẩu',icon:'residenceRequest' as const},{to:'/residence-registrations',label:'Đăng ký cư trú',icon:'residenceRegistration' as const},{to:'/residence-events',label:'Lịch sử cư trú',icon:'history' as const}]}] : []),...(resident ? [{to:'/my-vehicles',label:'Phương tiện',icon:'vehicle' as const},{to:'/my-household',label:'Hộ gia đình',icon:'house' as const},{to:'/my-requests',label:'Yêu cầu của tôi',icon:'requests' as const}] : [])]},

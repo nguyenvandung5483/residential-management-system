@@ -109,7 +109,7 @@ export function ResidenceEventsPage() {
       />
 
       <DataTableCard
-      exportAction={<ExportExcelButton onExport={exportExcel} />}
+      
         title="Nhật ký biến động"
         count={!loading && !error && data ? data.totalElements : undefined}
         toolbar={
@@ -169,7 +169,7 @@ export function ResidenceEventsPage() {
                   Xóa lọc
                 </ActionButton>
               )}
-            </div>
+            <ExportExcelButton onExport={exportExcel} /></div>
           </FilterBar>
         }
       >

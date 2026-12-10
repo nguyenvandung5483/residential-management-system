@@ -5,6 +5,7 @@ import { Modal } from '../../../components/ui/Modal'
 import { Select } from '../../../components/ui/Select'
 import { api, ApiError } from '../../../lib/api'
 import { maskIdentityNumber } from '../../../lib/format'
+import { useAuth } from '../../auth/hooks/AuthProvider'
 import type { HouseholdDetail } from '../../households/types'
 import {
   GENDER_LABELS,
@@ -27,6 +28,7 @@ type Props = {
 }
 
 export function OwnLifecycleRequestModal({ household, state, onClose, onSaved }: Props) {
+  const { user } = useAuth()
   const today = todayIsoVietnam()
   const activeMembers = useMemo(() => household.members.filter(m => m.active), [household.members])
   const candidateMembers = useMemo(
@@ -225,7 +227,7 @@ export function OwnLifecycleRequestModal({ household, state, onClose, onSaved }:
           <div className="resident-modal-context">
             <strong>{state.member.fullName}</strong>
             <span>Quan hệ: {state.member.relationship}</span>
-            <span>CCCD: {maskIdentityNumber(state.member.identityNumber)}</span>
+            <span>CCCD: {user?.role === 'ADMIN' ? state.member.identityNumber || 'Chưa cập nhật' : maskIdentityNumber(state.member.identityNumber)}</span>
           </div>
           <Input
             id="own-remove-effectiveDate"

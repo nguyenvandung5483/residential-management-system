@@ -123,6 +123,27 @@ export function DonationCampaignsPage() {
 
   const [createdReceipt, setCreatedReceipt] = useState<{ id: string; code: string; amount: number } | null>(null)
   const [detailReceiptId, setDetailReceiptId] = useState<string | null>(null)
+  const linkedCampaignId = params.get('campaignId') || ''
+  const linkedCampaignCode = params.get('campaignCode') || ''
+  const [notificationCampaign, setNotificationCampaign] = useState<Campaign | null>(null)
+  useEffect(() => {
+    if (!/^\d+$/.test(linkedCampaignId)) return
+    const controller = new AbortController()
+    setNotificationCampaign(null)
+    api<CampaignPage>(`/donation-campaigns?${new URLSearchParams({ q: linkedCampaignCode, page: '0', size: '100' })}`, { signal: controller.signal })
+      .then(result => {
+        if (controller.signal.aborted) return
+        const campaign = result.items.find(item => String(item.id) === linkedCampaignId)
+        if (!campaign) throw new Error('Đợt đóng góp không còn tồn tại hoặc bạn không có quyền xem.')
+        setNotificationCampaign(campaign)
+      })
+      .catch(cause => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Không tải được đợt đóng góp.') })
+    return () => controller.abort()
+  }, [linkedCampaignId, linkedCampaignCode])
+  function closeNotificationCampaign() {
+    setNotificationCampaign(null)
+    setParams(current => { const next = new URLSearchParams(current); next.delete('campaignId'); next.delete('campaignCode'); return next }, { replace: true })
+  }
   const [notice, setNotice] = useState('')
 
   useEffect(() => { setQueryInput(q) }, [q])
@@ -459,8 +480,18 @@ export function DonationCampaignsPage() {
         }
       />
 
+      {notificationCampaign && <Modal open title={notificationCampaign.name} onClose={closeNotificationCampaign}>
+        <dl className="account-details">
+          <div><dt>Mã đợt đóng góp</dt><dd>{notificationCampaign.code}</dd></div>
+          <div><dt>Mục đích</dt><dd>{notificationCampaign.purpose}</dd></div>
+          <div><dt>Từ ngày</dt><dd>{formatDate(notificationCampaign.startsOn)}</dd></div>
+          <div><dt>Đến ngày</dt><dd>{formatDate(notificationCampaign.endsOn)}</dd></div>
+          <div><dt>Trạng thái</dt><dd><Badge tone={notificationCampaign.status === 'OPEN' ? 'success' : 'neutral'}>{notificationCampaign.status === 'OPEN' ? 'Đang mở' : 'Đã kết thúc'}</Badge></dd></div>
+        </dl>
+        <div className="ui-modal-actions"><Button variant="secondary" onClick={closeNotificationCampaign}>Đóng</Button></div>
+      </Modal>}
       <DataTableCard
-      exportAction={manage && <ExportExcelButton onExport={exportExcel} />}
+      
         title={manage ? 'Danh sách đợt đóng góp' : 'Các đợt đóng góp đang mở'}
         count={!loading && !error && data ? data.totalElements : undefined}
         countLabel="đợt"
@@ -503,7 +534,7 @@ export function DonationCampaignsPage() {
                     <AppIcon name="clearFilters" />Đặt lại
                   </Button>
                 )}
-              </div>
+              {manage && <ExportExcelButton onExport={exportExcel} />}</div>
             </FilterBar>
           ) : undefined
         }

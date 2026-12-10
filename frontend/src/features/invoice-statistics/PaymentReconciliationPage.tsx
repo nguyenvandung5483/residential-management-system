@@ -140,7 +140,6 @@ export function PaymentReconciliationPage() {
       />
 
       <DataTableCard
-      exportAction={<ExportExcelButton onExport={exportExcel} />}
         title="Giao dịch cần kiểm tra"
         count={data ? filteredItems.length : undefined}
         countLabel="sự kiện"
@@ -215,7 +214,7 @@ export function PaymentReconciliationPage() {
             </select>
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <div className="ui-filter-actions">
             <button type="submit" className="btn btn-primary" style={{ padding: '8px 16px', fontSize: '13px' }}>
               Tìm kiếm
             </button>
@@ -227,6 +226,7 @@ export function PaymentReconciliationPage() {
             >
               Xóa bộ lọc
             </button>
+            <ExportExcelButton onExport={exportExcel} />
           </div>
         </form>
         }

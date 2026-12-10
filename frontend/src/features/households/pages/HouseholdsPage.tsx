@@ -147,13 +147,13 @@ export function HouseholdsPage() {
     <PageHeader title="Hộ gia đình" description="Tra cứu chủ hộ, thành viên và lịch sử cư trú."
       actions={canManage && <><Button onClick={() => { setCreating(true) }}><AppIcon name="house" />Tiếp nhận hộ gia đình</Button></>} />
     <StatCardGroup className="household-statistics" label="Thống kê hộ gia đình">
-      <StatCard label="Tổng số hộ gia đình" value={statistics ? statistics.total.toLocaleString('vi-VN') : '—'} icon={<AppIcon name="people" />} />
-      <StatCard label="Đang cư trú" value={statistics ? statistics.active.toLocaleString('vi-VN') : '—'} tone="success" icon={<AppIcon name="building" />} />
-      <StatCard label="Đã chuyển đi" value={statistics ? statistics.departed.toLocaleString('vi-VN') : '—'} tone="neutral" icon={<AppIcon name="history" />} />
+      <StatCard label="Tổng số hộ gia đình" value={statistics ? statistics.total.toLocaleString('vi-VN') : '—'} icon={<AppIcon name="house" />} />
+      <StatCard label="Đang cư trú" value={statistics ? statistics.active.toLocaleString('vi-VN') : '—'} tone="success" icon={<AppIcon name="residentActive" />} />
+      <StatCard label="Đã chuyển đi" value={statistics ? statistics.departed.toLocaleString('vi-VN') : '—'} tone="neutral" icon={<AppIcon name="moveOut" />} />
     </StatCardGroup>
     {statisticsError && <div role="alert" className="household-statistics-error">{statisticsError} <ActionButton action="refresh" variant="secondary" onClick={() => setAttempt(value => value + 1)}>Thử lại thống kê</ActionButton></div>}
     <DataTableCard
-      exportAction={canManage && <ExportExcelButton onExport={exportExcel} />} className="households-list-panel" title="Danh sách hộ gia đình" count={!loading && !error && data ? data.totalElements : undefined}
+       className="households-list-panel" title="Danh sách hộ gia đình" count={!loading && !error && data ? data.totalElements : undefined}
       toolbar={
       <FilterBar onSubmit={filter} noValidate>
         <div className="ui-filter-fields">
@@ -179,8 +179,8 @@ export function HouseholdsPage() {
           </SelectControl>
         </div>
         </div>
-        <div className="ui-filter-actions"><ActionButton action="clearFilters" variant="secondary" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</ActionButton><Button type="submit">Tìm kiếm</Button>
-        </div>
+        <div className="ui-filter-actions"><Button type="submit">Tìm kiếm</Button><ActionButton action="clearFilters" variant="secondary" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</ActionButton>
+        {canManage && <ExportExcelButton onExport={exportExcel} />}</div>
       </FilterBar>}>
       <p className="household-table-hint ui-hint">Vuốt ngang bảng để xem đầy đủ thông tin và thao tác.</p>
 

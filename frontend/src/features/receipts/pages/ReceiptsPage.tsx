@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ActionButton, IconButton } from '../../../components/ui/ActionButton'
 import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
@@ -26,6 +26,7 @@ import {
   RECEIPT_TYPE_TONES,
 } from '../types'
 import type { PaymentMethod, ReceiptPage, ReceiptType } from '../types'
+import { householdReturnTo } from '../../households/householdNavigation'
 import '../receipts.css'
 
 const RECEIPT_TYPES: ReceiptType[] = ['INVOICE', 'DONATION']
@@ -36,6 +37,13 @@ export function ReceiptsPage() {
   const { user } = useAuth()
   const isResident = user?.role === 'RESIDENT'
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const returnTo = householdReturnTo(params.get('returnTo'))
+  function closeLinkedReceipt() {
+    setDetailId(null)
+    if (returnTo) { navigate(returnTo); return }
+    setParams(current => { const next = new URLSearchParams(current); next.delete('receiptId'); return next }, { replace: true })
+  }
 
   const q = params.get('q') || ''
   const fromDate = params.get('fromDate') || ''
@@ -56,7 +64,7 @@ export function ReceiptsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
-  const [detailId, setDetailId] = useState<string | null>(null)
+  const [detailId, setDetailId] = useState<string | null>(/^\d+$/.test(params.get('receiptId') || '') ? params.get('receiptId') : null)
 
   useEffect(() => { setQueryInput(q) }, [q])
 
@@ -175,7 +183,7 @@ export function ReceiptsPage() {
     <DonationReceiptsView campaignId={donationCampaignId} campaignName={campaignName} data={data} loading={loading} error={error}
       onRetry={() => setAttempt(n => n + 1)} query={queryInput} setQuery={setQueryInput} fromDate={fromDate} toDate={toDate}
       dateError={dateError} paymentMethod={paymentMethod} sort={sort} page={page} size={size} updateFilters={updateFilters} onView={setDetailId} onExport={exportExcel} />
-    {detailId && <ReceiptDetailModal receiptId={detailId} onClose={() => setDetailId(null)} />}
+    {detailId && <ReceiptDetailModal receiptId={detailId} onClose={closeLinkedReceipt} />}
   </>
 
   return (
@@ -197,7 +205,7 @@ export function ReceiptsPage() {
       </div>}
 
       <DataTableCard
-      exportAction={!isResident && <ExportExcelButton onExport={exportExcel} />}
+      
         title={donationCampaignId ? 'Các lượt ủng hộ trong đợt' : 'Danh sách phiếu thu'}
         countLabel="phiếu thu"
         count={!loading && !error && data ? data.totalElements : undefined}
@@ -277,7 +285,7 @@ export function ReceiptsPage() {
                   Xóa bộ lọc
                 </ActionButton>
               )}
-            </div>
+            {!isResident && <ExportExcelButton onExport={exportExcel} />}</div>
           </FilterBar>
         }
       >
@@ -383,7 +391,7 @@ export function ReceiptsPage() {
       </DataTableCard>
 
       {detailId && (
-        <ReceiptDetailModal receiptId={detailId} onClose={() => setDetailId(null)} />
+        <ReceiptDetailModal receiptId={detailId} onClose={closeLinkedReceipt} />
       )}
     </ListPageLayout>
   )
