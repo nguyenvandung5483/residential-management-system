@@ -10,5 +10,6 @@ public record InvoiceItemResponse(
         BigDecimal unitPrice,
         BigDecimal quantity,
         BigDecimal amount,
-        java.util.List<com.bluemoon.modules.invoice.dto.VehicleChargeSnapshot> vehiclesSnapshot
+        java.util.List<com.bluemoon.modules.invoice.dto.VehicleChargeSnapshot> vehiclesSnapshot,
+        com.bluemoon.modules.utility.dto.UtilityTierBreakdown tierBreakdown
 ) {}

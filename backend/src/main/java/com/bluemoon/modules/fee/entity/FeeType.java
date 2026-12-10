@@ -34,6 +34,8 @@ public class FeeType {
         if (code.equals("PARKING_MOTORBIKE") || code.equals("PARKING_CAR")) {
             calculationMethod=CalculationMethod.BY_VEHICLE;
             defaultUnitPrice=new java.math.BigDecimal(code.equals("PARKING_MOTORBIKE") ? "70000.00" : "1200000.00");
+        } else if (code.equals("INTERNET") || code.equals("MAINTENANCE") || code.equals("EXTRA_FEE")) {
+            calculationMethod = CalculationMethod.BY_HOUSEHOLD;
         }
         update(name, description);
     }
@@ -45,7 +47,12 @@ public class FeeType {
     public String getDescription() { return description; }
     public CalculationMethod getCalculationMethod() { return calculationMethod; }
     public java.math.BigDecimal getDefaultUnitPrice() { return defaultUnitPrice; }
-    public String getUnit() { return calculationMethod==CalculationMethod.BY_VEHICLE ? PeriodFeeItem.VEHICLE_UNIT : PeriodFeeItem.UNIT; }
+    public String getUnit() {
+        if ("ELECTRICITY".equals(code)) return "VND/kWh";
+        if ("WATER".equals(code)) return "VND/m3";
+        if (calculationMethod == CalculationMethod.BY_HOUSEHOLD) return PeriodFeeItem.HOUSEHOLD_UNIT;
+        return calculationMethod == CalculationMethod.BY_VEHICLE ? PeriodFeeItem.VEHICLE_UNIT : PeriodFeeItem.UNIT;
+    }
     public boolean isActive() { return active; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

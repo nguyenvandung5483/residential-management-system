@@ -1,5 +1,6 @@
 package com.bluemoon.modules.fee.dto;
 
+import com.bluemoon.modules.fee.entity.FeePeriodType;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import jakarta.validation.constraints.*;
 
@@ -9,6 +10,10 @@ public record CreateFeePeriodRequest(
         @NotBlank(message="Vui lòng nhập tên đợt thu") @Size(max=150,message="Tên đợt thu tối đa 150 ký tự") String name,
         @Size(max=500,message="Mô tả tối đa 500 ký tự") String description,
         @NotNull(message="Vui lòng nhập hạn thanh toán") java.time.LocalDate dueDate,
-        @NotNull(message="Vui lòng nhập ngày kết thúc dự kiến") java.time.LocalDate expectedEndDate) {
+        @NotNull(message="Vui lòng nhập ngày kết thúc dự kiến") java.time.LocalDate expectedEndDate,
+        FeePeriodType periodType) {
+    public CreateFeePeriodRequest(Integer year, Integer month, String name, String description, java.time.LocalDate dueDate, java.time.LocalDate expectedEndDate) {
+        this(year, month, name, description, dueDate, expectedEndDate, FeePeriodType.MONTHLY_GENERAL);
+    }
     @JsonAnySetter public void rejectUnknown(String field, Object value) { throw new IllegalArgumentException("Unsupported fee period field"); }
 }

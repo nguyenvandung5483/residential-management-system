@@ -14,6 +14,7 @@ export function pageTitle(pathname: string, dev = false): string {
     '/my-household': 'Hộ gia đình', '/my-requests': 'Yêu cầu của tôi',
     '/403': 'Không có quyền',
     '/fee-types': 'Danh mục khoản phí',
+    '/utility-tariffs': 'Biểu giá Điện & Nước',
     '/fee-periods': 'Đợt thu phí',
     '/invoices': 'Hóa đơn',
     '/invoice-statistics': 'Thống kê thu phí',

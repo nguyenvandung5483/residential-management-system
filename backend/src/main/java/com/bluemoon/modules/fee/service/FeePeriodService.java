@@ -6,6 +6,7 @@ import com.bluemoon.modules.fee.dto.*;
 import com.bluemoon.modules.fee.entity.*;
 import com.bluemoon.modules.fee.repository.*;
 import com.bluemoon.modules.user.repository.UserRepository;
+import com.bluemoon.modules.utility.repository.UtilityMeterReadingRepository;
 import com.bluemoon.security.*;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -25,29 +26,41 @@ public class FeePeriodService {
     private final UserRepository users;
     private final AdminWriteGuard writes;
     private final EntityManager entities;
-    public FeePeriodService(FeePeriodRepository periods, PeriodFeeItemRepository items, FeeTypeRepository fees, UserRepository users, AdminWriteGuard writes, EntityManager entities) {
-        this.periods = periods; this.items = items; this.fees = fees; this.users = users; this.writes = writes; this.entities = entities;
+    private final UtilityMeterReadingRepository readings;
+    public FeePeriodService(FeePeriodRepository periods, PeriodFeeItemRepository items, FeeTypeRepository fees, UserRepository users, AdminWriteGuard writes, EntityManager entities, UtilityMeterReadingRepository readings) {
+        this.periods = periods; this.items = items; this.fees = fees; this.users = users; this.writes = writes; this.entities = entities; this.readings = readings;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<FeePeriodResponse> list(SessionUser actor, String q, Integer year, Integer month, String status, int page, int size, String sort) {
-        return list(actor,q,year,month,status,null,page,size,sort);
+        return list(actor,q,year,month,status,null,null,page,size,sort);
     }
     @Transactional(readOnly=true)
     public PageResponse<FeePeriodResponse> list(SessionUser actor, String q, Integer year, Integer month, String status,String state, int page, int size, String sort) {
+        return list(actor,q,year,month,status,state,null,page,size,sort);
+    }
+    @Transactional(readOnly=true)
+    public PageResponse<FeePeriodResponse> list(SessionUser actor, String q, Integer year, Integer month, String status,String state, String periodType, int page, int size, String sort) {
         FeePeriodRules.authorizeRead(actor);
         if (year != null && (year < 1 || year > 9999)) throw QueryUtils.invalid("year", "Năm từ 1 đến 9999");
         if (month != null && (month < 1 || month > 12)) throw QueryUtils.invalid("month", "Tháng từ 1 đến 12");
         if(state!=null && state.isBlank()) state=null;
         if(state!=null && !Set.of("NOT_STARTED","COLLECTING","PAUSED","ENDED").contains(state)) throw QueryUtils.invalid("state","Trạng thái đợt thu không hợp lệ");
+        FeePeriodType parsedPeriodType = QueryUtils.parseEnum(periodType, FeePeriodType.class, "periodType", "Loại đợt thu không hợp lệ");
         var pattern = QueryUtils.toLikePattern(q, 150, "q", "Từ khóa tìm kiếm tối đa 150 ký tự", false);
         var pageable = QueryUtils.pageRequest(page, size, sort, Set.of("year", "month", "name", "status", "expectedEndDate", "createdAt", "closedAt", "pricingLockedAt"));
         var yearOrder = pageable.getSort().getOrderFor("year");
         if (yearOrder != null) pageable = PageRequest.of(page, size, Sort.by(yearOrder.getDirection(), "year", "month").and(Sort.by("id")));
-        var result=periods.search(pattern,year,month,QueryUtils.parseEnum(status,FeePeriodStatus.class,"status","Trạng thái không hợp lệ"),state,pageable);
+        var result=periods.search(pattern,year,month,QueryUtils.parseEnum(status,FeePeriodStatus.class,"status","Trạng thái không hợp lệ"),state,parsedPeriodType,pageable);
         var ids=result.getContent().stream().map(FeePeriod::getId).toList();
         var prices=ids.isEmpty()?java.util.Map.<Long,java.util.List<PeriodFeeItem>>of():items.findConfiguration(ids).stream().collect(java.util.stream.Collectors.groupingBy(i->i.getPeriod().getId()));
-        return PageResponse.from(result.map(p->FeePeriodResponse.from(p,prices.getOrDefault(p.getId(),java.util.List.of()))));
+        var readingCounts = new java.util.HashMap<Long, Integer>();
+        if (!ids.isEmpty()) {
+            for (Object[] row : readings.countByPeriodIds(ids)) {
+                readingCounts.put(((Number) row[0]).longValue(), ((Number) row[1]).intValue());
+            }
+        }
+        return PageResponse.from(result.map(p->FeePeriodResponse.from(p,prices.getOrDefault(p.getId(),java.util.List.of()),readingCounts.getOrDefault(p.getId(), 0))));
     }
 
     @Transactional(readOnly = true)
@@ -55,7 +68,8 @@ public class FeePeriodService {
         FeePeriodRules.authorizeRead(actor);
         var period = periods.findById(id).orElseThrow(FeePeriodRules::notFound);
         var config=items.findConfiguration(java.util.List.of(id));
-        return new FeePeriodDetailResponse(FeePeriodResponse.from(period,config), config.stream().filter(PeriodFeeItem::isApplicable).map(PeriodFeeItemResponse::from).toList());
+        int utilityCount = Math.toIntExact(readings.countByFeePeriodId(id));
+        return new FeePeriodDetailResponse(FeePeriodResponse.from(period,config,utilityCount), config.stream().filter(PeriodFeeItem::isApplicable).map(PeriodFeeItemResponse::from).toList());
     }
 
     @Transactional(readOnly = true)
@@ -70,13 +84,19 @@ public class FeePeriodService {
         authorizeWrite(actor);
         if (body.year() == null || body.year() < 1 || body.year() > 9999) throw QueryUtils.invalid("year", "Năm từ 1 đến 9999");
         if (body.month() == null || body.month() < 1 || body.month() > 12) throw QueryUtils.invalid("month", "Tháng từ 1 đến 12");
-        if (periods.existsByYearAndMonth(body.year(), body.month())) throw FeePeriodRules.duplicatePeriod();
+        FeePeriodType type = body.periodType() == null ? FeePeriodType.MONTHLY_GENERAL : body.periodType();
         validateMetadata(body.name(),body.description());
+        String trimmedName = body.name().strip();
+        if (type == FeePeriodType.MONTHLY_GENERAL) {
+            if (periods.existsByYearAndMonthAndPeriodType(body.year(), body.month(), FeePeriodType.MONTHLY_GENERAL)) throw FeePeriodRules.duplicatePeriod();
+        } else if (periods.existsByYearAndMonthAndNameIgnoreCase(body.year(), body.month(), trimmedName)) {
+            throw FeePeriodRules.duplicatePeriodName();
+        }
         FeePeriodDates.validate(body.dueDate(),body.expectedEndDate(),null);
-        if(!body.dueDate().isAfter(java.time.YearMonth.of(body.year(),body.month()).atEndOfMonth()))
+        if(type == FeePeriodType.MONTHLY_GENERAL && !body.dueDate().isAfter(java.time.YearMonth.of(body.year(),body.month()).atEndOfMonth()))
             throw QueryUtils.invalid("dueDate","Hạn thanh toán phải sau tháng sử dụng dịch vụ");
-        var period=new FeePeriod(body.year(), body.month(), users.getReferenceById(actor.id()));
-        period.updateMetadata(body.name().strip(),normalizeDescription(body.description()));
+        var period=new FeePeriod(body.year(), body.month(), users.getReferenceById(actor.id()), type);
+        period.updateMetadata(trimmedName,normalizeDescription(body.description()));
         period.initializeDates(body.dueDate(),body.expectedEndDate());
         return FeePeriodResponse.from(periods.saveAndFlush(period));
     }
@@ -85,9 +105,15 @@ public class FeePeriodService {
     public PeriodFeeItemResponse addItem(SessionUser actor, Long id, AddPeriodFeeItemRequest body) {
         authorizeWrite(actor);
         var period = lockConfigurable(id);
+        if (period.getPeriodType() == FeePeriodType.UTILITY) {
+            throw QueryUtils.invalid("feeTypeId", "Đợt thu Điện – Nước bậc thang chỉ nhập chỉ số từ file Excel, không cấu hình đơn giá cố định");
+        }
         FeePeriodRules.validatePrice(body.unitPrice());
         if (body.feeTypeId() == null || body.feeTypeId() <= 0) throw QueryUtils.invalid("feeTypeId", "Vui lòng chọn loại phí");
         var fee = lockActiveFee(body.feeTypeId());
+        if (fee.getCalculationMethod() == CalculationMethod.BY_METER) {
+            throw QueryUtils.invalid("feeTypeId", "Khoản phí điện/nước sử dụng biểu giá bậc thang và chỉ số công tơ, không cấu hình đơn giá cố định");
+        }
         var previous=items.findItem(id,fee.getId()).orElse(null);
         if(previous!=null) {
             entities.refresh(previous,LockModeType.PESSIMISTIC_WRITE);
@@ -161,7 +187,7 @@ public class FeePeriodService {
     }
     private static String normalizeDescription(String value) { return value==null || value.isBlank()?null:value.strip(); }
     private FeePeriodResponse configuredResponse(FeePeriod period) {
-        return FeePeriodResponse.from(period,items.findConfiguration(java.util.List.of(period.getId())));
+        return FeePeriodResponse.from(period,items.findConfiguration(java.util.List.of(period.getId())),Math.toIntExact(readings.countByFeePeriodId(period.getId())));
     }
     private FeeType lockActiveFee(Long id) {
         var fee = fees.findLockedById(id).orElseThrow(() -> FeePeriodRules.error(HttpStatus.NOT_FOUND, "FEE_TYPE_NOT_FOUND", "Không tìm thấy loại phí"));

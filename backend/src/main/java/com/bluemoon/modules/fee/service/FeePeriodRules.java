@@ -34,7 +34,10 @@ final class FeePeriodRules {
     static BusinessException notFound() { return error(HttpStatus.NOT_FOUND, "FEE_PERIOD_NOT_FOUND", "Không tìm thấy đợt thu phí"); }
     static BusinessException itemNotFound() { return error(HttpStatus.NOT_FOUND, "PERIOD_FEE_ITEM_NOT_FOUND", "Không tìm thấy đơn giá loại phí trong đợt"); }
     static BusinessException duplicatePeriod() {
-        return new BusinessException(HttpStatus.CONFLICT, "FEE_PERIOD_EXISTS", "Đã có đợt thu phí cho năm/tháng này", Map.of("month", "Năm/tháng đã có đợt thu phí"));
+        return new BusinessException(HttpStatus.CONFLICT, "FEE_PERIOD_EXISTS", "Đã có đợt thu phí tổng hợp cho năm/tháng này", Map.of("month", "Năm/tháng đã có đợt thu phí tổng hợp"));
+    }
+    static BusinessException duplicatePeriodName() {
+        return new BusinessException(HttpStatus.CONFLICT, "FEE_PERIOD_NAME_EXISTS", "Tên đợt thu này đã tồn tại trong tháng/năm đã chọn", Map.of("name", "Tên đợt thu bị trùng trong cùng tháng/năm"));
     }
     static BusinessException duplicateItem() {
         return new BusinessException(HttpStatus.CONFLICT, "PERIOD_FEE_ITEM_EXISTS", "Loại phí đã có đơn giá trong đợt", Map.of("feeTypeId", "Loại phí đã được cấu hình"));

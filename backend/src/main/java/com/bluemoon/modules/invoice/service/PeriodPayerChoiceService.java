@@ -35,6 +35,12 @@ public class PeriodPayerChoiceService {
     public InvoiceResponsibilityService.CutoffCheck check(SessionUser actor,Long id) {
         guard.authorizeManagementRead(actor,"Không có quyền đối chiếu hộ chịu phí");
         var p=period(id);
+        if(p.getPeriodType()==com.bluemoon.modules.fee.entity.FeePeriodType.UTILITY) {
+            var existing=em.createQuery("select i from Invoice i where i.feePeriod.id=:pid order by i.apartmentCodeSnapshot",com.bluemoon.modules.invoice.entity.Invoice.class)
+                    .setParameter("pid",id).getResultList().stream()
+                    .map(i->new InvoiceResponsibilityService.PayerPreview(i.getApartmentCodeSnapshot(),i.getHousehold().getId().toString(),i.getPayerNameSnapshot())).toList();
+            return new InvoiceResponsibilityService.CutoffCheck(Instant.now(),List.of(),existing);
+        }
         if(!p.isHouseholdMonthlyBilling())return responsibility.check(actor);
         var issues=new ArrayList<InvoiceResponsibilityService.CutoffIssue>();
         var payers=new ArrayList<InvoiceResponsibilityService.PayerPreview>();

@@ -21,7 +21,7 @@ import { Toast } from '../../../components/ui/Toast'
 import { FeePeriodEditor } from '../components/FeePeriodEditor'
 import { PeriodTimingEditor } from '../components/PeriodTimingDetails'
 import type { FeePeriod, FeePeriodPage, StartFeePeriodResult } from '../types'
-import { PERIOD_STATE_LABEL, PERIOD_STATE_TONE } from '../types'
+import { PERIOD_STATE_LABEL, PERIOD_STATE_TONE, PERIOD_TYPE_LABEL, PERIOD_TYPE_TONE } from '../types'
 import { formatRate } from '../pricing'
 import { canStartPeriod, startBlockedReason } from '../start'
 import { PeriodStartDialog, PeriodStartResult } from '../components/PeriodStartDialog'
@@ -33,7 +33,7 @@ function rate(price: string | null | undefined, state: FeePeriod['serviceFeeStat
 export function FeePeriodsPage() {
   const { user: exportUser } = useAuth()
   const [params, setParams] = useSearchParams(), navigate = useNavigate()
-  const q = params.get('q') || '', year = params.get('year') || '', month = params.get('month') || '', state = params.get('state') || '', sort = params.get('sort') || 'year,desc'
+  const q = params.get('q') || '', year = params.get('year') || '', month = params.get('month') || '', state = params.get('state') || '', periodType = params.get('periodType') || '', sort = params.get('sort') || 'year,desc'
   const page = Math.max(0, Math.trunc(Number(params.get('page')) || 0)), size = [10, 20, 50].includes(Number(params.get('size'))) ? Number(params.get('size')) : 20
   const [search, setSearch] = useState(q), [yearInput, setYearInput] = useState(year), [filterError, setFilterError] = useState('')
   const [data, setData] = useState<FeePeriodPage | null>(null), [stats, setStats] = useState<Stats | null>(null), [statsError, setStatsError] = useState('')
@@ -44,14 +44,14 @@ export function FeePeriodsPage() {
   function query(values: Record<string, string>) { setParams(current => { const next = new URLSearchParams(current); for (const [key, value] of Object.entries(values)) { if (value) next.set(key, value); else next.delete(key) }; return next }) }
   useEffect(() => {
     const controller = new AbortController(); setLoading(true); setError('')
-    const query = new URLSearchParams({ q, state, sort, page: String(page), size: String(size) }); if (year) query.set('year', year); if (month) query.set('month', month)
+    const query = new URLSearchParams({ q, state, sort, page: String(page), size: String(size) }); if (year) query.set('year', year); if (month) query.set('month', month); if (periodType) query.set('periodType', periodType)
     api<FeePeriodPage>('/fee-periods?' + query, { signal: controller.signal }).then(result => {
       if (controller.signal.aborted) return
       if (page > 0 && page >= result.totalPages) { setParams(current => { const next = new URLSearchParams(current); next.set('page', String(Math.max(0, result.totalPages - 1))); return next }, { replace: true }); return }
       setData(result)
     }).catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Không tải được đợt thu phí.') }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [q, year, month, state, sort, page, size, attempt, setParams])
+  }, [q, year, month, state, periodType, sort, page, size, attempt, setParams])
   useEffect(() => {
     const controller = new AbortController(); setStatsError('')
     api<Stats>('/fee-periods/statistics', { signal: controller.signal }).then(result => { if (!controller.signal.aborted) setStats(result) }).catch((cause: unknown) => { if (!controller.signal.aborted) { setStats(null); setStatsError(cause instanceof Error ? cause.message : 'Không tải được thống kê.') } })
@@ -63,18 +63,20 @@ export function FeePeriodsPage() {
       const searchParams = new URLSearchParams({ q, state, sort, page: String(p), size: '100' })
       if (year) searchParams.set('year', year)
       if (month) searchParams.set('month', month)
+      if (periodType) searchParams.set('periodType', periodType)
       return api<FeePeriodPage>('/fee-periods?' + searchParams)
     })
     exportToExcel({
       exportedBy: exportUser?.fullName || exportUser?.username || '',
       summary: [{ label: 'Tổng đợt thu phí', value: rows.length }, { label: 'Đang thu phí', value: rows.filter(row => row.displayState === 'COLLECTING').length }, { label: 'Đã kết thúc', value: rows.filter(row => row.displayState === 'ENDED').length }],
       reportTitle: 'Danh sách đợt thu phí',
-      filters: { 'Từ khóa': q, 'Năm': year, 'Tháng': month, 'Trạng thái': state ? PERIOD_STATE_LABEL[state as keyof typeof PERIOD_STATE_LABEL] : 'Tất cả', 'Sắp xếp': describeExcelSort(sort) },
+      filters: { 'Từ khóa': q, 'Năm': year, 'Tháng': month, 'Loại đợt': periodType ? PERIOD_TYPE_LABEL[periodType as keyof typeof PERIOD_TYPE_LABEL] : 'Tất cả', 'Trạng thái': state ? PERIOD_STATE_LABEL[state as keyof typeof PERIOD_STATE_LABEL] : 'Tất cả', 'Sắp xếp': describeExcelSort(sort) },
       fileName: 'danh-sach-dot-thu-phi',
       sheetName: 'DotThuPhi',
       columns: [
         { header: 'STT', value: (_r, idx) => idx + 1, width: 8 },
         { header: 'Tên đợt thu', value: r => r.name, width: 28 },
+        { header: 'Loại đợt', value: r => PERIOD_TYPE_LABEL[r.periodType ?? 'MONTHLY_GENERAL'], width: 18 },
         { header: 'Kỳ thu', value: r => `Tháng ${r.displayName}`, width: 14 },
         { header: 'Phí quản lý (đ/m²/tháng)', value: r => r.managementUnitPrice === null ? '—' : Number(r.managementUnitPrice), width: 18 },
         { header: 'Phí dịch vụ (đ/m²/tháng)', value: r => r.serviceUnitPrice === null ? '—' : Number(r.serviceUnitPrice), width: 18 },
@@ -101,11 +103,12 @@ export function FeePeriodsPage() {
       <SearchInput id="periods-search" label="Tìm kiếm" placeholder="Tên hoặc MM/YYYY" maxLength={150} value={search} onChange={event => setSearch(event.target.value)} />
       <Input id="periods-year" label="Năm" type="number" min={1} max={9999} value={yearInput} placeholder="Tất cả năm" error={filterError} onChange={event => setYearInput(event.target.value)} />
       <div className="ui-field"><label htmlFor="periods-month">Tháng</label><SelectControl id="periods-month" value={month} onChange={event => query({ month: event.target.value, page: '0' })}><option value="">Tất cả</option>{Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>Tháng {i + 1}</option>)}</SelectControl></div>
+      <div className="ui-field"><label htmlFor="periods-type">Loại đợt</label><SelectControl id="periods-type" value={periodType} onChange={event => query({ periodType: event.target.value, page: '0' })}><option value="">Tất cả loại đợt</option>{Object.entries(PERIOD_TYPE_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</SelectControl></div>
       <div className="ui-field"><label htmlFor="periods-status">Trạng thái</label><SelectControl id="periods-status" value={state} onChange={event => query({ state: event.target.value, page: '0' })}><option value="">Tất cả trạng thái</option>{Object.entries(PERIOD_STATE_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</SelectControl></div>
       <div className="ui-field"><label htmlFor="periods-sort">Sắp xếp</label><SelectControl id="periods-sort" value={sort} onChange={event => query({ sort: event.target.value, page: '0' })}><option value="year,desc">Mới nhất</option><option value="year,asc">Cũ nhất</option><option value="name,asc">Tên A–Z</option><option value="createdAt,desc">Mới tạo</option></SelectControl></div>
     </div><div className="ui-filter-actions"><Button type="submit">Tìm kiếm</Button><ActionButton action="clearFilters" onClick={() => { setParams({}); setSearch(''); setYearInput(''); setFilterError('') }}>Xóa bộ lọc</ActionButton><ExportExcelButton onExport={exportExcel} /></div></FilterBar>}>
       <Table caption="Danh sách đợt thu phí" rows={data?.items || []} rowKey={p => p.id} loading={loading} error={error} onRetry={() => setAttempt(value => value + 1)} columns={[
-        { key: 'name', title: 'Tên đợt thu', render: p => <><strong>{p.name}</strong><div className="ui-hint">Tháng sử dụng dịch vụ: {p.displayName}</div></> },
+        { key: 'name', title: 'Tên đợt thu', render: p => <><strong>{p.name}</strong><div className="ui-hint">Tháng áp dụng: {p.displayName} · <Badge tone={PERIOD_TYPE_TONE[p.periodType ?? 'MONTHLY_GENERAL']}>{PERIOD_TYPE_LABEL[p.periodType ?? 'MONTHLY_GENERAL']}</Badge></div></> },
         { key: 'management', title: 'Phí quản lý', render: p => rate(p.managementUnitPrice, p.managementFeeState) },
         { key: 'service', title: 'Phí dịch vụ', render: p => rate(p.serviceUnitPrice, p.serviceFeeState) },
         { key: 'motorbike', title: 'Phí gửi xe máy', render: p => rate(p.motorbikeUnitPrice, p.motorbikeFeeState, 'đ/xe/tháng') },

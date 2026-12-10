@@ -53,13 +53,13 @@ public class FeePeriodTimingService {
         writes.authorizeManagement(actor,"Không có quyền bắt đầu thu phí");var p=lock(id);FeePeriodRules.requireOpen(p);FeePeriodRules.requireNotPaused(p);
         FeePeriodDates.validate(p.getDueDate(),p.getExpectedEndDate(),p.getCollectionStartedAt());
         if(p.getPricingLockedAt()==null)throw FeePeriodRules.error(HttpStatus.CONFLICT,"PRICING_NOT_LOCKED","Cần khóa đơn giá khi bắt đầu thu phí");
-        if(p.isHouseholdMonthlyBilling() && !java.time.LocalDate.now(com.bluemoon.modules.resident.service.ResidentValidator.VIETNAM_ZONE).isAfter(java.time.YearMonth.of(p.getYear(),p.getMonth()).atEndOfMonth()))
+        if(p.getPeriodType()==FeePeriodType.MONTHLY_GENERAL && p.isHouseholdMonthlyBilling() && !java.time.LocalDate.now(com.bluemoon.modules.resident.service.ResidentValidator.VIETNAM_ZONE).isAfter(java.time.YearMonth.of(p.getYear(),p.getMonth()).atEndOfMonth()))
             throw FeePeriodRules.error(HttpStatus.CONFLICT,"SERVICE_MONTH_NOT_ENDED","Chỉ bắt đầu thu sau khi tháng sử dụng dịch vụ kết thúc");
         p.startCollection(Instant.now());periods.flush();return FeePeriodResponse.from(p);
     }
     private FeePeriod lock(Long id){var p=periods.findLockedById(id).orElseThrow(FeePeriodRules::notFound);em.refresh(p,LockModeType.PESSIMISTIC_WRITE);return p;}
     private void validateServiceDeadline(FeePeriod p,LocalDate due) {
-        if(p.isHouseholdMonthlyBilling() && due!=null && !due.isAfter(YearMonth.of(p.getYear(),p.getMonth()).atEndOfMonth()))
+        if(p.getPeriodType()==FeePeriodType.MONTHLY_GENERAL && p.isHouseholdMonthlyBilling() && due!=null && !due.isAfter(YearMonth.of(p.getYear(),p.getMonth()).atEndOfMonth()))
             throw com.bluemoon.common.QueryUtils.invalid("dueDate","Hạn thanh toán phải sau tháng sử dụng dịch vụ");
     }
     private PeriodTimingResponse response(FeePeriod p){

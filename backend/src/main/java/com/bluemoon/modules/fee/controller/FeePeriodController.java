@@ -50,8 +50,9 @@ public class FeePeriodController {
             @RequestParam(defaultValue = "") String q, @RequestParam(required = false) Integer year,
             @RequestParam(required = false) Integer month, @RequestParam(defaultValue = "") String status,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
-            @RequestParam(defaultValue = "year,desc") String sort,@RequestParam(required=false) String state) {
-        return periods.list(actor, q, year, month, status,state, page, size, sort);
+            @RequestParam(defaultValue = "year,desc") String sort,@RequestParam(required=false) String state,
+            @RequestParam(required = false) String periodType) {
+        return periods.list(actor, q, year, month, status,state, periodType, page, size, sort);
     }
     @GetMapping("/statistics") public Map<String,Long> statistics(@AuthenticationPrincipal SessionUser actor) { return periods.statistics(actor); }
     @PutMapping("/{id}") public FeePeriodResponse update(@AuthenticationPrincipal SessionUser actor,@PathVariable Long id,@Valid @RequestBody UpdateFeePeriodRequest body) { return periods.updateMetadata(actor,id,body); }
@@ -76,7 +77,7 @@ public class FeePeriodController {
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<ApiErrorResponse> constraint(DataIntegrityViolationException error) {
         String cause = String.valueOf(error.getMostSpecificCause().getMessage());
-        if (cause.contains("uk_fee_periods_year_month")) return ResponseEntity.status(409).body(new ApiErrorResponse("FEE_PERIOD_EXISTS", "Đã có đợt thu phí cho năm/tháng này", Map.of("month", "Năm/tháng đã có đợt thu phí"), Map.of(), Instant.now()));
+        if (cause.contains("uk_fee_periods_year_month") || cause.contains("uk_fee_periods_monthly_general")) return ResponseEntity.status(409).body(new ApiErrorResponse("FEE_PERIOD_EXISTS", "Đã có đợt thu phí tổng hợp cho năm/tháng này", Map.of("month", "Năm/tháng đã có đợt thu phí tổng hợp"), Map.of(), Instant.now()));
         if (cause.contains("uk_period_fee_items_period_type")) return ResponseEntity.status(409).body(new ApiErrorResponse("PERIOD_FEE_ITEM_EXISTS", "Loại phí đã có đơn giá trong đợt", Map.of("feeTypeId", "Loại phí đã được cấu hình"), Map.of(), Instant.now()));
         return ResponseEntity.status(409).body(ApiErrorResponse.of("DATA_CONFLICT", "Dữ liệu đợt thu phí không thỏa điều kiện lưu"));
     }

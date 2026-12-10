@@ -40,13 +40,31 @@ public class FeePeriod {
     @CreationTimestamp @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Enumerated(EnumType.STRING) @Column(name = "period_type", nullable = false, updatable = false)
+    private FeePeriodType periodType = FeePeriodType.MONTHLY_GENERAL;
     @Column(name="billing_version",nullable=false,updatable=false)
     private int billingVersion = 2;
     public boolean isHouseholdMonthlyBilling() { return billingVersion >= 2; }
     public int getBillingVersion() { return billingVersion; }
+    public FeePeriodType getPeriodType() { return periodType == null ? FeePeriodType.MONTHLY_GENERAL : periodType; }
     protected FeePeriod() {}
-    public FeePeriod(int year, int month, UserAccount createdBy) { this.year = year; this.month = month; this.createdBy = createdBy;this.name=defaultName(year,month); }
-    public static String defaultName(int year,int month) { return String.format(java.util.Locale.ROOT,"Thu phí chung cư tháng %02d/%04d",month,year); }
+    public FeePeriod(int year, int month, UserAccount createdBy) { this(year, month, createdBy, FeePeriodType.MONTHLY_GENERAL); }
+    public FeePeriod(int year, int month, UserAccount createdBy, FeePeriodType periodType) {
+        this.year = year;
+        this.month = month;
+        this.createdBy = createdBy;
+        this.periodType = periodType == null ? FeePeriodType.MONTHLY_GENERAL : periodType;
+        this.name = defaultName(year, month, this.periodType);
+    }
+    public static String defaultName(int year,int month) { return defaultName(year, month, FeePeriodType.MONTHLY_GENERAL); }
+    public static String defaultName(int year, int month, FeePeriodType periodType) {
+        FeePeriodType resolved = periodType == null ? FeePeriodType.MONTHLY_GENERAL : periodType;
+        return switch (resolved) {
+            case UTILITY -> String.format(java.util.Locale.ROOT, "Thu tiền Điện – Nước tháng %02d/%04d", month, year);
+            case SPECIAL -> String.format(java.util.Locale.ROOT, "Đợt thu riêng tháng %02d/%04d", month, year);
+            case MONTHLY_GENERAL -> String.format(java.util.Locale.ROOT, "Thu phí chung cư tháng %02d/%04d", month, year);
+        };
+    }
     public void updateMetadata(String name,String description) { this.name=name;this.description=description; }
     public String getName() { return name; }
     public String getDescription() { return description; }

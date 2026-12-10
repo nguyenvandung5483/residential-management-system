@@ -118,6 +118,7 @@ public class InvoiceCalculationService {
                 throw failure("INVOICE_FEE_TYPE_INVALID","Khoản phí áp dụng không còn hợp lệ");
             String unit=requiredText(item.getUnit(),"Đơn vị khoản phí không hợp lệ");
             var method=item.getFeeType().getCalculationMethod();
+            if (method == CalculationMethod.BY_METER) continue;
             BigDecimal quantity=area;
             if(method==CalculationMethod.BY_AREA && !common)continue;
             List<VehicleChargeSnapshot> vehicleSnapshots=List.of();
@@ -139,6 +140,9 @@ public class InvoiceCalculationService {
                 } else count=parking.countMonthlyVehicles(selected.householdId(),type,serviceMonth.atDay(1),serviceMonth.atEndOfMonth());
                 quantity=BigDecimal.valueOf(count).setScale(2);
                 if (quantity.signum()==0) continue;
+            } else if (method==CalculationMethod.BY_HOUSEHOLD && PeriodFeeItem.HOUSEHOLD_UNIT.equals(unit)) {
+                if(!common)continue;
+                quantity=BigDecimal.ONE.setScale(2);
             } else if (method!=CalculationMethod.BY_AREA || !AREA_UNIT.equals(unit))
                 throw failure("INVOICE_UNIT_UNSUPPORTED","Cách tính hoặc đơn vị khoản phí chưa được hỗ trợ");
             BigDecimal price=scalePrice(item.getUnitPrice());

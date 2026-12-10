@@ -45,17 +45,21 @@ public class InvoiceIssuanceService {
     /** One transaction for the entire period, including pricing lock and initial start timestamp. */
     public List<Invoice> issuePeriod(SessionUser actor, Long periodId) {
         var context=contexts.forIssuance(actor,periodId);
+        var periodEntity=em.find(FeePeriod.class,periodId);
+        if(periodEntity!=null && periodEntity.getPeriodType()==FeePeriodType.UTILITY) {
+            return List.copyOf(em.createQuery("select i from Invoice i where i.feePeriod.id=:pid order by i.id",Invoice.class)
+                    .setParameter("pid",periodId)
+                    .setLockMode(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+                    .getResultList());
+        }
         Instant issuedAt=Instant.now().truncatedTo(ChronoUnit.MICROS);
         var result=new ArrayList<Invoice>();
         // Include historical/vacant apartments: the resolver decides occupancy at the cutoff.
         var apartmentIds=em.createQuery("select a.id from Apartment a order by a.id",Long.class).getResultList();
-        boolean monthly=em.find(FeePeriod.class,periodId).isHouseholdMonthlyBilling();
+        boolean monthly=periodEntity.isHouseholdMonthlyBilling();
         for(Long apartmentId:apartmentIds) {
             if(!monthly)issue(actor,periodId,apartmentId,context.timing().actualStartedAt(),issuedAt).ifPresent(result::add);
             else {
-                // Retry never recalculates or adds lines to an already issued household invoice.
-                var existing=em.createQuery("select i from Invoice i where i.apartment.id=:apartment and i.feePeriod.id=:period",Invoice.class).setParameter("apartment",apartmentId).setParameter("period",periodId).getResultList();
-                if(!existing.isEmpty()) { result.addAll(existing);continue; }
                 for(var d:calculator.calculateHouseholdsForIssuance(actor,periodId,apartmentId,context.timing().actualStartedAt()))
                     result.add(persist(actor,periodId,d,issuedAt));
             }
@@ -68,14 +72,47 @@ public class InvoiceIssuanceService {
         // The exclusive period-row lock acquired by contexts serializes single and bulk issuance
         // with the existing pricing/configuration/close workflows until the caller commits.
         var existing=invoices.findExistingForIssuance(apartmentId,periodId);
-        if(existing.isPresent()) return existing;
+        if(existing.isPresent()) {
+            var inv=existing.get();
+            em.refresh(inv, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+            if(inv.getStatus()!=InvoiceStatus.UNPAID) return existing;
+            var existingLines=items.findLockedByInvoiceId(inv.getId());
+            boolean hasNonMeter=existingLines.stream().anyMatch(x->x.getCalculationMethodSnapshot()!=CalculationMethod.BY_METER);
+            if(hasNonMeter) return existing;
+        }
         var calculated=calculator.calculateForIssuance(actor,periodId,apartmentId,cutoff);
-        if(calculated.isEmpty()) return Optional.empty();
+        if(calculated.isEmpty()) return existing;
         return Optional.of(persist(actor,periodId,calculated.orElseThrow(),issuedAt));
     }
     private Invoice persist(SessionUser actor,Long periodId,com.bluemoon.modules.invoice.dto.InvoiceCalculationDraft d,Instant issuedAt) {
         var existing=invoices.findExistingHouseholdForIssuance(d.householdId(),periodId);
-        if(existing.isPresent())return existing.get();
+        if(existing.isPresent()) {
+            var inv=existing.get();
+            em.refresh(inv, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+            if(inv.getStatus()!=InvoiceStatus.UNPAID) return inv;
+            var existingLines=items.findLockedByInvoiceId(inv.getId());
+            var presentFeeIds=new HashSet<Long>();
+            for(var x:existingLines) presentFeeIds.add(x.getFeeType().getId());
+            boolean added=false;
+            for(var line:d.items()) {
+                if(!presentFeeIds.contains(line.feeTypeId())) {
+                    var item=new InvoiceItem(inv,em.getReference(FeeType.class,line.feeTypeId()),
+                        line.feeNameSnapshot(),line.unitSnapshot(),line.areaSnapshot(),line.unitPriceSnapshot(),line.amount(),
+                        line.calculationMethodSnapshot(),line.quantitySnapshot());
+                    item.snapshotVehicles(line.vehiclesSnapshot());
+                    items.save(item);
+                    added=true;
+                }
+            }
+            if(added) {
+                items.flush();
+                BigDecimal updatedTotal=items.findByInvoiceIdOrderByIdAsc(inv.getId()).stream()
+                    .map(InvoiceItem::getAmount).reduce(BigDecimal.ZERO,BigDecimal::add);
+                inv.recalculateTotal(updatedTotal);
+                invoices.saveAndFlush(inv);
+            }
+            return inv;
+        }
         BigDecimal sum=d.items().stream().map(x->x.amount()).reduce(BigDecimal.ZERO,BigDecimal::add);
         if(d.items().isEmpty() || sum.compareTo(d.totalAmount())!=0)
             throw new BusinessException(HttpStatus.CONFLICT,"INVOICE_TOTAL_INVALID","Invoice must contain lines matching its total",Map.of());

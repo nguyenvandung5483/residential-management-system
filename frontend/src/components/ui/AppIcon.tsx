@@ -2,7 +2,7 @@ import { Bell, Coins, UserRoundCheck, Motorbike, SquareParking, CarFront, ChartP
   Trash2, CircleCheck, CircleX, History, Search, ListFilter, FilterX, RefreshCw, LogOut, Settings, CalendarDays, CalendarCheck, CalendarCog, CircleMinus,
   QrCode, Banknote, Receipt, Building2, Plus, Ellipsis, ArrowLeft, X, LayoutDashboard, House,
   UsersRound, ClipboardList, UserRound, Wallet, HandHeart, ChartNoAxesColumn, Newspaper, GitCompareArrows,
-  ArrowRight, DoorOpen, ChevronDown, ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Menu, Check, EyeOff, Save, CirclePause, CirclePlay, Printer, Flag, FileCheck, FileClock, Clock, CircleAlert, Download } from 'lucide-react'
+  ArrowRight, DoorOpen, ChevronDown, ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Menu, Check, EyeOff, Save, CirclePause, CirclePlay, Printer, Flag, FileCheck, FileClock, Clock, CircleAlert, Download, Upload, Zap, Droplets, Layers } from 'lucide-react'
 import type { LucideProps } from 'lucide-react'
 import './icons.css'
 
@@ -39,6 +39,7 @@ const icons = {
   pause: CirclePause, play: CirclePlay,
   calendar: CalendarDays, calendarCheck: CalendarCheck, calendarCog: CalendarCog, minusCircle: CircleMinus, print: Printer,
   flag: Flag, fileCheck: FileCheck, fileClock: FileClock, clock: Clock, alert: CircleAlert, download: Download,
+  upload: Upload, electricity: Zap, water: Droplets, layers: Layers,
 } as const
 export type IconName = keyof typeof icons
 

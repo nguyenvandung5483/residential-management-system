@@ -4,7 +4,10 @@ import { billingApi, type InvoiceDto } from './billingApi';
 import { QrPaymentModal } from './QrPaymentModal';
 import { useSearchParams } from 'react-router';
 import { Button } from '../../components/ui/Button';
+import { AppIcon } from '../../components/ui/AppIcon';
 import { isResidentInvoiceOverdue } from '../dashboard/residentOverview';
+import { UtilityTierBreakdownModal } from '../utility/UtilityTierBreakdownModal';
+import type { UtilityTierBreakdown, UtilityType } from '../utility/types';
 
 export function MyInvoicesPage() {
   const [params, setParams] = useSearchParams();
@@ -15,6 +18,7 @@ export function MyInvoicesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceDto | null>(null);
+  const [tierModal, setTierModal] = useState<{ utilityType: UtilityType; title: string; breakdown: UtilityTierBreakdown } | null>(null);
 
   const loadInvoices = useCallback(async () => {
     setLoading(true);
@@ -80,12 +84,48 @@ export function MyInvoicesPage() {
               </div>
 
               <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #f1f5f9', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '14px' }}>
-                {inv.items.map((item) => (
-                  <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
-                    <span>{item.feeName}</span>
-                    <span>{new Intl.NumberFormat('vi-VN').format(item.amount)} đ</span>
-                  </div>
-                ))}
+                {inv.items.map((item) => {
+                  const isElectricity = item.calculationMethod === 'VND/kWh' || item.feeName.toLowerCase().includes('điện');
+                  const unit = item.calculationMethod === 'VND/kWh' ? 'kWh' : item.calculationMethod === 'VND/m3' ? 'm³' : '';
+                  return (
+                    <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', color: '#475569' }}>
+                      <span>
+                        {item.feeName}
+                        {item.tierBreakdown && (
+                          <>
+                            {' '}
+                            <small style={{ color: '#64748b' }}>({Number(item.quantity).toLocaleString('vi-VN')} {unit})</small>{' '}
+                            <button
+                              type="button"
+                              onClick={() => setTierModal({
+                                utilityType: isElectricity ? 'ELECTRICITY' : 'WATER',
+                                title: `${item.feeName} — ${inv.feePeriodName}`,
+                                breakdown: item.tierBreakdown!,
+                              })}
+                              style={{
+                                border: 'none',
+                                background: 'transparent',
+                                padding: 0,
+                                color: '#2563eb',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                                textDecoration: 'underline',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '3px',
+                              }}
+                            >
+                              <AppIcon name="layers" />
+                              Xem chi tiết bậc thang
+                            </button>
+                          </>
+                        )}
+                      </span>
+                      <span>{new Intl.NumberFormat('vi-VN').format(item.amount)} đ</span>
+                    </div>
+                  );
+                })}
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '8px', borderTop: '1px solid #f1f5f9', fontWeight: 600 }}>
                   <span>Tổng cộng</span>
                   <span style={{ color: '#dc2626' }}>{new Intl.NumberFormat('vi-VN').format(inv.totalAmount)} đ</span>
@@ -113,6 +153,16 @@ export function MyInvoicesPage() {
           invoice={selectedInvoice}
           onClose={() => setSelectedInvoice(null)}
           onPaid={() => void loadInvoices()}
+        />
+      )}
+
+      {tierModal && (
+        <UtilityTierBreakdownModal
+          open={true}
+          utilityType={tierModal.utilityType}
+          title={tierModal.title}
+          breakdown={tierModal.breakdown}
+          onClose={() => setTierModal(null)}
         />
       )}
     </div>

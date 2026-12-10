@@ -11,6 +11,7 @@ import java.time.Instant;
 public class PeriodFeeItem {
     public static final String UNIT = "VND/M2/MONTH";
     public static final String VEHICLE_UNIT = "VND/VEHICLE/MONTH";
+    public static final String HOUSEHOLD_UNIT = "VND/HOUSEHOLD";
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

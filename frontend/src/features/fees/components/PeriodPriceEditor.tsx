@@ -34,8 +34,8 @@ export function PeriodPriceEditor({ periodId, item, configuredIds, onClose, onSa
     return () => controller.abort()
   }, [item, attempt])
   const selectedFee = fees.find(fee => fee.id === feeId)
-  const unit = item?.unit || selectedFee?.unit || (selectedFee?.calculationMethod === 'BY_VEHICLE' ? 'VND/VEHICLE/MONTH' : 'VND/M2/MONTH')
-  const available = fees.filter(fee => !configuredIds.includes(fee.id))
+  const unit = item?.unit || selectedFee?.unit || (selectedFee?.calculationMethod === 'BY_VEHICLE' ? 'VND/VEHICLE/MONTH' : selectedFee?.calculationMethod === 'BY_HOUSEHOLD' ? 'VND/HOUSEHOLD' : 'VND/M2/MONTH')
+  const available = fees.filter(fee => !configuredIds.includes(fee.id) && fee.calculationMethod !== 'BY_METER')
   const ready = !!item || (!loading && !loadError && available.length > 0)
   async function submit(event: FormEvent) {
     event.preventDefault()

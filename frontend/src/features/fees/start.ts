@@ -7,7 +7,14 @@ export function canStartPeriod(period: FeePeriod) {
 
 export function startBlockedReason(period: FeePeriod) {
   if (!canStartPeriod(period)) return 'Đợt thu đã bắt đầu hoặc đã kết thúc.'
-  if (period.serviceFeeState !== 'APPLIES' || period.managementFeeState !== 'APPLIES') return 'Cần đủ Phí dịch vụ và Phí quản lý trước khi bắt đầu thu.'
+  const kind = period.periodType ?? 'MONTHLY_GENERAL'
+  if (kind === 'UTILITY') {
+    if ((period.utilityReadingCount ?? 0) === 0) return 'Cần nhập chỉ số Điện – Nước từ Excel trước khi bắt đầu thu.'
+  } else if (kind === 'SPECIAL') {
+    if ((period.feeItemCount ?? 0) === 0) return 'Cần bổ sung ít nhất 1 khoản phí trước khi bắt đầu thu.'
+  } else if (period.serviceFeeState !== 'APPLIES' || period.managementFeeState !== 'APPLIES') {
+    return 'Cần đủ Phí dịch vụ và Phí quản lý trước khi bắt đầu thu.'
+  }
   if (!period.dueDate || !period.expectedEndDate) return 'Cần thiết lập hạn thanh toán và ngày kết thúc dự kiến.'
   return undefined
 }

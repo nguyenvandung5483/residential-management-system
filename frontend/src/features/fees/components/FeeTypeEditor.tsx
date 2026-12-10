@@ -54,7 +54,7 @@ export function FeeTypeEditor({ fee, onClose, onSaved }: { fee: FeeType | null; 
           : <div className="ui-field"><label htmlFor="fee-code">Mã loại phí <span className="ui-required">*</span></label>
             <SelectControl id="fee-code" value={code} disabled={busy} required aria-invalid={!!fields.code} aria-describedby={fields.code ? 'fee-code-error' : undefined}
               onChange={event => { setCode(event.target.value); clear('code') }}>
-              <option value="">Chọn loại phí</option>{FEE_CODES.map(value => <option key={value} value={value}>{value} — {FEE_LABELS[value]}</option>)}
+              <option value="">Chọn loại phí</option>{FEE_CODES.filter(value => value !== 'ELECTRICITY' && value !== 'WATER').map(value => <option key={value} value={value}>{value} — {FEE_LABELS[value]}</option>)}
             </SelectControl>{fields.code && <p className="field-error" id="fee-code-error" role="alert">{fields.code}</p>}
           </div>}
         <Input id="fee-name" ref={firstInput} label="Tên khoản phí" value={name} required maxLength={120} disabled={busy} error={fields.name}

@@ -1,8 +1,11 @@
+import type { UtilityTierBreakdown } from '../utility/types'
+
 export type InvoiceItem = {
   id: string; feeTypeId: string; feeNameSnapshot: string; unitSnapshot: string
   areaSnapshot: string; unitPriceSnapshot: string; amount: string
-  calculationMethodSnapshot?: 'BY_AREA' | 'BY_VEHICLE'; quantitySnapshot?: string
+  calculationMethodSnapshot?: 'BY_AREA' | 'BY_VEHICLE' | 'BY_METER'; quantitySnapshot?: string
   vehiclesSnapshot?: { vehicleId: number; registrationId: number; licensePlate: string; vehicleType: 'MOTORBIKE' | 'CAR'; startDate: string; endDate: string | null }[]
+  tierBreakdown?: UtilityTierBreakdown | null
 }
 export type Invoice = {
   id: string; invoiceNo: string; feePeriodId: string; feePeriodName: string

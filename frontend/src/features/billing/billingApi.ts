@@ -1,4 +1,5 @@
 import { api } from '../../lib/api';
+import type { UtilityTierBreakdown } from '../utility/types';
 
 export type InvoiceStatus = 'UNPAID' | 'PAID' | 'OVERDUE';
 
@@ -11,6 +12,7 @@ export interface InvoiceItemDto {
   quantity: number;
   amount: number;
   vehiclesSnapshot?: { vehicleId: number; registrationId: number; licensePlate: string; vehicleType: 'MOTORBIKE' | 'CAR'; startDate: string; endDate: string | null }[];
+  tierBreakdown?: UtilityTierBreakdown | null;
 }
 
 export interface InvoiceDto {

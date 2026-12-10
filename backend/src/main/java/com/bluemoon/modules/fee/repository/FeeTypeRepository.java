@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface FeeTypeRepository extends JpaRepository<FeeType, Long> {
+    Optional<FeeType> findByCode(String code);
     boolean existsByCode(String code);
     boolean existsByName(String name);
     boolean existsByNameAndIdNot(String name, Long id);

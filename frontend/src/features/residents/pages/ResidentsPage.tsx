@@ -141,7 +141,7 @@ export function ResidentsPage() {
       exportedBy: exportUser?.fullName || exportUser?.username || '',
       summary: [{ label: 'Tổng nhân khẩu', value: rows.length }, { label: 'Đang cư trú', value: rows.filter(row => row.active).length }, { label: 'Đã chuyển đi', value: rows.filter(row => !row.active).length }],
       reportTitle: 'Danh sách nhân khẩu',
-      filters: { 'Từ khóa': q, 'Căn hộ': apartmentId ? apartments.find(item => item.id === apartmentId)?.code || 'Đã chọn căn hộ' : 'Tất cả', 'Hộ gia đình': householdId ? households.find(item => item.id === householdId)?.representative?.fullName || 'Đã chọn hộ gia đình' : 'Tất cả', 'Cư trú': active === 'true' ? 'Đang cư trú' : active === 'false' ? 'Đã chuyển đi' : 'Tất cả', 'Sắp xếp': describeExcelSort(sort) },
+      filters: { 'Từ khóa': q, 'Căn hộ': apartmentId ? apartments.find(item => item.id === apartmentId)?.code || 'Đã chọn căn hộ' : 'Tất cả', 'Hộ gia đình': householdId ? fixedHousehold?.representative?.fullName || 'Đã chọn hộ gia đình' : 'Tất cả', 'Cư trú': active === 'true' ? 'Đang cư trú' : active === 'false' ? 'Đã chuyển đi' : 'Tất cả', 'Sắp xếp': describeExcelSort(sort) },
       fileName: 'danh-sach-nhan-khau',
       sheetName: 'NhanKhau',
       columns: [

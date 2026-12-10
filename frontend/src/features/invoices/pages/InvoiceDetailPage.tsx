@@ -11,6 +11,10 @@ import { Table } from '../../../components/ui/Table'
 import { InvoiceStatus } from '../components/InvoiceStatus'
 import { CashPaymentControl, type CashPaymentResult } from '../components/CashPaymentControl'
 import { QrPaymentControl } from '../components/QrPaymentControl'
+import { Button } from '../../../components/ui/Button'
+import { AppIcon } from '../../../components/ui/AppIcon'
+import { UtilityTierBreakdownModal } from '../../utility/UtilityTierBreakdownModal'
+import type { UtilityTierBreakdown, UtilityType } from '../../utility/types'
 import type { Invoice } from '../types'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import '../invoices.css'
@@ -26,6 +30,7 @@ export function InvoiceDetailPage({ resident = false }: { resident?: boolean }) 
   const { id } = useParams(), [params] = useSearchParams()
   const back = `${resident ? '/my-invoices' : '/invoices'}${params.size ? `?${params}` : ''}`
   const [data, setData] = useState<Invoice | null>(null), [loading, setLoading] = useState(true), [error, setError] = useState(''), [attempt, setAttempt] = useState(0)
+  const [tierModal, setTierModal] = useState<{ utilityType: UtilityType; title: string; breakdown: UtilityTierBreakdown } | null>(null)
   useEffect(() => {
     const controller = new AbortController(); setData(null); setLoading(true); setError('')
     if (!id || !/^[1-9]\d{0,18}$/.test(id)) { setLoading(false); setError('Mã hóa đơn không hợp lệ.'); return }
@@ -54,9 +59,19 @@ export function InvoiceDetailPage({ resident = false }: { resident?: boolean }) 
       <DataTableCard title="Chi tiết khoản phí" count={data.items.length} countLabel="khoản phí">
         <Table caption="Các khoản phí trên hóa đơn" rows={data.items} rowKey={item => item.id} columns={[
           { key: 'name', title: 'Khoản phí', render: item => item.feeNameSnapshot },
-          { key: 'price', title: 'Đơn giá', render: item => <span className="invoice-money">{formatRate(item.unitPriceSnapshot)} <small>{item.unitSnapshot === 'VND/VEHICLE/MONTH' ? 'đ/xe/tháng' : 'đ/m²/tháng'}</small></span> },
-          { key: 'quantity', title: 'Số lượng', render: item => item.unitSnapshot === 'VND/VEHICLE/MONTH' ? Number(item.quantitySnapshot || 0) + ' xe' : formatArea(item.quantitySnapshot || item.areaSnapshot) },
-          { key: 'vehicles', title: 'Biển số đối chiếu', render: item => item.vehiclesSnapshot?.map(v => v.licensePlate).join(', ') || '—' },
+          { key: 'price', title: 'Đơn giá', render: item => item.tierBreakdown ? <span className="invoice-money">Theo bậc thang</span> : <span className="invoice-money">{formatRate(item.unitPriceSnapshot)} <small>{item.unitSnapshot === 'VND/VEHICLE/MONTH' ? 'đ/xe/tháng' : 'đ/m²/tháng'}</small></span> },
+          { key: 'quantity', title: 'Số lượng', render: item => {
+            if (item.unitSnapshot === 'VND/kWh') return `${Number(item.quantitySnapshot || 0).toLocaleString('vi-VN')} kWh`
+            if (item.unitSnapshot === 'VND/m3') return `${Number(item.quantitySnapshot || 0).toLocaleString('vi-VN')} m³`
+            return item.unitSnapshot === 'VND/VEHICLE/MONTH' ? Number(item.quantitySnapshot || 0) + ' xe' : formatArea(item.quantitySnapshot || item.areaSnapshot)
+          } },
+          { key: 'vehicles', title: 'Đối chiếu / Bậc thang', render: item => {
+            if (item.tierBreakdown) {
+              const isElec = item.unitSnapshot === 'VND/kWh' || item.feeNameSnapshot.toLowerCase().includes('điện')
+              return <Button variant="secondary" onClick={() => setTierModal({ utilityType: isElec ? 'ELECTRICITY' : 'WATER', title: `${item.feeNameSnapshot} — Căn ${data.apartmentCodeSnapshot}`, breakdown: item.tierBreakdown! })}><AppIcon name="layers" />Xem chi tiết bậc thang</Button>
+            }
+            return item.vehiclesSnapshot?.map(v => v.licensePlate).join(', ') || '—'
+          } },
           { key: 'amount', title: 'Thành tiền', align: 'right', render: item => <span className="invoice-money">{formatMoney(item.amount)}</span> },
         ]} />
         <div className="invoice-total"><span>{data.status === 'PAID' ? 'Tổng tiền hóa đơn' : 'Tổng tiền phải thanh toán'}</span><strong>{formatMoney(data.totalAmount)}</strong></div>
@@ -68,6 +83,7 @@ export function InvoiceDetailPage({ resident = false }: { resident?: boolean }) 
         </div>}
         {data.status === 'UNPAID' && <QrPaymentControl invoiceId={data.id} onPaid={()=>setAttempt(n=>n+1)}/>}
       </DataTableCard>
+      {tierModal && <UtilityTierBreakdownModal open={true} utilityType={tierModal.utilityType} title={tierModal.title} breakdown={tierModal.breakdown} onClose={() => setTierModal(null)} />}
     </>}
   </ListPageLayout>
 }

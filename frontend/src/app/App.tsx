@@ -39,6 +39,7 @@ import { ResidenceEventsPage } from '../features/residents/pages/ResidenceEvents
 
 const FeePeriodsPage = lazy(() => import('../features/fees/pages/FeePeriodsPage').then(module => ({ default: module.FeePeriodsPage })))
 const FeePeriodDetailPage = lazy(() => import('../features/fees/pages/FeePeriodDetailPage').then(module => ({ default: module.FeePeriodDetailPage })))
+const UtilityTariffsPage = lazy(() => import('../features/utility/UtilityTariffsPage').then(module => ({ default: module.UtilityTariffsPage })))
 const InvoiceStatisticsPage = lazy(() => import('../features/invoice-statistics/InvoiceStatisticsPage').then(module => ({ default: module.InvoiceStatisticsPage })))
 const PaymentReconciliationPage = lazy(() => import('../features/invoice-statistics/PaymentReconciliationPage').then(module => ({ default: module.PaymentReconciliationPage })))
 const ReceiptsPage = lazy(() => import('../features/receipts/pages/ReceiptsPage').then(module => ({ default: module.ReceiptsPage })))
@@ -89,6 +90,7 @@ export function App() {
           <Route path="/residence-registrations" element={<ResidenceRegistrationsPage />} />
           <Route path="/residence-events" element={<ResidenceEventsPage />} />
           <Route path="/fee-types" element={<FeeTypesPage />} />
+          <Route path="/utility-tariffs" element={<Suspense fallback={<PageState kind="loading" title="Đang tải biểu giá điện, nước…" />}><UtilityTariffsPage /></Suspense>} />
           <Route path="/statistics" element={<StatisticsLayout />}>
             <Route index element={<StatisticsRedirect section="donations" />} />
             <Route path="donations" element={<DonationsPage />} />

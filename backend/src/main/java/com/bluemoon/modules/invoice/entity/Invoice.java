@@ -34,7 +34,7 @@ public class Invoice {
     private BigDecimal apartmentAreaSnapshot;
     @Column(name = "payer_name_snapshot", nullable = false, length = 120, updatable = false)
     private String payerNameSnapshot;
-    @Column(name = "total_amount", nullable = false, precision = 18, scale = 0, updatable = false)
+    @Column(name = "total_amount", nullable = false, precision = 18, scale = 0)
     private BigDecimal totalAmount;
     @Enumerated(EnumType.STRING) @Column(nullable = false)
     private InvoiceStatus status = InvoiceStatus.UNPAID;
@@ -61,6 +61,10 @@ public class Invoice {
     public void markPaid() {
         if (status != InvoiceStatus.UNPAID) throw new IllegalStateException("Invoice is already paid");
         status = InvoiceStatus.PAID;
+    }
+    public void recalculateTotal(BigDecimal newTotal) {
+        if (status != InvoiceStatus.UNPAID) throw new IllegalStateException("Cannot update total amount of a paid invoice");
+        this.totalAmount = newTotal.setScale(0, RoundingMode.UNNECESSARY);
     }
     public Long getId() { return id; }
     public String getInvoiceNo() { return invoiceNo; }

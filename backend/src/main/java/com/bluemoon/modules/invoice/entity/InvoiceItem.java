@@ -18,19 +18,21 @@ public class InvoiceItem {
     private FeeType feeType;
     @Column(name = "fee_name_snapshot", nullable = false, length = 120, updatable = false)
     private String feeNameSnapshot;
-    @Column(name = "unit_snapshot", nullable = false, length = 32, updatable = false)
+    @Column(name = "unit_snapshot", nullable = false, length = 32)
     private String unitSnapshot;
     @Column(name = "area_snapshot", nullable = false, precision = 10, scale = 2, updatable = false)
     private BigDecimal areaSnapshot;
     @Enumerated(EnumType.STRING)
     @Column(name="calculation_method_snapshot",nullable=false,updatable=false)
     private com.bluemoon.modules.fee.entity.CalculationMethod calculationMethodSnapshot = com.bluemoon.modules.fee.entity.CalculationMethod.BY_AREA;
-    @Column(name="quantity_snapshot",precision=10,scale=2,updatable=false)
+    @Column(name="quantity_snapshot",precision=10,scale=2)
     private BigDecimal quantitySnapshot;
-    @Column(name = "unit_price_snapshot", nullable = false, precision = 15, scale = 2, updatable = false)
+    @Column(name = "unit_price_snapshot", nullable = false, precision = 15, scale = 2)
     private BigDecimal unitPriceSnapshot;
-    @Column(nullable = false, precision = 18, scale = 0, updatable = false)
+    @Column(nullable = false, precision = 18, scale = 0)
     private BigDecimal amount;
+    @Column(name = "tier_breakdown_json", columnDefinition = "text")
+    private String tierBreakdownJson;
 
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @Column(name="vehicles_snapshot",columnDefinition="json",updatable=false)
@@ -60,6 +62,24 @@ public class InvoiceItem {
         this.calculationMethodSnapshot=method;
         this.quantitySnapshot=quantity.setScale(2,RoundingMode.UNNECESSARY);
     }
+    public InvoiceItem(Invoice invoice, FeeType feeType, String name, String unit, BigDecimal area,
+            BigDecimal price, BigDecimal amount, com.bluemoon.modules.fee.entity.CalculationMethod method,
+            BigDecimal quantity, String tierBreakdownJson) {
+        this(invoice, feeType, name, unit, area, price, amount, method, quantity);
+        this.tierBreakdownJson = tierBreakdownJson;
+    }
+    public void updateMeterSnapshot(String unitSnapshot, BigDecimal unitPriceSnapshot, BigDecimal quantitySnapshot,
+            BigDecimal amount, String tierBreakdownJson) {
+        if (this.calculationMethodSnapshot != com.bluemoon.modules.fee.entity.CalculationMethod.BY_METER) {
+            throw new IllegalStateException("Only BY_METER items can be updated from meter readings");
+        }
+        this.unitSnapshot = unitSnapshot;
+        this.unitPriceSnapshot = unitPriceSnapshot.setScale(2, RoundingMode.UNNECESSARY);
+        this.quantitySnapshot = quantitySnapshot.setScale(2, RoundingMode.UNNECESSARY);
+        this.amount = amount.setScale(0, RoundingMode.UNNECESSARY);
+        this.tierBreakdownJson = tierBreakdownJson;
+    }
+    public String getTierBreakdownJson() { return tierBreakdownJson; }
     public com.bluemoon.modules.fee.entity.CalculationMethod getCalculationMethodSnapshot() { return calculationMethodSnapshot; }
     public BigDecimal getQuantitySnapshot() { return quantitySnapshot==null?areaSnapshot:quantitySnapshot; }
     public Invoice getInvoice() { return invoice; }

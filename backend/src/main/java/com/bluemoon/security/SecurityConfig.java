@@ -77,6 +77,8 @@ public class SecurityConfig {
                     requests.requestMatchers("/api/vehicles", "/api/vehicles/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers("/api/my-vehicles", "/api/my-vehicles/**").hasRole("RESIDENT");
                     requests.requestMatchers("/api/fee-types", "/api/fee-types/**").hasAnyRole("ADMIN", "STAFF");
+                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/utility-tariffs").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
+                    requests.requestMatchers(org.springframework.http.HttpMethod.PUT, "/api/utility-tariffs/**").hasRole("ADMIN");
                     requests.requestMatchers("/api/fee-periods", "/api/fee-periods/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/payments/webhook").permitAll();
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/billing/invoices").hasAnyRole("ADMIN", "STAFF");

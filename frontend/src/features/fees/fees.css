@@ -20,7 +20,7 @@
 .period-breadcrumb a { color: var(--color-primary); }
 .periods-list-page .ui-badge--neutral, .period-detail-page .ui-badge--neutral { background: #f1f5f9; color: #475569; }
 .period-statistics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.periods-list-page .period-filter-fields { grid-template-columns: minmax(200px, 1.5fr) minmax(90px, .6fr) minmax(110px, .7fr) minmax(150px, 1fr) minmax(120px, .8fr); flex: 1 1 760px; }
+.periods-list-page .period-filter-fields { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); flex: 1 1 760px; }
 .period-unit-price strong { font-weight: 600; }
 .period-unit-price small { color: var(--color-text-secondary); font-size: 12px; }
 .period-detail-page { gap: 14px; }

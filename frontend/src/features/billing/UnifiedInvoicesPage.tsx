@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { billingApi, type InvoiceDto, type InvoiceStatus, type NotificationLogDto, type PageResponse } from './billingApi'
 import { QrPaymentModal } from './QrPaymentModal'
+import { UtilityTierBreakdownModal } from '../utility/UtilityTierBreakdownModal'
+import type { UtilityTierBreakdown, UtilityType } from '../utility/types'
 import { InvoicePeriodFilter } from '../invoices/components/InvoicePeriodFilter'
 import { ListPageLayout, DataTableCard, FilterBar, SearchInput } from '../../components/ui/ListPageLayout'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -100,6 +102,7 @@ export function UnifiedInvoiceDetailPage() {
   const [invoice, setInvoice] = useState<InvoiceDto | null>(null), [logs, setLogs] = useState<NotificationLogDto[]>([])
   const [error, setError] = useState(''), [loading, setLoading] = useState(true), [attempt, setAttempt] = useState(0)
   const [qr, setQr] = useState(false), [cash, setCash] = useState(false), [busy, setBusy] = useState(false), [message, setMessage] = useState('')
+  const [tierModal, setTierModal] = useState<{ utilityType: UtilityType; title: string; breakdown: UtilityTierBreakdown } | null>(null)
   useEffect(() => {
     let active = true
     setLoading(true); setError(''); setInvoice(null); setLogs([])
@@ -128,9 +131,19 @@ export function UnifiedInvoiceDetailPage() {
       </dl></section>
       <DataTableCard title="Chi tiết khoản phí"><Table caption="Các khoản phí" rows={invoice.items} rowKey={item => item.id} columns={[
         { key: 'name', title: 'Khoản phí', render: item => item.feeName },
-        { key: 'price', title: 'Đơn giá', render: item => <>{formatMoney(item.unitPrice)} <small>{unitLabel(item.calculationMethod)}</small></> },
-        { key: 'quantity', title: 'Số lượng', render: item => item.quantity + (item.calculationMethod.includes('VEHICLE') ? ' xe' : ' m²') },
-        { key: 'vehicles', title: 'Biển số đối chiếu', render: item => item.vehiclesSnapshot?.map(v => v.licensePlate).join(', ') || '—' },
+        { key: 'price', title: 'Đơn giá', render: item => item.tierBreakdown ? <span>Theo bậc thang</span> : <>{formatMoney(item.unitPrice)} <small>{unitLabel(item.calculationMethod)}</small></> },
+        { key: 'quantity', title: 'Số lượng', render: item => {
+          if (item.calculationMethod === 'VND/kWh') return `${Number(item.quantity).toLocaleString('vi-VN')} kWh`
+          if (item.calculationMethod === 'VND/m3') return `${Number(item.quantity).toLocaleString('vi-VN')} m³`
+          return item.quantity + (item.calculationMethod.includes('VEHICLE') ? ' xe' : ' m²')
+        } },
+        { key: 'vehicles', title: 'Đối chiếu / Bậc thang', render: item => {
+          if (item.tierBreakdown) {
+            const isElec = item.calculationMethod === 'VND/kWh' || item.feeName.toLowerCase().includes('điện')
+            return <Button variant="secondary" onClick={() => setTierModal({ utilityType: isElec ? 'ELECTRICITY' : 'WATER', title: `${item.feeName} — Căn ${invoice.apartmentCode}`, breakdown: item.tierBreakdown! })}>Xem bậc thang</Button>
+          }
+          return item.vehiclesSnapshot?.map(v => v.licensePlate).join(', ') || '—'
+        } },
         { key: 'amount', title: 'Thành tiền', align: 'right', render: item => formatMoney(item.amount) },
       ]} /><div className="invoice-total"><span>Tổng tiền</span><strong>{formatMoney(invoice.totalAmount)}</strong></div>
         <p>Đã thanh toán: {formatMoney(invoice.paidAmount)}</p>
@@ -143,6 +156,7 @@ export function UnifiedInvoiceDetailPage() {
         { key: 'note', title: 'Ghi chú', render: log => log.errorMessage || '—' },
       ]} /></DataTableCard>
       {qr && <QrPaymentModal invoice={invoice} onClose={() => setQr(false)} onPaid={() => setAttempt(n => n + 1)} />}
+      {tierModal && <UtilityTierBreakdownModal open={true} utilityType={tierModal.utilityType} title={tierModal.title} breakdown={tierModal.breakdown} onClose={() => setTierModal(null)} />}
       {cash && <ConfirmDialog open title="Xác nhận thu tiền mặt" description={`Xác nhận đã nhận ${formatMoney(Math.max(0, invoice.totalAmount - invoice.paidAmount))} tiền mặt cho hóa đơn ${invoice.paymentCode}?`} confirmLabel="Đã nhận tiền mặt" onClose={() => setCash(false)} onConfirm={async () => { await billingApi.confirmPayment(invoice.id, 'CASH'); setCash(false); setMessage('Đã ghi nhận thu tiền mặt.'); setAttempt(n => n + 1) }} />}
     </>}
   </ListPageLayout>
