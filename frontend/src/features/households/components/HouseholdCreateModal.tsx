@@ -1,6 +1,7 @@
 import { AppIcon } from '../../../components/ui/AppIcon'
 import { ActionButton } from '../../../components/ui/ActionButton'
 import { SelectControl } from '../../../components/ui/SelectControl'
+import { DropdownSelect } from '../../../components/ui/DropdownSelect'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, ApiError } from '../../../lib/api'
@@ -37,6 +38,8 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
   const [loadingApartments, setLoadingApartments] = useState(true)
   const [apartmentId, setApartmentId] = useState(initialApartmentId)
   const [moveInDate, setMoveInDate] = useState(todayIsoVietnam())
+  const [registrationType, setRegistrationType] = useState<'PERMANENT_RESIDENCE' | 'TEMPORARY_RESIDENCE'>('PERMANENT_RESIDENCE')
+  const [registrationEndDate, setRegistrationEndDate] = useState('')
   const [step, setStep] = useState(0)
   const [members, setMembers] = useState<(RepDraft & { relationship: string })[]>([])
   const [editing, setEditing] = useState<number | null>(null)
@@ -129,6 +132,8 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
   function payload(throughStep = 3) {
     return {
       apartmentId: Number(apartmentId), moveInDate: moveInDate || null, note: note.trim() || null,
+      registrationType,
+      registrationEndDate: registrationType === 'TEMPORARY_RESIDENCE' ? (registrationEndDate || null) : null,
       account: throughStep >= 1 ? { username: username.trim(), password, email: rep.email.trim() || null } : null,
       representative: throughStep >= 1 ? {
         fullName: rep.fullName.trim(), birthDate: rep.birthDate || null, gender: rep.gender || null,
@@ -283,6 +288,30 @@ export function HouseholdCreateModal({ initialApartmentId = '', initialApartment
             <Input id="household-note" label="Ghi chú hộ" value={note} maxLength={255}
               disabled={busy} error={fields.note}
               onChange={event => { setNote(event.target.value); setFields(c => ({ ...c, note: undefined })); setError('') }} />
+          </div>
+          <div className="apartment-form-row">
+            <DropdownSelect
+              id="household-registrationType"
+              label="Loại đăng ký cư trú (Chủ hộ)"
+              value={registrationType}
+              disabled={busy}
+              onValueChange={value => setRegistrationType(value as 'PERMANENT_RESIDENCE' | 'TEMPORARY_RESIDENCE')}
+              options={[
+                { value: 'PERMANENT_RESIDENCE', label: 'Thường trú' },
+                { value: 'TEMPORARY_RESIDENCE', label: 'Tạm trú' },
+              ]}
+            />
+            {registrationType === 'TEMPORARY_RESIDENCE' && (
+              <Input
+                id="household-registrationEndDate"
+                label="Tạm trú đến ngày *"
+                type="date"
+                required
+                value={registrationEndDate}
+                disabled={busy}
+                onChange={event => { setRegistrationEndDate(event.target.value); setError('') }}
+              />
+            )}
           </div>
 
           {candidates.filter(item => item.id === apartmentId).map(item => <div className="intake-summary" key={item.id}><strong>Căn hộ {item.code}</strong><span>Tầng {item.floor}</span><span>Diện tích {formatArea(item.area)}</span></div>)}

@@ -8,6 +8,7 @@ import com.bluemoon.modules.apartment.repository.ApartmentRepository;
 import com.bluemoon.modules.household.dto.ApartmentCandidateResponse;
 import com.bluemoon.modules.household.dto.ChangeRepresentativeRequest;
 import com.bluemoon.modules.household.dto.CreateHouseholdRequest;
+import com.bluemoon.modules.household.dto.CreateRegistrationRequest;
 import com.bluemoon.modules.household.dto.HouseholdDetailResponse;
 import com.bluemoon.modules.household.dto.HouseholdResponse;
 import com.bluemoon.modules.household.dto.MoveOutHouseholdRequest;
@@ -245,6 +246,16 @@ public class HouseholdService {
                 null,
                 intakeSnapshot(household, representative),
                 actor.id());
+
+        registrations.create(actor, new CreateRegistrationRequest(
+                household.getId(),
+                representative.getId(),
+                null,
+                body.registrationType(),
+                body.moveInDate(),
+                body.registrationEndDate(),
+                null,
+                "Đăng ký cư trú khi tiếp nhận hộ gia đình"));
 
         var accepted = new java.util.ArrayList<ResidentResponse>();
         accepted.add(ResidentResponse.from(representative));

@@ -151,11 +151,24 @@ export function OwnHouseholdPage() {
                 {
                   key: 'active',
                   title: 'Trạng thái',
-                  render: member => (
-                    <Badge tone={member.active ? 'success' : 'neutral'}>
-                      {member.active ? 'Đang cư trú' : 'Đã rời hộ'}
-                    </Badge>
-                  ),
+                  render: member => {
+                    const hasActiveResidence = registrations?.items.some(
+                      reg =>
+                        reg.residentId === member.id &&
+                        reg.effectiveState === 'EFFECTIVE' &&
+                        (reg.registrationType === 'PERMANENT_RESIDENCE' || reg.registrationType === 'TEMPORARY_RESIDENCE'),
+                    )
+                    return (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+                        <Badge tone={member.active ? 'success' : 'neutral'}>
+                          {member.active ? 'Đang cư trú' : 'Đã rời hộ'}
+                        </Badge>
+                        {member.active && !hasActiveResidence && (
+                          <Badge tone="warning">Chưa khai báo cư trú</Badge>
+                        )}
+                      </div>
+                    )
+                  },
                 },
                 {
                   key: 'actions',
