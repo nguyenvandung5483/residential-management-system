@@ -105,8 +105,7 @@ export function HouseholdDetailPage() {
           )}
         </section>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
-          <StatCardGroup label="Thông tin tổng quan hộ gia đình">
+        <div role="region" aria-label="Thông tin tổng quan hộ gia đình" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
           <StatCard
             label="Trạng thái cư trú"
             icon={<AppIcon name="house" />}
@@ -125,13 +124,12 @@ export function HouseholdDetailPage() {
             tone="primary"
             value={`${activeMembers.length} người`}
           />
-            <StatCard
-              label="Ngày chuyển vào"
-              icon={<AppIcon name="history" />}
-              tone="neutral"
-              value={formatDate(data.moveInDate)}
-            />
-          </StatCardGroup>
+          <StatCard
+            label="Ngày chuyển vào"
+            icon={<AppIcon name="history" />}
+            tone="neutral"
+            value={formatDate(data.moveInDate)}
+          />
         </div>
 
         {notice && <p className="profile-success" role="status">{notice}</p>}
@@ -156,35 +154,6 @@ export function HouseholdDetailPage() {
             </dl>
           </section>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
-          <StatCardGroup label="Thông tin tổng quan hộ gia đình">
-          <StatCard
-            label="Trạng thái cư trú"
-            icon={<AppIcon name="house" />}
-            tone={data.active ? 'success' : 'neutral'}
-            value={data.active ? 'Đang cư trú' : 'Đã chuyển đi'}
-          />
-          <StatCard
-            label="Chủ hộ"
-            icon={<AppIcon name="people" />}
-            tone="primary"
-            value={data.representative?.fullName || 'Chưa cập nhật'}
-          />
-          <StatCard
-            label="Thành viên đang cư trú"
-            icon={<AppIcon name="people" />}
-            tone="primary"
-            value={`${activeMembers.length} người`}
-          />
-            <StatCard
-              label="Ngày chuyển vào"
-              icon={<AppIcon name="history" />}
-              tone="neutral"
-              value={formatDate(data.moveInDate)}
-            />
-          </StatCardGroup>
-        </div>
-
           <section className="panel" aria-labelledby="household-rep-title">
             <div className="panel-heading">
               <h2 id="household-rep-title">Chủ hộ &amp; Tài khoản cư dân</h2>
@@ -206,35 +175,6 @@ export function HouseholdDetailPage() {
               </div>
             </dl>
           </section>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
-          <StatCardGroup label="Thông tin tổng quan hộ gia đình">
-          <StatCard
-            label="Trạng thái cư trú"
-            icon={<AppIcon name="house" />}
-            tone={data.active ? 'success' : 'neutral'}
-            value={data.active ? 'Đang cư trú' : 'Đã chuyển đi'}
-          />
-          <StatCard
-            label="Chủ hộ"
-            icon={<AppIcon name="people" />}
-            tone="primary"
-            value={data.representative?.fullName || 'Chưa cập nhật'}
-          />
-          <StatCard
-            label="Thành viên đang cư trú"
-            icon={<AppIcon name="people" />}
-            tone="primary"
-            value={`${activeMembers.length} người`}
-          />
-            <StatCard
-              label="Ngày chuyển vào"
-              icon={<AppIcon name="history" />}
-              tone="neutral"
-              value={formatDate(data.moveInDate)}
-            />
-          </StatCardGroup>
-        </div>
 
           <section className="panel apartment-household-panel" aria-labelledby="household-members-title">
             <div className="panel-heading">
@@ -304,35 +244,6 @@ export function HouseholdDetailPage() {
                 },
               ]} />
           </section>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
-          <StatCardGroup label="Thông tin tổng quan hộ gia đình">
-          <StatCard
-            label="Trạng thái cư trú"
-            icon={<AppIcon name="house" />}
-            tone={data.active ? 'success' : 'neutral'}
-            value={data.active ? 'Đang cư trú' : 'Đã chuyển đi'}
-          />
-          <StatCard
-            label="Chủ hộ"
-            icon={<AppIcon name="people" />}
-            tone="primary"
-            value={data.representative?.fullName || 'Chưa cập nhật'}
-          />
-          <StatCard
-            label="Thành viên đang cư trú"
-            icon={<AppIcon name="people" />}
-            tone="primary"
-            value={`${activeMembers.length} người`}
-          />
-            <StatCard
-              label="Ngày chuyển vào"
-              icon={<AppIcon name="history" />}
-              tone="neutral"
-              value={formatDate(data.moveInDate)}
-            />
-          </StatCardGroup>
-        </div>
 
           <details className="apartment-household-panel" open>
             <summary style={{ cursor: 'pointer', padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', listStyle: 'none' }}>

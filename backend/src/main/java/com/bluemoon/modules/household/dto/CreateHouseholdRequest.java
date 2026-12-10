@@ -1,6 +1,7 @@
 package com.bluemoon.modules.household.dto;
 
 import com.bluemoon.common.QueryUtils;
+import com.bluemoon.modules.household.entity.RegistrationType;
 import com.bluemoon.modules.resident.entity.Gender;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import jakarta.validation.Valid;
@@ -28,11 +29,14 @@ public record CreateHouseholdRequest(
         @NotNull(message = "Vui lòng nhập tài khoản chủ hộ")
         @Valid
         AccountInput account,
-        @Valid java.util.List<@NotNull @Valid MemberInput> members) {
+        @Valid java.util.List<@NotNull @Valid MemberInput> members,
+        RegistrationType registrationType,
+        LocalDate registrationEndDate) {
 
     public CreateHouseholdRequest {
         note = QueryUtils.optional(note);
         members = members == null ? java.util.List.of() : java.util.List.copyOf(members);
+        registrationType = registrationType == null ? RegistrationType.PERMANENT_RESIDENCE : registrationType;
     }
 
     @JsonAnySetter
@@ -80,7 +84,12 @@ public record CreateHouseholdRequest(
 
     public CreateHouseholdRequest(Long apartmentId, LocalDate moveInDate, String note,
             RepresentativeInput representative, AccountInput account) {
-        this(apartmentId, moveInDate, note, representative, account, java.util.List.of());
+        this(apartmentId, moveInDate, note, representative, account, java.util.List.of(), null, null);
+    }
+
+    public CreateHouseholdRequest(Long apartmentId, LocalDate moveInDate, String note,
+            RepresentativeInput representative, AccountInput account, java.util.List<MemberInput> members) {
+        this(apartmentId, moveInDate, note, representative, account, members, null, null);
     }
 
     public record MemberInput(
