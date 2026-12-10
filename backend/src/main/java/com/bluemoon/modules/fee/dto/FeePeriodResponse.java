@@ -7,7 +7,7 @@ public record FeePeriodResponse(String id,int year,int month,String displayName,
     Instant pricingLockedAt,Instant closedAt,String createdBy,Instant createdAt,Instant collectionStartedAt,
     String name,String description,String displayState,LocalDate dueDate,LocalDate expectedEndDate,
     String managementUnitPrice,String serviceUnitPrice,String managementFeeState,String serviceFeeState,
-    String motorbikeUnitPrice,String carUnitPrice,String motorbikeFeeState,String carFeeState) {
+    String motorbikeUnitPrice,String carUnitPrice,String motorbikeFeeState,String carFeeState,boolean householdMonthlyBilling) {
     @com.fasterxml.jackson.annotation.JsonProperty public String serviceMonth() { return java.time.YearMonth.of(year,month).toString(); }
     public static FeePeriodResponse from(FeePeriod p) { return from(p,List.of()); }
     public static FeePeriodResponse from(FeePeriod p,List<PeriodFeeItem> items) {
@@ -18,7 +18,7 @@ public record FeePeriodResponse(String id,int year,int month,String displayName,
         return new FeePeriodResponse(p.getId().toString(),p.getYear(),p.getMonth(),String.format(Locale.ROOT,"%02d/%04d",p.getMonth(),p.getYear()),p.getStatus(),p.getPricingLockedAt(),p.getClosedAt(),p.getCreatedBy().getId().toString(),p.getCreatedAt(),p.getCollectionStartedAt(),p.getName(),p.getDescription(),
             p.getStatus()==FeePeriodStatus.CLOSED ? "ENDED" : p.isCollectionPaused() ? "PAUSED" : p.getPricingLockedAt()==null ? "NOT_STARTED" : "COLLECTING",
             p.getDueDate(),p.getExpectedEndDate(),price(management),price(service),state(management),state(service),
-            price(motorbike),price(car),state(motorbike),state(car));
+            price(motorbike),price(car),state(motorbike),state(car),p.isHouseholdMonthlyBilling());
     }
     private static String price(PeriodFeeItem i) { return i==null || !i.isApplicable()?null:i.getUnitPrice().toPlainString(); }
     private static String state(PeriodFeeItem i) { return i==null?"NOT_CONFIGURED":i.isApplicable()?"APPLIES":"NOT_APPLICABLE"; }

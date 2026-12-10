@@ -25,7 +25,7 @@ class FeePeriodIndependentApiTest {
     @Autowired MockMvc mvc;@Autowired ObjectMapper mapper;@Autowired FeePeriodService periods;@Autowired FeeTypeService fees;@Autowired FeePeriodPricingService pricing;@Autowired UserRepository users;@Autowired JdbcTemplate jdbc;@Autowired PasswordEncoder passwords;
     MockHttpSession admin,staff,resident;SessionUser actor;Long id;
     @BeforeEach void setup()throws Exception {
-        admin=login("test_admin","Admin-Test-Only-2026");staff=login("test_staff","Staff-Test-Only-2026");actor=SessionUser.from(users.findByUsername("test_admin").orElseThrow());id=Long.valueOf(periods.create(actor,FeePeriodTestRequests.create(2032,1)).id());
+        admin=login("test_admin","Admin-Test-Only-2026");staff=login("test_staff","Staff-Test-Only-2026");actor=SessionUser.from(users.findByUsername("test_admin").orElseThrow());id=Long.valueOf(periods.create(actor,FeePeriodTestRequests.create(2031,12)).id());
         String name="independent_"+UUID.randomUUID().toString().substring(0,8);jdbc.update("insert into users(username,password_hash,full_name,role,active,auth_version,created_at,updated_at) values(?,?,'Resident test','RESIDENT',true,0,now(6),now(6))",name,passwords.encode("Resident-Test-Only-2026"));resident=login(name,"Resident-Test-Only-2026");
     }
     @Test void creatingRequiresBothDatesAndValidatesOrderWithoutSettings()throws Exception {

@@ -19,6 +19,7 @@ export type FeePeriod = {
   dueDate: string | null; expectedEndDate: string | null
   managementUnitPrice: string | null; serviceUnitPrice: string | null
   serviceMonth?: string
+  householdMonthlyBilling?: boolean
   motorbikeUnitPrice?: string | null; carUnitPrice?: string | null
   motorbikeFeeState?: 'NOT_CONFIGURED' | 'APPLIES' | 'NOT_APPLICABLE'; carFeeState?: 'NOT_CONFIGURED' | 'APPLIES' | 'NOT_APPLICABLE'
   managementFeeState: 'NOT_CONFIGURED' | 'APPLIES' | 'NOT_APPLICABLE'

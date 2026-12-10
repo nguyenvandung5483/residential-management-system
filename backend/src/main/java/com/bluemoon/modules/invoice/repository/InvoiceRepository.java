@@ -55,6 +55,10 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     Optional<Invoice> findByApartmentIdAndFeePeriodId(Long apartmentId, Long feePeriodId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select i from Invoice i where i.household.id=:householdId and i.feePeriod.id=:periodId")
+    Optional<Invoice> findExistingHouseholdForIssuance(@Param("householdId") Long householdId,@Param("periodId") Long periodId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from Invoice i where i.apartment.id = :apartmentId and i.feePeriod.id = :periodId")
     Optional<Invoice> findExistingForIssuance(@Param("apartmentId") Long apartmentId, @Param("periodId") Long periodId);
 }

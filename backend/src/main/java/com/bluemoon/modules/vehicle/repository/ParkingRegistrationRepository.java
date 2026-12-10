@@ -13,6 +13,11 @@ public interface ParkingRegistrationRepository extends Repository<ParkingRegistr
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from ParkingRegistration p where p.vehicle.id=:vehicleId and p.household.id=:householdId and p.status=com.bluemoon.modules.vehicle.entity.ParkingStatus.ACTIVE order by p.id")
     List<ParkingRegistration> findActiveForVehicleForUpdate(@Param("vehicleId") Long vehicleId,@Param("householdId") Long householdId);
+    @Query("select p from ParkingRegistration p where p.household.id=:householdId and p.startDate<=:end and (p.endDate is null or p.endDate>=:start) order by p.startDate,p.id")
+    List<ParkingRegistration> findMonthlyHistory(@Param("householdId") Long householdId,@Param("start") java.time.LocalDate start,@Param("end") java.time.LocalDate end);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from ParkingRegistration p where p.household.id=:householdId and p.startDate<=:end and (p.endDate is null or p.endDate>=:start) order by p.id")
+    List<ParkingRegistration> lockMonthlyHistory(@Param("householdId") Long householdId,@Param("start") java.time.LocalDate start,@Param("end") java.time.LocalDate end);
     @Query("select count(distinct p.licensePlate) from ParkingRegistration p where p.household.id=:householdId and p.vehicleType=:type and p.startDate<=:monthEnd and (p.endDate is null or p.endDate>=:monthStart)")
     long countMonthlyVehicles(@Param("householdId") Long householdId, @Param("type") VehicleType type,
         @Param("monthStart") java.time.LocalDate monthStart, @Param("monthEnd") java.time.LocalDate monthEnd);

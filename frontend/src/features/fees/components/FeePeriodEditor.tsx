@@ -9,14 +9,17 @@ import type { FeePeriod } from '../types'
 
 export function FeePeriodEditor({ period, onClose, onSaved }: { period?: FeePeriod; onClose: () => void; onSaved: (period: FeePeriod) => void }) {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit' }).formatToParts(new Date())
-  const [year, setYear] = useState(String(period?.year || today.find(p => p.type === 'year')?.value || ''))
-  const [month, setMonth] = useState(String(period?.month || Number(today.find(p => p.type === 'month')?.value)))
+  const previous = new Date(Date.UTC(Number(today.find(p => p.type === 'year')?.value), Number(today.find(p => p.type === 'month')?.value) - 2, 1))
+  const [year, setYear] = useState(String(period?.year || previous.getUTCFullYear()))
+  const [month, setMonth] = useState(String(period?.month || previous.getUTCMonth() + 1))
   const suggest = (m: string, y: string) => `Thu phí chung cư tháng ${m.padStart(2, '0')}/${y}`
   const [name, setName] = useState(period?.name || suggest(month, year)), [description, setDescription] = useState(period?.description || '')
   const [dueDate, setDueDate] = useState(''), [endDate, setEndDate] = useState('')
   const custom = useRef(!!period)
   const [fields, setFields] = useState<Record<string, string>>({}), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const pending = useRef(false), first = useRef<HTMLInputElement>(null)
+  const collectionFrom = /^\d{1,4}$/.test(year) && Number(month) >= 1 && Number(month) <= 12
+    ? `${String(Number(year) + (Number(month) === 12 ? 1 : 0)).padStart(4, '0')}-${String(Number(month) % 12 + 1).padStart(2, '0')}-01` : undefined
   function calendar(m: string, y: string) { setMonth(m); setYear(y); if (!custom.current) setName(suggest(m, y)) }
   async function save(event: FormEvent) {
     event.preventDefault(); if (pending.current) return
@@ -27,6 +30,7 @@ export function FeePeriodEditor({ period, onClose, onSaved }: { period?: FeePeri
     if (description.length > 500) next.description = 'Mô tả tối đa 500 ký tự.'
     if (!period) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) next.dueDate = 'Vui lòng nhập hạn thanh toán.'
+      else if (collectionFrom && dueDate < collectionFrom) next.dueDate = 'Hạn thanh toán phải sau tháng sử dụng dịch vụ.'
       if (!/^\d{4}-\d{2}-\d{2}$/.test(endDate) || (dueDate && endDate < dueDate)) next.expectedEndDate = 'Ngày kết thúc dự kiến không trước hạn thanh toán.'
     }
     setFields(next); setError('')
@@ -44,10 +48,10 @@ export function FeePeriodEditor({ period, onClose, onSaved }: { period?: FeePeri
       <Input id="period-year" label="Năm sử dụng dịch vụ" type="number" min={1} max={9999} required value={year} readOnly={!!period} disabled={busy} error={fields.year} onChange={event => calendar(month, event.target.value)} />
       <div className="ui-field"><label htmlFor="period-month">Tháng sử dụng dịch vụ <span className="ui-required">*</span></label><SelectControl id="period-month" value={month} disabled={busy || !!period} aria-invalid={!!fields.month} onChange={event => calendar(event.target.value, year)}>
         {Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>Tháng {i + 1}</option>)}</SelectControl>{fields.month && <p id="period-month-error" role="alert" className="field-error">{fields.month}</p>}</div>
-      <p className="ui-hint">Tháng sử dụng dịch vụ xác định thời gian tính phí. Ngày bắt đầu thu, hạn thanh toán và ngày kết thúc đợt thu được theo dõi riêng.</p>
+      <p className="ui-hint">Thu phí của tháng trước: ví dụ phí sử dụng tháng 11 được thu từ đầu tháng 12. Tháng sử dụng dịch vụ xác định thời gian tính phí; hạn thanh toán và ngày kết thúc thu được theo dõi riêng.</p>
       <Input id="period-name" ref={first} label="Tên đợt thu" required maxLength={150} value={name} disabled={busy} error={fields.name} onChange={event => { custom.current = true; setName(event.target.value); setFields(current => ({ ...current, name: '' })) }} />
       <Input id="period-description" label="Mô tả" maxLength={500} value={description} disabled={busy} error={fields.description} onChange={event => setDescription(event.target.value)} />
-      {!period && <><Input id="period-dueDate" label="Hạn thanh toán" type="date" max="9999-12-31" required value={dueDate} disabled={busy} error={fields.dueDate} onChange={event => setDueDate(event.target.value)} />
+      {!period && <><Input id="period-dueDate" label="Hạn thanh toán" type="date" min={collectionFrom} max="9999-12-31" required value={dueDate} disabled={busy} error={fields.dueDate} onChange={event => setDueDate(event.target.value)} />
         <Input id="period-expectedEndDate" label="Ngày kết thúc dự kiến" type="date" min={dueDate || undefined} max="9999-12-31" required value={endDate} disabled={busy} error={fields.expectedEndDate} onChange={event => setEndDate(event.target.value)} /></>}
     </div>{error && <p role="alert" className="login-error">{error}</p>}<div className="ui-modal-actions"><Button variant="secondary" disabled={busy} onClick={onClose}>Hủy</Button><Button type="submit" busy={busy}>{period ? 'Lưu đợt thu' : 'Tạo đợt thu'}</Button></div></form>
   </Modal>

@@ -17,10 +17,12 @@ import static org.assertj.core.api.Assertions.*;
 @ContextConfiguration(initializers=TestDatabaseGuard.class) @Transactional
 class FeePeriodTimingIntegrationTest {
     @Autowired FeePeriodService periods;@Autowired FeePeriodTimingService timing;@Autowired FeePeriodBillingContextService issuance;@Autowired FeeTypeService fees;@Autowired UserRepository users;@Autowired JdbcTemplate jdbc;
+    @Autowired jakarta.persistence.EntityManager em;
     SessionUser admin,staff;Long id,service,management;
     @BeforeEach void setup() {
         admin=SessionUser.from(users.findByUsername("test_admin").orElseThrow());staff=SessionUser.from(users.findByUsername("test_staff").orElseThrow());
         id=Long.valueOf(periods.create(staff,FeePeriodTestRequests.create(2032,1)).id());
+        jdbc.update("update fee_periods set billing_version=1,due_date='2032-01-20',expected_end_date='2032-01-31' where id=?",id);em.clear();
         service=Long.valueOf(fees.create(admin,new CreateFeeTypeRequest("SERVICE","Service",null)).id());management=Long.valueOf(fees.create(admin,new CreateFeeTypeRequest("MANAGEMENT","Management",null)).id());
         periods.addItem(staff,id,new AddPeriodFeeItemRequest(service,new BigDecimal("7000")));periods.addItem(staff,id,new AddPeriodFeeItemRequest(management,new BigDecimal("5000")));
     }
@@ -30,7 +32,7 @@ class FeePeriodTimingIntegrationTest {
         assertThat(updated.dueDate()).isEqualTo(LocalDate.of(2032,1,25));assertThat(updated.expectedEndDate()).isEqualTo(LocalDate.of(2032,2,2));
         var history=timing.history(admin,id,0,10).items().get(0);assertThat(history.previousDueDate()).isEqualTo(LocalDate.of(2032,1,20));assertThat(history.newDueDate()).isEqualTo(updated.dueDate());assertThat(history.changedBy()).isEqualTo(staff.id().toString());assertThat(history.changedAt()).isNotNull();
         assertThat(periods.detail(admin,id).items()).isEqualTo(original);
-        var other=Long.valueOf(periods.create(admin,FeePeriodTestRequests.create(2032,2)).id());assertThat(timing.detail(admin,other).dueDate()).isEqualTo(LocalDate.of(2032,2,20));
+        var other=Long.valueOf(periods.create(admin,FeePeriodTestRequests.create(2032,2)).id());assertThat(timing.detail(admin,other).dueDate()).isEqualTo(LocalDate.of(2032,3,20));
     }
     @Test void activeCanExtendEndButCannotChangeDeadlineThenClosedIsReadOnly() {
         var context=issuance.forIssuance(admin,id);var start=context.timing().actualStartedAt();assertThat(start).isNotNull();

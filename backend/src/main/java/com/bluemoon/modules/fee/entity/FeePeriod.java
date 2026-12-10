@@ -40,6 +40,10 @@ public class FeePeriod {
     @CreationTimestamp @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name="billing_version",nullable=false,updatable=false)
+    private int billingVersion = 2;
+    public boolean isHouseholdMonthlyBilling() { return billingVersion >= 2; }
+    public int getBillingVersion() { return billingVersion; }
     protected FeePeriod() {}
     public FeePeriod(int year, int month, UserAccount createdBy) { this.year = year; this.month = month; this.createdBy = createdBy;this.name=defaultName(year,month); }
     public static String defaultName(int year,int month) { return String.format(java.util.Locale.ROOT,"Thu phí chung cư tháng %02d/%04d",month,year); }

@@ -46,6 +46,7 @@ export function InvoiceDetailPage({ resident = false }: { resident?: boolean }) 
           <div><dt>Diện tích</dt><dd>{formatArea(data.apartmentAreaSnapshot)}</dd></div>
           <div><dt>Chủ hộ chịu trách nhiệm</dt><dd>{data.payerNameSnapshot}</dd></div>
           <div><dt>Đợt thu</dt><dd>{data.feePeriodName}</dd></div>
+          <div><dt>Tháng sử dụng dịch vụ</dt><dd>{data.serviceMonth ? data.serviceMonth.split('-').reverse().join('/') : '—'}</dd></div>
           <div><dt>Ngày phát hành</dt><dd>{formatDateTime(data.issuedAt)}</dd></div>
           <div><dt>Hạn thanh toán</dt><dd>{formatDate(data.dueDate)}</dd></div>
         </dl>
@@ -55,6 +56,7 @@ export function InvoiceDetailPage({ resident = false }: { resident?: boolean }) 
           { key: 'name', title: 'Khoản phí', render: item => item.feeNameSnapshot },
           { key: 'price', title: 'Đơn giá', render: item => <span className="invoice-money">{formatRate(item.unitPriceSnapshot)} <small>{item.unitSnapshot === 'VND/VEHICLE/MONTH' ? 'đ/xe/tháng' : 'đ/m²/tháng'}</small></span> },
           { key: 'quantity', title: 'Số lượng', render: item => item.unitSnapshot === 'VND/VEHICLE/MONTH' ? Number(item.quantitySnapshot || 0) + ' xe' : formatArea(item.quantitySnapshot || item.areaSnapshot) },
+          { key: 'vehicles', title: 'Biển số đối chiếu', render: item => item.vehiclesSnapshot?.map(v => v.licensePlate).join(', ') || '—' },
           { key: 'amount', title: 'Thành tiền', align: 'right', render: item => <span className="invoice-money">{formatMoney(item.amount)}</span> },
         ]} />
         <div className="invoice-total"><span>{data.status === 'PAID' ? 'Tổng tiền hóa đơn' : 'Tổng tiền phải thanh toán'}</span><strong>{formatMoney(data.totalAmount)}</strong></div>

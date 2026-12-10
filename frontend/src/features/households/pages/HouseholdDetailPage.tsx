@@ -8,7 +8,6 @@ import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
 import { PageState } from '../../../components/ui/PageState'
 import { Table } from '../../../components/ui/Table'
-import { StatCardGroup } from '../../../components/ui/ListPageLayout'
 import { StatCard } from '../../../components/ui/StatCard'
 import { useAuth } from '../../auth/hooks/AuthProvider'
 import { ResidentFormModal } from '../../residents/components/ResidentFormModal'
@@ -22,6 +21,8 @@ import { ResidenceEventsSection, ResidentEventsModal } from '../components/Resid
 import { householdTitle } from '../types'
 import type { HouseholdDetail } from '../types'
 import { HouseholdVehicles } from '../../vehicles/VehiclesPage'
+import { HouseholdInvoices } from '../components/HouseholdInvoices'
+import '../household-detail.css'
 
 export function HouseholdDetailPage() {
   const { id } = useParams()
@@ -42,6 +43,7 @@ export function HouseholdDetailPage() {
   const [residentEditor, setResidentEditor] = useState<{ resident: Resident | null } | null>(null)
   const [movingOutResident, setMovingOutResident] = useState<Resident | null>(null)
   const [eventsResident, setEventsResident] = useState<Resident | null>(null)
+  const [section, setSection] = useState<'members' | 'vehicles' | 'residency' | 'invoices' | 'history'>('members')
 
   useEffect(() => {
     const initialNotice = (location.state as { notice?: string } | null)?.notice
@@ -71,7 +73,6 @@ export function HouseholdDetailPage() {
   }, [id, attempt])
 
   const activeMembers = data ? data.members.filter(member => member.active) : []
-  const inactiveCount = data ? data.members.length - activeMembers.length : 0
 
   return <>
     <nav className="apartment-breadcrumb" aria-label="Đường dẫn">
@@ -83,13 +84,15 @@ export function HouseholdDetailPage() {
       : notFound ? <PageState kind="empty" title="Không tìm thấy hộ gia đình" description="Hộ gia đình không tồn tại hoặc bạn không có quyền truy cập." />
       : error ? <PageState kind="error" title="Không tải được hộ gia đình" description={error} onRetry={() => setAttempt(v => v + 1)} />
       : data && <>
-        <section className="dashboard-intro apartments-intro">
-          <div>
-            <h2>{householdTitle(data)}</h2>
+        <section className="household-detail-hero">
+          <div className="household-detail-identity">
+            <span className="household-detail-avatar" aria-hidden="true"><AppIcon name="house" /></span>
+            <div>
+            <div className="household-detail-title"><h2>{householdTitle(data)}</h2><Badge tone={data.active ? 'success' : 'neutral'}>{data.active ? 'Đang cư trú' : 'Đã chuyển đi'}</Badge></div>
             <p className="description">
-              Căn hộ <Link className="apartment-link" to={`/apartments/${data.apartment.id}`}>{data.apartment.code}</Link> · Tầng {data.apartment.floor} ({formatArea(data.apartment.area)})
+              Căn hộ <Link className="apartment-link" to={`/apartments/${data.apartment.id}`}>{data.apartment.code}</Link> · Tầng {data.apartment.floor} · {formatArea(data.apartment.area)}
             </p>
-            <p><Link className="apartment-link" to={`/receipts?receiptType=DONATION&householdId=${encodeURIComponent(data.id)}`}>Lịch sử đóng góp của hộ</Link></p>
+            </div>
           </div>
           {canManage && data.active && (
             <div className="apartment-row-actions">
@@ -100,24 +103,11 @@ export function HouseholdDetailPage() {
                 Đổi chủ hộ
               </ActionButton>
               <Button onClick={() => { setNotice(''); setResidentEditor({ resident: null }) }}><AppIcon name="addMember" />Thêm thành viên</Button>
-              <ActionButton action="moveOut" variant="danger" onClick={() => { setNotice(''); setMovingOutHousehold(true) }}>Xác nhận cả hộ chuyển đi</ActionButton>
             </div>
           )}
         </section>
 
-        <div role="region" aria-label="Thông tin tổng quan hộ gia đình" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
-          <StatCard
-            label="Trạng thái cư trú"
-            icon={<AppIcon name="house" />}
-            tone={data.active ? 'success' : 'neutral'}
-            value={data.active ? 'Đang cư trú' : 'Đã chuyển đi'}
-          />
-          <StatCard
-            label="Chủ hộ"
-            icon={<AppIcon name="people" />}
-            tone="primary"
-            value={data.representative?.fullName || 'Chưa cập nhật'}
-          />
+        <div className="household-detail-summary" role="region" aria-label="Thông tin tổng quan hộ gia đình">
           <StatCard
             label="Thành viên đang cư trú"
             icon={<AppIcon name="people" />}
@@ -126,28 +116,32 @@ export function HouseholdDetailPage() {
           />
           <StatCard
             label="Ngày chuyển vào"
-            icon={<AppIcon name="history" />}
+            icon={<AppIcon name="calendar" />}
             tone="neutral"
             value={formatDate(data.moveInDate)}
           />
         </div>
 
         {notice && <p className="profile-success" role="status">{notice}</p>}
-        {canManage && <HouseholdVehicles householdId={data.id} active={data.active} />}
+        <nav className="household-detail-navigation" aria-label="Nội dung hồ sơ hộ gia đình">
+          <button type="button" aria-pressed={section === 'members'} onClick={() => setSection('members')}><AppIcon name="people" />Thành viên</button>
+          {canManage && <button type="button" aria-pressed={section === 'vehicles'} onClick={() => setSection('vehicles')}><AppIcon name="vehicle" />Phương tiện</button>}
+          <button type="button" aria-pressed={section === 'residency'} onClick={() => setSection('residency')}><AppIcon name="registrations" />Hồ sơ cư trú</button>
+          <button type="button" aria-pressed={section === 'invoices'} onClick={() => setSection('invoices')}><AppIcon name="invoice" />Hóa đơn</button>
+          <Link to={`/receipts?receiptType=DONATION&householdId=${encodeURIComponent(data.id)}`}><AppIcon name="contributions" />Lịch sử đóng góp</Link>
+          <button type="button" aria-pressed={section === 'history'} onClick={() => setSection('history')}><AppIcon name="history" />Lịch sử biến động</button>
+        </nav>
+        {canManage && section === 'vehicles' && <HouseholdVehicles householdId={data.id} active={data.active} />}
+        {section === 'invoices' && <HouseholdInvoices key={data.id} householdId={data.id} />}
 
-        <div className="dashboard-grid apartment-detail-grid">
+        <div className="household-detail-content">
+          {section === 'residency' && <div className="dashboard-grid apartment-detail-grid">
           <section className="panel" aria-labelledby="household-details-title">
             <div className="panel-heading">
               <h2 id="household-details-title">Thông tin cư trú</h2>
-              <Badge tone={data.active ? 'success' : 'neutral'}>{data.active ? 'Đang cư trú' : 'Đã chuyển đi'}</Badge>
+              {canManage && data.active && <ActionButton action="moveOut" variant="danger" onClick={() => { setNotice(''); setMovingOutHousehold(true) }}>Xác nhận cả hộ chuyển đi</ActionButton>}
             </div>
             <dl className="account-details">
-              <div>
-                <dt>Căn hộ</dt>
-                <dd><Link className="apartment-link" to={`/apartments/${data.apartment.id}`}>{data.apartment.code} (Tầng {data.apartment.floor})</Link></dd>
-              </div>
-              <div><dt>Số nhân khẩu hiện tại</dt><dd>{data.active ? activeMembers.length : 0}</dd></div>
-              <div><dt>Ngày chuyển đến</dt><dd>{formatDate(data.moveInDate)}</dd></div>
               <div><dt>Ngày chuyển đi</dt><dd>{data.moveOutDate ? formatDate(data.moveOutDate) : 'Chưa chuyển đi (đang cư trú)'}</dd></div>
               <div><dt>Ghi chú</dt><dd>{data.note || 'Không có'}</dd></div>
               <div><dt>Ngày tạo hồ sơ</dt><dd>{formatDateTime(data.createdAt)}</dd></div>
@@ -157,10 +151,8 @@ export function HouseholdDetailPage() {
           <section className="panel" aria-labelledby="household-rep-title">
             <div className="panel-heading">
               <h2 id="household-rep-title">Chủ hộ &amp; Tài khoản cư dân</h2>
-              <Badge>{data.active ? 'Chủ hộ hiện tại' : 'Chủ hộ cuối cùng'}</Badge>
             </div>
             <dl className="account-details">
-              <div><dt>Chủ hộ</dt><dd>{data.representative?.fullName || 'Chưa ghi nhận'}</dd></div>
               <div><dt>Số điện thoại</dt><dd>{data.representative?.phone || 'Chưa cập nhật'}</dd></div>
               <div><dt>Số CCCD / Định danh</dt><dd>{data.representative?.identityNumber || 'Chưa cập nhật'}</dd></div>
               <div><dt>Tên đăng nhập</dt><dd>{data.account?.username || 'Chưa liên kết'}</dd></div>
@@ -175,18 +167,14 @@ export function HouseholdDetailPage() {
               </div>
             </dl>
           </section>
+          </div>}
 
-          <section className="panel apartment-household-panel" aria-labelledby="household-members-title">
+          {section === 'members' && <section className="panel apartment-household-panel" aria-labelledby="household-members-title">
             <div className="panel-heading">
               <div>
                 <h2 id="household-members-title">
-                  Thành viên hộ gia đình ({activeMembers.length} đang cư trú{inactiveCount > 0 ? `, ${inactiveCount} đã rời hộ` : ''})
+                  Danh sách thành viên ({data.members.length})
                 </h2>
-                {canManage && data.active && (
-                  <p className="ui-hint">
-                    Nhân khẩu Chủ hộ không thể ghi nhận rời hộ riêng lẻ; hãy dùng <strong>Đổi chủ hộ</strong> hoặc <strong>Xác nhận cả hộ chuyển đi</strong>.
-                  </p>
-                )}
               </div>
               {canManage && data.active && (
                 <Button variant="secondary" onClick={() => { setNotice(''); setResidentEditor({ resident: null }) }}><AppIcon name="addMember" />Thêm thành viên</Button>
@@ -197,18 +185,17 @@ export function HouseholdDetailPage() {
                 {
                   key: 'fullName',
                   title: 'Họ và tên',
-                  render: member => <><strong>{member.fullName}</strong>{member.representative && <span className="user-own-label">Chủ hộ</span>}</>,
+                  render: member => <div className="household-detail-member"><span className="household-detail-member-avatar" aria-hidden="true"><AppIcon name="profile" /></span><div><strong>{member.fullName}</strong><div className="muted">CCCD: {member.identityNumber || 'Chưa cập nhật'}</div></div></div>,
                 },
                 { key: 'birthDate', title: 'Ngày sinh', render: member => formatDate(member.birthDate) },
                 { key: 'gender', title: 'Giới tính', render: member => member.gender ? GENDER_LABELS[member.gender] : '—' },
-                { key: 'relationship', title: 'Quan hệ', render: member => member.relationship === 'HEAD' ? 'Chủ hộ' : member.relationship },
+                { key: 'relationship', title: 'Quan hệ với chủ hộ', render: member => <Badge tone={member.representative || member.relationship === 'HEAD' ? 'info' : 'neutral'}>{member.representative || member.relationship === 'HEAD' ? 'Chủ hộ' : member.relationship}</Badge> },
                 {
                   key: 'contact',
-                  title: 'SĐT / CCCD',
+                  title: 'Số điện thoại',
                   render: member => (
                     <>
                       <div>{member.phone || 'Chưa có SĐT'}</div>
-                      <div className="muted">{member.identityNumber || 'Chưa có CCCD'}</div>
                     </>
                   ),
                 },
@@ -223,7 +210,9 @@ export function HouseholdDetailPage() {
                   render: (member: Resident) => {
                     const isHead = member.representative || member.relationship === 'HEAD'
                     return (
-                      <div className="apartment-row-actions">
+                      <details className="household-detail-member-actions">
+                        <summary aria-label={`Thao tác với ${member.fullName}`}><AppIcon name="more" /></summary>
+                        <div className="household-detail-member-menu">
                         <ActionButton action="history" variant="secondary" aria-label={`Lịch sử của ${member.fullName}`}
                           onClick={() => setEventsResident(member)}>Lịch sử</ActionButton>
                         {canManage && data.active && member.active && (
@@ -238,14 +227,15 @@ export function HouseholdDetailPage() {
                             </ActionButton>
                           </>
                         )}
-                      </div>
+                        </div>
+                      </details>
                     )
                   },
                 },
               ]} />
-          </section>
+          </section>}
 
-          <details className="apartment-household-panel" open>
+          {section === 'history' && <details className="apartment-household-panel" open>
             <summary style={{ cursor: 'pointer', padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', listStyle: 'none' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                 <span style={{ width: '40px', height: '40px', borderRadius: '12px', backgroundColor: '#eff6ff', color: '#2563eb', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -266,9 +256,9 @@ export function HouseholdDetailPage() {
                 showResident
               />
             </div>
-          </details>
+          </details>}
 
-          <section className="apartment-household-panel" style={{ padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+          {section === 'residency' && <section className="apartment-household-panel" style={{ padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
               <span style={{ width: '40px', height: '40px', borderRadius: '12px', backgroundColor: '#eff6ff', color: '#2563eb', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 <AppIcon name="history" />
@@ -283,7 +273,7 @@ export function HouseholdDetailPage() {
             <Link className="btn btn-secondary" to={canManage ? '/residence-requests' : '/my-requests'}>
               Xem tất cả →
             </Link>
-          </section>
+          </section>}
         </div>
 
         {editingHousehold && (

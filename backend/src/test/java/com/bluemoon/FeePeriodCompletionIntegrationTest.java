@@ -51,9 +51,9 @@ class FeePeriodCompletionIntegrationTest {
     @Test void locksMetadataAndItemsButAllowsManagementEndThenOnlyReadAfterClose() {
         var id=create(0);addBoth(id);pricing.lockForIssuance(admin,id);
         assertThatThrownBy(()->periods.updateMetadata(staff,id,new UpdateFeePeriodRequest("Không được",null))).hasMessageContaining("khóa");assertThatThrownBy(()->periods.removeItem(staff,id,service)).hasMessageContaining("khóa");
-        assertThatThrownBy(()->timing.update(staff,id,new UpdatePeriodTimingRequest("0",month.atDay(19),null))).hasMessageContaining("hạn thanh toán");
-        timing.update(staff,id,new UpdatePeriodTimingRequest("0",month.atDay(25),"Điều chỉnh"));periods.close(staff,id);assertThat(periods.detail(admin,id).period().displayState()).isEqualTo("ENDED");
-        assertThatThrownBy(()->timing.update(staff,id,new UpdatePeriodTimingRequest("1",month.atDay(28),null))).hasMessageContaining("đã");assertThat(timing.history(admin,id,0,10).totalElements()).isEqualTo(1);
+        assertThatThrownBy(()->timing.update(staff,id,new UpdatePeriodTimingRequest("0",month.plusMonths(1).atDay(19),null))).hasMessageContaining("hạn thanh toán");
+        timing.update(staff,id,new UpdatePeriodTimingRequest("0",month.plusMonths(1).atDay(25),"Điều chỉnh"));periods.close(staff,id);assertThat(periods.detail(admin,id).period().displayState()).isEqualTo("ENDED");
+        assertThatThrownBy(()->timing.update(staff,id,new UpdatePeriodTimingRequest("1",month.plusMonths(1).atDay(28),null))).hasMessageContaining("đã");assertThat(timing.history(admin,id,0,10).totalElements()).isEqualTo(1);
     }
     @Test void mapsLegacyClosedWithoutInventingStartAndComputesGlobalStatistics() {
         var pending=create(0);var active=create(1);var ended=create(2);addBoth(active);pricing.lockForIssuance(admin,active);jdbc.update("update fee_periods set status='CLOSED',closed_at=UTC_TIMESTAMP(6) where id=?",ended);em.clear();

@@ -18,10 +18,10 @@ export function PeriodStartDialog({ period, onClose, onStarted, onRecheck }: { p
   const starting = useRef(false)
   const recheck = useCallback(async () => {
     setChecking(true); setError('')
-    try { const result = await api<CutoffCheck>('/residence-events/billing-cutoff-check'); if (mounted.current) setCheck(result) }
+    try { const result = await api<CutoffCheck>(`/fee-periods/${period.id}/payer-check`); if (mounted.current) setCheck(result) }
     catch (cause) { if (mounted.current) { setCheck(null); setError(cause instanceof Error ? cause.message : 'Không đối chiếu được hộ chịu phí.') } }
     finally { if (mounted.current) setChecking(false) }
-  }, [])
+  }, [period.id])
   useEffect(() => { mounted.current = true; void recheck(); return () => { mounted.current = false } }, [recheck])
   async function start() {
       if (starting.current || checking || !check || needsChoice) return
@@ -39,7 +39,7 @@ export function PeriodStartDialog({ period, onClose, onStarted, onRecheck }: { p
       finally { starting.current = false; if (mounted.current) setBusy(false) }
   }
   return <Modal open title="Bắt đầu thu phí" busy={busy} onClose={onClose}>
-    <p className="description">Hệ thống sẽ tạo hóa đơn và gửi email thanh toán cho các hộ chịu phí. Khoản phí, đơn giá và hạn thanh toán sẽ được khóa khi bắt đầu.</p>
+    <p className="description">{period.householdMonthlyBilling === false ? 'Hệ thống tạo hóa đơn và gửi thông báo cho hộ chịu phí đã đối chiếu. Khoản phí, đơn giá và hạn thanh toán được khóa khi bắt đầu.' : <>Hệ thống tạo hóa đơn cho tháng sử dụng {String(period.month).padStart(2, '0')}/{period.year}, thu từ tháng tiếp theo. Phí xe tính đủ tháng nếu đăng ký có hiệu lực ít nhất một ngày và thuộc đúng hộ theo lịch sử. Khoản phí, đơn giá và hạn thanh toán được khóa khi bắt đầu.</>}</p>
     <dl className="fee-detail"><div><dt>Đợt thu</dt><dd>{period.name}</dd></div><div><dt>Hạn thanh toán</dt><dd>{formatDate(period.dueDate)}</dd></div></dl>
     {checking && <p role="status" className="ui-hint">Đang đối chiếu lịch sử cư trú…</p>}
     {check && <BillingCutoffReview check={check} disabled={busy || checking} choices={choices} onChoose={(apartmentId, optionKey) => setChoices(previous => ({ ...previous, [apartmentId]: optionKey }))} />}

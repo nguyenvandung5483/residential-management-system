@@ -9,5 +9,6 @@ public record InvoiceItemResponse(
         String calculationMethod,
         BigDecimal unitPrice,
         BigDecimal quantity,
-        BigDecimal amount
+        BigDecimal amount,
+        java.util.List<com.bluemoon.modules.invoice.dto.VehicleChargeSnapshot> vehiclesSnapshot
 ) {}

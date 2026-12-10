@@ -219,3 +219,13 @@ invoice_items bổ sung calculation_method_snapshot và quantity_snapshot; backf
 Thêm index phục vụ tra lịch gửi theo hộ/loại/ngày. Phí tháng đếm biển số chuẩn hóa khác nhau có ít nhất một ngày gửi trong tháng sử dụng dịch vụ; gồm đăng ký đã kết thúc để giữ đúng nghĩa vụ cũ. Ngày kết thúc được tính trong khoảng sử dụng.
 
 B36 đóng gói database.sql; giữ snapshot B35 và migration cũ. Kết thúc gửi xe khi hộ chuyển đi là nghiệp vụ transaction, không dùng trigger sửa dữ liệu tài chính. DB local đã nâng V36 sau sao lưu .local/mysql/backups/bluemoon-20261210-202211-038.sql; số dòng và tổng tiền của invoices/invoice_items/receipts đối chiếu trước/sau giữ nguyên.
+
+## Hóa đơn theo hộ và tháng sử dụng — V37/B37
+
+Đợt thu tạo mới dùng billing_version=2: năm/tháng là tháng sử dụng dịch vụ; giao diện mặc định chọn tháng trước. Ví dụ phí tháng 11 thu từ tháng 12. Không bắt đầu thu khi tháng sử dụng chưa kết thúc; hạn thanh toán phải sau tháng sử dụng. Có thể thu muộn các tháng cũ. Đợt thu trước V37 giữ billing_version=1 và cơ chế chốt cũ; không thay đổi hóa đơn hoặc nghĩa vụ đã phát sinh. SQL mặc định 1 để tương thích dữ liệu nhập cũ; ứng dụng tạo mới luôn ghi 2.
+
+Căn hộ có nhiều hộ cư trú trong tháng được lập hóa đơn riêng theo từng hộ. Quản lý phải xác nhận một hộ chịu phí dịch vụ/quản lý; phí xe thuộc từng hộ theo lịch sử. Hộ không có khoản phải thu không sinh hóa đơn rỗng. Khóa duy nhất đổi sang (household_id,fee_period_id); index (apartment_id,fee_period_id) bảo toàn khóa ngoại. Số căn hộ bỏ qua tính theo căn hộ phân biệt.
+
+Lịch sử gửi xe giao tháng sử dụng (bao gồm ngày đầu/cuối) được tính đủ tháng, không lọc trạng thái hiện tại. Cùng xe/hộ/tháng chỉ tính một lần; đăng ký lại cùng biển số cũng gộp. Khi xe đổi loại/biển số rồi đăng ký lại trong tháng, phân loại theo lần đăng ký hiệu lực cuối trong tháng, tránh tính xe ở cả hai loại. invoice_items.vehicles_snapshot lưu JSON gồm vehicleId, registrationId, licensePlate, vehicleType, startDate, endDate. Hộ/tháng nằm trên hóa đơn/đợt thu bất biến; số lượng, đơn giá, thành tiền giữ snapshot V36. Không dựng snapshot xe cho hóa đơn cũ.
+
+Phát hành toàn đợt, lựa chọn hộ chịu phí chung, khóa giá, hóa đơn, snapshot, thông báo và kết quả bắt đầu nằm trong cùng transaction. Khóa đợt thu tuần tự hóa phát hành đồng thời; khóa căn hộ, hộ và lịch sử xe khi chốt. Retry trả kết quả đã lưu. B36 được lưu trữ; Maven đóng gói database.sql thành B37.

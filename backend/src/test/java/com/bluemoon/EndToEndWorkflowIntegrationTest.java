@@ -41,7 +41,6 @@ class EndToEndWorkflowIntegrationTest {
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final AtomicLong IDENTITY_SEQ =
             new AtomicLong((System.currentTimeMillis() % 7_000_000_000L) + 5_000_000_000L);
-    private static final AtomicInteger PERIOD_OFFSET = new AtomicInteger(600);
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
@@ -124,10 +123,9 @@ class EndToEndWorkflowIntegrationTest {
                 .andExpect(jsonPath("$.members.length()").value(2));
 
         // 4. Create fee period, configure SERVICE (7000) + MANAGEMENT (5000) = 960,000 VND/apt, start collection
-        int offset = PERIOD_OFFSET.incrementAndGet();
-        int year = 2036 + (offset / 12);
-        int month = (offset % 12) + 1;
-        LocalDate dueDate = LocalDate.of(year, month, 18);
+        int year = java.time.YearMonth.now(VN_ZONE).minusMonths(1).getYear();
+        int month = java.time.YearMonth.now(VN_ZONE).minusMonths(1).getMonthValue();
+        LocalDate dueDate = LocalDate.now(VN_ZONE).plusDays(5);
         JsonNode period = mapper.readTree(write(admin, post("/api/fee-periods"), Map.of(
                 "year", year,
                 "month", month,

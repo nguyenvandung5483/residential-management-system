@@ -32,6 +32,16 @@ public class InvoiceItem {
     @Column(nullable = false, precision = 18, scale = 0, updatable = false)
     private BigDecimal amount;
 
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name="vehicles_snapshot",columnDefinition="json",updatable=false)
+    private java.util.List<com.bluemoon.modules.invoice.dto.VehicleChargeSnapshot> vehiclesSnapshot;
+    public java.util.List<com.bluemoon.modules.invoice.dto.VehicleChargeSnapshot> getVehiclesSnapshot() {
+        return vehiclesSnapshot==null?java.util.List.of():java.util.List.copyOf(vehiclesSnapshot);
+    }
+    public void snapshotVehicles(java.util.List<com.bluemoon.modules.invoice.dto.VehicleChargeSnapshot> vehicles) {
+        if(id!=null)throw new IllegalStateException("Issued invoice snapshots are immutable");
+        vehiclesSnapshot=java.util.List.copyOf(vehicles);
+    }
     protected InvoiceItem() {}
     /** No amount calculation or rounding: callers must supply an exact whole-dong amount. */
     public InvoiceItem(Invoice invoice, FeeType feeType, String feeNameSnapshot, String unitSnapshot,

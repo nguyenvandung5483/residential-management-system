@@ -20,6 +20,11 @@ public class FeePeriodController {
     private final FeePeriodService periods;
     private final FeePeriodCollectionService collection;
     public FeePeriodController(FeePeriodService periods, FeePeriodCollectionService collection) { this.periods = periods; this.collection=collection; }
+    @org.springframework.beans.factory.annotation.Autowired private com.bluemoon.modules.invoice.service.PeriodPayerChoiceService payerChoices;
+    @GetMapping("/{id}/payer-check")
+    public com.bluemoon.modules.invoice.service.InvoiceResponsibilityService.CutoffCheck payerCheck(@AuthenticationPrincipal SessionUser actor,@PathVariable Long id) {
+        return payerChoices.check(actor,id);
+    }
     @PostMapping("/{id}/start")
     public StartFeePeriodResponse start(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id,
             @Valid @RequestBody(required=false) StartFeePeriodRequest body) {

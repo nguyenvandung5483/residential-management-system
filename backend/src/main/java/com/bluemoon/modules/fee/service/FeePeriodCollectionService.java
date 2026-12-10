@@ -28,11 +28,11 @@ public class FeePeriodCollectionService {
     }
 
     /** The sole HTTP start workflow owns this transaction; all inner boundaries remain MANDATORY. */
-    @Transactional
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public StartFeePeriodResponse start(SessionUser actor,Long periodId) {
         return start(actor,periodId,null);
     }
-    @Transactional
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public StartFeePeriodResponse start(SessionUser actor,Long periodId,
             java.util.List<com.bluemoon.modules.fee.dto.StartFeePeriodRequest.PayerChoice> choices) {
         // Authorize, lock and refresh the same period row as configuration writes/close.
@@ -52,7 +52,7 @@ public class FeePeriodCollectionService {
             total=total.add(invoice.getTotalAmount());
         }
         long apartments=em.createQuery("select count(a) from Apartment a",Long.class).getSingleResult();
-        var result=new StartFeePeriodResponse(periodId.toString(),period.getCollectionStartedAt(),invoices.size(),apartments-invoices.size(),total);
+        var result=new StartFeePeriodResponse(periodId.toString(),period.getCollectionStartedAt(),invoices.size(),apartments-invoices.stream().map(i->i.getApartment().getId()).distinct().count(),total);
         jdbc.update("INSERT INTO fee_period_start_results(fee_period_id,collection_started_at,invoice_count,skipped_apartment_count,total_amount) VALUES(?,?,?,?,?)",
                 periodId,LocalDateTime.ofInstant(result.collectionStartedAt(),ZoneOffset.UTC),result.invoiceCount(),result.skippedApartmentCount(),result.totalAmount());
         return result;

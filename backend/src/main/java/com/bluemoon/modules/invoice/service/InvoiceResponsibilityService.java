@@ -152,7 +152,12 @@ public class InvoiceResponsibilityService {
         }
         if(candidates.size()>1)throw new BusinessException(HttpStatus.CONFLICT,"INVOICE_RESIDENCE_OVERLAP","Có nhiều hộ cùng hiệu lực tại thời điểm chốt",Map.of());
         if(candidates.isEmpty())return Optional.empty();
-        var h=candidates.get(0);
+        return Optional.of(resolveHousehold(candidates.get(0),cutoff));
+    }
+
+    private InvoiceResponsibility resolveHousehold(Household h, Instant cutoff) {
+        Long apartmentId=h.getApartment().getId();
+        LocalDate date=cutoff.atZone(ZONE).toLocalDate();
         var timeline=events.listByHousehold(h.getId());
         State current=null, selected=null;LocalDate lastDate=null;
         var intakes=new ArrayList<ResidenceEventResponse>();
@@ -204,8 +209,25 @@ public class InvoiceResponsibilityService {
         if(h.getUser()==null || !h.getUser().getId().equals(current.userId()))throw invalid("Tài khoản hiện tại không khớp chuỗi lịch sử chủ hộ");
         for(var e:timeline)if("TRANSFER_APARTMENT".equals(e.eventType()) || "TRANSFER_HOUSEHOLD".equals(e.eventType()))
             throw missing("Lịch sử chuyển cư trú cần được đối chiếu trước khi xác định trách nhiệm");
-        return Optional.of(new InvoiceResponsibility(apartmentId,h.getId(),selected.userId(),selected.residentId(),cutoff));
+        return new InvoiceResponsibility(apartmentId,h.getId(),selected.userId(),selected.residentId(),cutoff);
     }
+    /** Every household overlapping the service month keeps its own liability. */
+    @Transactional(readOnly=true)
+    public List<InvoiceResponsibility> monthly(SessionUser actor, Long apartmentId, YearMonth month) {
+        guard.authorizeManagementRead(actor,"Không có quyền đối chiếu hộ chịu phí");
+        var result=new ArrayList<InvoiceResponsibility>();
+        for(var h:households.findHistoryByApartmentId(apartmentId)) {
+            if(h.getMoveInDate()==null || (h.getMoveOutDate()!=null && h.getMoveOutDate().isBefore(h.getMoveInDate())))
+                throw invalid("Khoảng cư trú của hộ không hợp lệ");
+            if(h.getMoveInDate().isAfter(month.atEndOfMonth()) || (h.getMoveOutDate()!=null && h.getMoveOutDate().isBefore(month.atDay(1))))continue;
+            // A moved-out household is resolved from its own history, never from the new occupant.
+            LocalDate last=h.getMoveOutDate()!=null && h.getMoveOutDate().isBefore(month.atEndOfMonth())?h.getMoveOutDate():month.atEndOfMonth();
+            result.add(resolveHousehold(h,last.plusDays(1).atStartOfDay(ZONE).toInstant().minusNanos(1000)));
+        }
+        result.sort(Comparator.comparing(InvoiceResponsibility::householdId));
+        return List.copyOf(result);
+    }
+
     private record State(Long userId,Long residentId) {}
     private boolean isResponsibilityEvent(ResidenceEventResponse e) {
         if("CHANGE_REPRESENTATIVE".equals(e.eventType()))return true;

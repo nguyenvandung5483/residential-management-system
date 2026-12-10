@@ -35,6 +35,9 @@ public class InvoiceIssuanceService {
 
     /** Empty means vacant at the fixed cutoff. Existing invoices are returned unchanged. */
     public Optional<Invoice> issueApartment(SessionUser actor, Long periodId, Long apartmentId) {
+        var p=em.find(FeePeriod.class,periodId);
+        if(p!=null && p.isHouseholdMonthlyBilling())
+            throw new BusinessException(HttpStatus.CONFLICT,"MONTHLY_BULK_ISSUANCE_REQUIRED","Use the atomic period start workflow for monthly household invoices",Map.of());
         var context=contexts.forIssuance(actor,periodId);
         return issue(actor,periodId,apartmentId,context.timing().actualStartedAt(),Instant.now().truncatedTo(ChronoUnit.MICROS));
     }
@@ -46,8 +49,17 @@ public class InvoiceIssuanceService {
         var result=new ArrayList<Invoice>();
         // Include historical/vacant apartments: the resolver decides occupancy at the cutoff.
         var apartmentIds=em.createQuery("select a.id from Apartment a order by a.id",Long.class).getResultList();
-        for(Long apartmentId:apartmentIds)
-            issue(actor,periodId,apartmentId,context.timing().actualStartedAt(),issuedAt).ifPresent(result::add);
+        boolean monthly=em.find(FeePeriod.class,periodId).isHouseholdMonthlyBilling();
+        for(Long apartmentId:apartmentIds) {
+            if(!monthly)issue(actor,periodId,apartmentId,context.timing().actualStartedAt(),issuedAt).ifPresent(result::add);
+            else {
+                // Retry never recalculates or adds lines to an already issued household invoice.
+                var existing=em.createQuery("select i from Invoice i where i.apartment.id=:apartment and i.feePeriod.id=:period",Invoice.class).setParameter("apartment",apartmentId).setParameter("period",periodId).getResultList();
+                if(!existing.isEmpty()) { result.addAll(existing);continue; }
+                for(var d:calculator.calculateHouseholdsForIssuance(actor,periodId,apartmentId,context.timing().actualStartedAt()))
+                    result.add(persist(actor,periodId,d,issuedAt));
+            }
+        }
         return List.copyOf(result);
     }
 
@@ -59,7 +71,11 @@ public class InvoiceIssuanceService {
         if(existing.isPresent()) return existing;
         var calculated=calculator.calculateForIssuance(actor,periodId,apartmentId,cutoff);
         if(calculated.isEmpty()) return Optional.empty();
-        var d=calculated.orElseThrow();
+        return Optional.of(persist(actor,periodId,calculated.orElseThrow(),issuedAt));
+    }
+    private Invoice persist(SessionUser actor,Long periodId,com.bluemoon.modules.invoice.dto.InvoiceCalculationDraft d,Instant issuedAt) {
+        var existing=invoices.findExistingHouseholdForIssuance(d.householdId(),periodId);
+        if(existing.isPresent())return existing.get();
         BigDecimal sum=d.items().stream().map(x->x.amount()).reduce(BigDecimal.ZERO,BigDecimal::add);
         if(d.items().isEmpty() || sum.compareTo(d.totalAmount())!=0)
             throw new BusinessException(HttpStatus.CONFLICT,"INVOICE_TOTAL_INVALID","Invoice must contain lines matching its total",Map.of());
@@ -67,10 +83,13 @@ public class InvoiceIssuanceService {
                 em.getReference(Household.class,d.householdId()),em.getReference(FeePeriod.class,periodId),
                 em.getReference(UserAccount.class,d.responsibleUserId()),d.apartmentCodeSnapshot(),d.apartmentAreaSnapshot(),
                 d.payerNameSnapshot(),d.totalAmount(),em.getReference(UserAccount.class,actor.id()),issuedAt));
-        for(var line:d.items()) items.save(new InvoiceItem(invoice,em.getReference(FeeType.class,line.feeTypeId()),
+        for(var line:d.items()) {
+            var item=new InvoiceItem(invoice,em.getReference(FeeType.class,line.feeTypeId()),
                 line.feeNameSnapshot(),line.unitSnapshot(),line.areaSnapshot(),line.unitPriceSnapshot(),line.amount(),
-                line.calculationMethodSnapshot(),line.quantitySnapshot()));
+                line.calculationMethodSnapshot(),line.quantitySnapshot());
+            item.snapshotVehicles(line.vehiclesSnapshot());items.save(item);
+        }
         items.flush();
-        return Optional.of(invoice);
+        return invoice;
     }
 }

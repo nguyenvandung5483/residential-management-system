@@ -90,7 +90,7 @@ class FeePeriodIntegrationTest {
         write(admin, post("/api/fee-periods"), Map.of("year", 2026, "month", 12)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("FEE_PERIOD_EXISTS"));
         create(admin, 2027, 12); create(admin, 2026, 11);
-        create(admin, 1, 1); create(admin, 9999, 12);
+        create(admin, 1, 1); create(admin, 9999, 11);
         write(admin, put("/api/fee-periods/" + id), Map.of("year", 2027, "month", 1)).andExpect(status().isBadRequest());
         write(admin, delete("/api/fee-periods/" + id), Map.of()).andExpect(status().isMethodNotAllowed());
     }

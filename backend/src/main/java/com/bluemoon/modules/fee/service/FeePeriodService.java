@@ -73,6 +73,8 @@ public class FeePeriodService {
         if (periods.existsByYearAndMonth(body.year(), body.month())) throw FeePeriodRules.duplicatePeriod();
         validateMetadata(body.name(),body.description());
         FeePeriodDates.validate(body.dueDate(),body.expectedEndDate(),null);
+        if(!body.dueDate().isAfter(java.time.YearMonth.of(body.year(),body.month()).atEndOfMonth()))
+            throw QueryUtils.invalid("dueDate","Hạn thanh toán phải sau tháng sử dụng dịch vụ");
         var period=new FeePeriod(body.year(), body.month(), users.getReferenceById(actor.id()));
         period.updateMetadata(body.name().strip(),normalizeDescription(body.description()));
         period.initializeDates(body.dueDate(),body.expectedEndDate());

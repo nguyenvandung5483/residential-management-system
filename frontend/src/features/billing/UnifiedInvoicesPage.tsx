@@ -129,6 +129,7 @@ export function UnifiedInvoiceDetailPage() {
         { key: 'name', title: 'Khoản phí', render: item => item.feeName },
         { key: 'price', title: 'Đơn giá', render: item => <>{formatMoney(item.unitPrice)} <small>{unitLabel(item.calculationMethod)}</small></> },
         { key: 'quantity', title: 'Số lượng', render: item => item.quantity + (item.calculationMethod.includes('VEHICLE') ? ' xe' : ' m²') },
+        { key: 'vehicles', title: 'Biển số đối chiếu', render: item => item.vehiclesSnapshot?.map(v => v.licensePlate).join(', ') || '—' },
         { key: 'amount', title: 'Thành tiền', align: 'right', render: item => formatMoney(item.amount) },
       ]} /><div className="invoice-total"><span>Tổng tiền</span><strong>{formatMoney(invoice.totalAmount)}</strong></div>
         <p>Đã thanh toán: {formatMoney(invoice.paidAmount)}</p>

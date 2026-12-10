@@ -145,6 +145,8 @@ class FeePeriodCollectionIntegrationTest {
                 jdbc.update("DELETE FROM fee_periods WHERE id=?",id);
             }
             for(Long id:fixtureApartments) {
+                jdbc.update("DELETE FROM parking_registrations WHERE household_id IN (SELECT id FROM households WHERE apartment_id=?)",id);
+                jdbc.update("DELETE FROM vehicles WHERE household_id IN (SELECT id FROM households WHERE apartment_id=?)",id);
                 jdbc.update("DELETE FROM residence_events WHERE apartment_id=?",id);
                 jdbc.update("DELETE FROM residence_registrations WHERE household_id IN (SELECT id FROM households WHERE apartment_id=?)",id);
                 jdbc.update("DELETE FROM residents WHERE household_id IN (SELECT id FROM households WHERE apartment_id=?)",id);
@@ -254,6 +256,43 @@ class FeePeriodCollectionIntegrationTest {
         try {assertThatThrownBy(()->collection.start(admin,periodId)).isInstanceOf(org.springframework.dao.DataAccessException.class);assertRolledBack();}
         finally {jdbc.execute("ALTER TABLE payment_notifications DROP CHECK ck_task05_notification_failure");}
         var success=collection.start(admin,periodId);assertThat(success.invoiceCount()).isEqualTo(2);assertThat(count("payment_notifications")).isEqualTo(2);
+    }
+    @Autowired com.bluemoon.modules.vehicle.service.VehicleService vehicles;
+    void monthlyParkingFixture() {
+        tx(()->{
+            jdbc.update("UPDATE fee_periods SET billing_version=2,year=2026,month=11 WHERE id=?",periodId);
+            long fee=jdbc.queryForObject("SELECT id FROM fee_types WHERE code='PARKING_MOTORBIKE'",Long.class);
+            periods.addItem(admin,periodId,new com.bluemoon.modules.fee.dto.AddPeriodFeeItemRequest(fee,new BigDecimal("70000")));
+            long vehicle=Long.parseLong(vehicles.create(admin,new com.bluemoon.modules.vehicle.dto.VehicleRequest(Long.valueOf(fixtureHousehold.id()),"29ATEST01",com.bluemoon.modules.vehicle.entity.VehicleType.MOTORBIKE,LocalDate.parse("2026-11-01"))).id());
+            vehicles.stop(admin,vehicle,LocalDate.parse("2026-11-02"));
+            return null;
+        });
+    }
+    @Test void monthlyParkingConcurrentStartsKeepOneInvoiceAndFrozenVehicleEvidence() throws Exception {
+        monthlyParkingFixture();
+        var pool=java.util.concurrent.Executors.newFixedThreadPool(3);
+        var gate=new java.util.concurrent.CountDownLatch(1);
+        try {
+            var futures=new ArrayList<java.util.concurrent.Future<com.bluemoon.modules.fee.dto.StartFeePeriodResponse>>();
+            for(int n=0;n<3;n++)futures.add(pool.submit(()->{gate.await();return collection.start(admin,periodId);}));
+            gate.countDown();var first=futures.get(0).get(30,java.util.concurrent.TimeUnit.SECONDS);
+            for(var f:futures)assertThat(f.get(30,java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(first);
+            assertThat(first.totalAmount()).isEqualByComparingTo("1030000");
+            assertThat(count("invoices")).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT JSON_LENGTH(ii.vehicles_snapshot) FROM invoice_items ii JOIN invoices i ON i.id=ii.invoice_id WHERE i.fee_period_id=? AND ii.calculation_method_snapshot='BY_VEHICLE'",Integer.class,periodId)).isEqualTo(1);
+        } finally {gate.countDown();pool.shutdownNow();}
+    }
+    @Test void monthlyParkingFailureAfterIssuanceRollsBackAllFinancialAndStartWrites() {
+        monthlyParkingFixture();
+        jdbc.execute("ALTER TABLE payment_notifications ADD CONSTRAINT ck_monthly_failure CHECK (amount < 1)");
+        try { assertThatThrownBy(()->collection.start(admin,periodId)).isInstanceOf(RuntimeException.class);assertRolledBack(); }
+        finally { jdbc.execute("ALTER TABLE payment_notifications DROP CHECK ck_monthly_failure"); }
+        var success=collection.start(admin,periodId);
+        assertThat(success.totalAmount()).isEqualByComparingTo("1030000");
+    }
+    @Test void cannotStartCollectingAnUnfinishedServiceMonthAndRollsBackPricingLock() {
+        tx(()->{jdbc.update("UPDATE fee_periods SET billing_version=2,year=2027,month=1,due_date='2027-02-20',expected_end_date='2027-02-28' WHERE id=?",periodId);return null;});
+        code("SERVICE_MONTH_NOT_ENDED",()->collection.start(admin,periodId));assertRolledBack();
     }
     @Test void concurrentStartsByDifferentActorsProduceOneStableBatch() throws Exception {
         var staff=SessionUser.from(users.findByUsername("test_staff").orElseThrow());

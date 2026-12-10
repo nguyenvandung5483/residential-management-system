@@ -124,7 +124,7 @@ public class BillingService {
                 "BM"+v.feePeriodId()+"H"+v.householdId(),total,state==InvoiceStatus.PAID?total:BigDecimal.ZERO,
                 v.overdue()?InvoiceStatus.OVERDUE:state,v.dueDate(),v.issuedAt(),null,
                 v.items().stream().map(x->new InvoiceItemResponse(Long.valueOf(x.id()),Long.valueOf(x.feeTypeId()),x.feeNameSnapshot(),x.unitSnapshot(),
-                        new BigDecimal(x.unitPriceSnapshot()),new BigDecimal(x.quantitySnapshot()),new BigDecimal(x.amount()))).toList());
+                        new BigDecimal(x.unitPriceSnapshot()),new BigDecimal(x.quantitySnapshot()),new BigDecimal(x.amount()),x.vehiclesSnapshot())).toList());
     }
     private BusinessException error(String code,String message) { return new BusinessException(HttpStatus.CONFLICT,code,message,Map.of()); }
 }

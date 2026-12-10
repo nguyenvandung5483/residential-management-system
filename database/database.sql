@@ -1,5 +1,5 @@
--- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V36.
--- Backend dong goi file nay thanh Flyway baseline B36 khi build.
+-- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V37.
+-- Backend dong goi file nay thanh Flyway baseline B37 khi build.
 -- Dung cho database MOI. Database da co Flyway history tiep tuc dung migration nang cap.
 -- Khong import file nay len database dang co du lieu; khong chua seed tai khoan/du lieu ca nhan.
 -- Thiet ke muc tieu va cac module chua trien khai: BlueMoon_v1.0_Codex_Spec.md.
@@ -724,3 +724,12 @@ ALTER TABLE invoice_items
     ADD CONSTRAINT ck_invoice_items_amount_v36 CHECK (amount=ROUND(COALESCE(quantity_snapshot,area_snapshot)*unit_price_snapshot,0));
 
 CREATE INDEX ix_parking_monthly ON parking_registrations(household_id,vehicle_type,start_date,end_date,license_plate);
+
+-- Existing periods keep their original payer and issuance rules.
+ALTER TABLE fee_periods ADD COLUMN billing_version INT NOT NULL DEFAULT 1;
+ALTER TABLE fee_periods ADD CONSTRAINT ck_fee_period_billing_version CHECK (billing_version IN (1,2));
+-- A separate invoice per household prevents transferring an old household's parking debt.
+ALTER TABLE invoices ADD CONSTRAINT uk_invoices_household_period UNIQUE (household_id,fee_period_id);
+CREATE INDEX ix_invoices_apartment_period ON invoices(apartment_id,fee_period_id);
+ALTER TABLE invoices DROP INDEX uk_invoices_apartment_period;
+ALTER TABLE invoice_items ADD COLUMN vehicles_snapshot JSON NULL;

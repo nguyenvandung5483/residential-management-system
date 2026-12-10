@@ -10,6 +10,7 @@ export interface InvoiceItemDto {
   unitPrice: number;
   quantity: number;
   amount: number;
+  vehiclesSnapshot?: { vehicleId: number; registrationId: number; licensePlate: string; vehicleType: 'MOTORBIKE' | 'CAR'; startDate: string; endDate: string | null }[];
 }
 
 export interface InvoiceDto {
