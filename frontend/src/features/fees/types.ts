@@ -29,14 +29,14 @@ export const PERIOD_STATE_LABEL = { NOT_STARTED: 'Chưa bắt đầu', COLLECTIN
 export const PERIOD_STATE_TONE = { NOT_STARTED: 'neutral', COLLECTING: 'info', PAUSED: 'warning', ENDED: 'success' } as const
 export type FeePeriodType = 'MONTHLY_GENERAL' | 'UTILITY' | 'SPECIAL'
 export const PERIOD_TYPE_LABEL: Record<FeePeriodType, string> = {
-  MONTHLY_GENERAL: 'Tổng hợp tháng',
+  MONTHLY_GENERAL: 'Cố định hàng tháng',
   UTILITY: 'Điện – Nước',
-  SPECIAL: 'Đợt thu riêng',
+  SPECIAL: 'Thu đột xuất',
 }
 export const PERIOD_TYPE_OPTION_LABEL: Record<FeePeriodType, string> = {
-  MONTHLY_GENERAL: 'Đợt thu tổng hợp tháng (Quản lý, Dịch vụ, Gửi xe)',
+  MONTHLY_GENERAL: 'Đợt thu cố định hàng tháng (Quản lý, Dịch vụ, Gửi xe, Internet)',
   UTILITY: 'Đợt thu Điện – Nước bậc thang riêng',
-  SPECIAL: 'Đợt thu riêng / Đột xuất (Wifi, Bảo trì...)',
+  SPECIAL: 'Đợt thu đột xuất (Bảo trì, Sửa chữa, Phát sinh...)',
 }
 export const PERIOD_TYPE_TONE: Record<FeePeriodType, 'info' | 'warning' | 'neutral'> = {
   MONTHLY_GENERAL: 'info',
@@ -69,6 +69,7 @@ export type PeriodFeeItem = {
   id: string; feeTypeId: string; feeCode: string; feeName: string; feeActive: boolean
   unit: string; unitPrice: string; createdAt: string
   calculationMethod?: 'BY_AREA' | 'BY_VEHICLE' | 'BY_METER' | 'BY_HOUSEHOLD'
+  customName?: string | null
 }
 export type FeePeriodDetail = { period: FeePeriod; items: PeriodFeeItem[] }
 export type StartFeePeriodResult = { periodId: string; collectionStartedAt: string; invoiceCount: number; skippedApartmentCount: number; totalAmount: string }

@@ -509,6 +509,37 @@ class UtilityBillingIntegrationTest {
                 "SELECT total_amount FROM invoices WHERE fee_period_id = ? AND household_id = ?",
                 BigDecimal.class, specialPid, householdId);
         assertThat(wifiInvoiceAmount).isEqualByComparingTo("200000");
+
+        // 4. Create adhoc SPECIAL period with adhocAmount directly -> auto-attaches EXTRA_FEE with period name snapshot
+        var cAdhoc = csrf(adminSession);
+        String adhocName = "Thu quỹ sửa thang máy tòa A";
+        String adhocJson = mvc.perform(post("/api/fee-periods")
+                        .session(adminSession)
+                        .header(cAdhoc.get("headerName").asText(), cAdhoc.get("token").asText())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "year", ym.getYear(),
+                                "month", ym.getMonthValue(),
+                                "name", adhocName,
+                                "dueDate", dueSameMonth.toString(),
+                                "expectedEndDate", endOfMonth.toString(),
+                                "periodType", "SPECIAL",
+                                "adhocAmount", "350000"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.periodType").value("SPECIAL"))
+                .andExpect(jsonPath("$.feeItemCount").value(1))
+                .andReturn().getResponse().getContentAsString();
+        Long adhocPid = mapper.readTree(adhocJson).get("id").asLong();
+
+        collection.start(adminActor, adhocPid);
+        String itemNameSnapshot = jdbc.queryForObject(
+                "SELECT ii.fee_name_snapshot FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id WHERE i.fee_period_id = ? AND i.household_id = ?",
+                String.class, adhocPid, householdId);
+        assertThat(itemNameSnapshot).isEqualTo(adhocName);
+        BigDecimal adhocTotal = jdbc.queryForObject(
+                "SELECT total_amount FROM invoices WHERE fee_period_id = ? AND household_id = ?",
+                BigDecimal.class, adhocPid, householdId);
+        assertThat(adhocTotal).isEqualByComparingTo("350000");
     }
 
     private static byte[] buildWorkbook(List<List<Object>> rows) throws Exception {

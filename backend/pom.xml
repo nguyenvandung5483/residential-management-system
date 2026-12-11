@@ -45,7 +45,7 @@
               <target>
                 <mkdir dir="${project.build.outputDirectory}/db/migration" />
                 <copy file="${project.basedir}/../database/database.sql"
-                      tofile="${project.build.outputDirectory}/db/migration/B39__database.sql"
+                      tofile="${project.build.outputDirectory}/db/migration/B40__database.sql"
                       overwrite="true" />
               </target>
             </configuration>

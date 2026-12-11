@@ -149,7 +149,7 @@ public class InvoiceCalculationService {
             BigDecimal amount=quantity.multiply(price).setScale(MONEY_SCALE,RoundingMode.HALF_UP);
             if(amount.signum()<=0) throw failure("INVOICE_AMOUNT_INVALID","Thành tiền khoản phí phải lớn hơn 0");
             if(amount.precision()>18) throw invalid("Thành tiền vượt giới hạn lưu trữ VND");
-            var line=new InvoiceLineDraft(item.getFeeType().getId(),requiredText(item.getFeeType().getName(),"Tên khoản phí không hợp lệ"),unit,area,price,amount,method,quantity,vehicleSnapshots);
+            var line=new InvoiceLineDraft(item.getFeeType().getId(),requiredText(item.getEffectiveFeeName(),"Tên khoản phí không hợp lệ"),unit,area,price,amount,method,quantity,vehicleSnapshots);
             lines.add(line);total=total.add(amount);
         }
         if(lines.isEmpty())return Optional.empty();

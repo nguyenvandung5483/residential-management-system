@@ -24,18 +24,28 @@ public class PeriodFeeItem {
     private String unit = UNIT;
     @Column(name = "unit_price", nullable = false, precision = 15, scale = 2)
     private BigDecimal unitPrice;
+    @Column(name = "custom_name", length = 120)
+    private String customName;
     @Column(nullable=false) private boolean applicable=true;
     @CreationTimestamp @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
     protected PeriodFeeItem() {}
     public PeriodFeeItem(FeePeriod period, FeeType feeType, BigDecimal unitPrice) {
-        this.period = period; this.feeType = feeType; this.unit=feeType.getUnit(); updatePrice(unitPrice);
+        this(period, feeType, unitPrice, null);
+    }
+    public PeriodFeeItem(FeePeriod period, FeeType feeType, BigDecimal unitPrice, String customName) {
+        this.period = period; this.feeType = feeType; this.unit=feeType.getUnit(); updatePrice(unitPrice); this.customName = normalizeCustomName(customName);
     }
     public void updatePrice(BigDecimal price) { unitPrice = price.setScale(2, RoundingMode.UNNECESSARY); }
+    public void updateDetails(BigDecimal price, String customName) { updatePrice(price); this.customName = normalizeCustomName(customName); }
     public boolean isApplicable() { return applicable; }
     public void removeFromPeriod() { applicable=false; }
-    public void reapply(BigDecimal price) { updatePrice(price);applicable=true; }
+    public void reapply(BigDecimal price) { reapply(price, null); }
+    public void reapply(BigDecimal price, String customName) { updatePrice(price); this.customName = normalizeCustomName(customName); applicable=true; }
+    private static String normalizeCustomName(String value) { return value == null || value.isBlank() ? null : value.strip(); }
+    public String getCustomName() { return customName; }
+    public String getEffectiveFeeName() { return customName != null && !customName.isBlank() ? customName : feeType.getName(); }
     public Long getId() { return id; }
     public FeePeriod getPeriod() { return period; }
     public FeeType getFeeType() { return feeType; }

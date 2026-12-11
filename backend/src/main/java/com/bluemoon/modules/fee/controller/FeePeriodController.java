@@ -68,7 +68,7 @@ public class FeePeriodController {
     public PeriodFeeItemResponse item(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id, @PathVariable Long feeTypeId) { return periods.item(actor, id, feeTypeId); }
     @PutMapping("/{id}/items/{feeTypeId}")
     public PeriodFeeItemResponse updateItem(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id, @PathVariable Long feeTypeId, @Valid @RequestBody UpdatePeriodFeeItemRequest body) {
-        return periods.updateItem(actor, id, feeTypeId, body.unitPrice());
+        return periods.updateItem(actor, id, feeTypeId, body.unitPrice(), body.customName());
     }
     @PostMapping("/{id}/close")
     public FeePeriodResponse close(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id, @RequestBody(required = false) EmptyFeePeriodActionRequest body) {

@@ -1,5 +1,5 @@
--- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V39.
--- Backend dong goi file nay thanh Flyway baseline B39 khi build.
+-- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V40.
+-- Backend dong goi file nay thanh Flyway baseline B40 khi build.
 -- Dung cho database MOI. Database da co Flyway history tiep tuc dung migration nang cap.
 -- Khong import file nay len database dang co du lieu; khong chua seed tai khoan/du lieu ca nhan.
 -- Thiet ke muc tieu va cac module chua trien khai: BlueMoon_v1.0_Codex_Spec.md.
@@ -904,3 +904,9 @@ ALTER TABLE invoice_items
         (calculation_method_snapshot = 'BY_METER' AND amount >= 0) OR
         (calculation_method_snapshot <> 'BY_METER' AND amount > 0 AND amount = ROUND(COALESCE(quantity_snapshot, area_snapshot) * unit_price_snapshot, 0))
     );
+
+ALTER TABLE period_fee_items
+    ADD COLUMN custom_name VARCHAR(120) NULL;
+
+INSERT IGNORE INTO fee_types (code, name, description, calculation_method, default_unit_price) VALUES
+    ('EXTRA_FEE', 'Khoản thu đột xuất', 'Khoản thu phát sinh đột xuất theo từng đợt riêng (VNĐ/hộ).', 'BY_HOUSEHOLD', NULL);
