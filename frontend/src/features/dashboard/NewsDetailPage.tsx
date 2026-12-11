@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router';
 import { api } from '../../lib/api';
 import { loadAnnouncements } from './CommunityEventsSection';
 import { ArticleBody } from './ArticleBody';
+import { Modal } from '../../components/ui/Modal';
 
 interface DonationTx {
   id: string;
@@ -58,32 +59,33 @@ export function NewsDetailPage() {
                 <span style={{ fontSize: '13px', fontWeight: 500, color: '#475569', marginLeft: '8px' }}>({donations.length} lượt ủng hộ)</span>
               </div>
             </div>
-            <button type="button" className="btn btn-primary" onClick={() => setShowQr((p) => !p)}>
-              {showQr ? 'Ẩn mã QR' : 'Quyên góp ngay'}
+            <button type="button" className="btn btn-primary" onClick={() => setShowQr(true)}>
+              Quyên góp ngay
             </button>
           </div>
 
-          {showQr && (
-            <div style={{ padding: '20px', borderRadius: '14px', backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '20px' }}>
+          <Modal open={showQr} title="Quyên góp cho chương trình" onClose={() => setShowQr(false)}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}>
               <img
-                src={`https://img.vietqr.io/image/MB-0855208098-compact2.png?addInfo=${encodeURIComponent('UNG HO ' + article.id)}&accountName=${encodeURIComponent('VU NGOC DUONG')}`}
+                src={`https://img.vietqr.io/image/MB-0855208098-qr_only.png?addInfo=${encodeURIComponent('UNG HO ' + article.id)}&accountName=${encodeURIComponent('VU NGOC DUONG')}`}
                 alt="Mã QR chuyển khoản quyên góp"
-                style={{ width: '200px', height: '200px', objectFit: 'contain', backgroundColor: '#fff', borderRadius: '12px', padding: '8px', border: '1px solid #e2e8f0' }}
+                style={{ width: '220px', height: '220px', objectFit: 'contain', backgroundColor: '#fff', borderRadius: '12px', padding: '8px', border: '1px solid #e2e8f0' }}
               />
-              <div style={{ flex: 1, minWidth: '220px' }}>
-                <h3 style={{ margin: '0 0 8px', fontSize: '17px', fontWeight: 700, color: '#0f172a' }}>Quét mã QR để ủng hộ</h3>
-                <p style={{ margin: '0 0 10px', fontSize: '13px', color: '#475569' }}>
-                  Mọi đóng góp của Quý cư dân đều được ghi nhận công khai và chuyển trực tiếp tới quỹ của chương trình.
-                </p>
-                <div style={{ fontSize: '13px', color: '#1e293b', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <div>Ngân hàng: <strong>MB Bank</strong></div>
-                  <div>Số tài khoản: <strong>0855208098</strong></div>
-                  <div>Chủ tài khoản: <strong>VU NGOC DUONG</strong></div>
-                  <div>Nội dung CK: <strong style={{ color: '#2563eb' }}>UNG HO {article.id}</strong></div>
-                </div>
+              <p style={{ margin: 0, fontSize: '13px', color: '#475569', textAlign: 'center' }}>
+                Quét mã bằng ứng dụng ngân hàng và <strong>tự nhập số tiền</strong> Quý cư dân muốn ủng hộ. Mã QR không ấn định số tiền cố định.
+              </p>
+              <div style={{ width: '100%', fontSize: '13px', color: '#1e293b', display: 'flex', flexDirection: 'column', gap: '4px', padding: '12px 14px', borderRadius: '12px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                <div>Ngân hàng: <strong>MB Bank</strong></div>
+                <div>Số tài khoản: <strong>0855208098</strong></div>
+                <div>Chủ tài khoản: <strong>VU NGOC DUONG</strong></div>
+                <div>Số tiền: <strong>Tùy tâm (người ủng hộ tự nhập)</strong></div>
+                <div style={{ overflowWrap: 'anywhere' }}>Nội dung CK: <strong style={{ color: '#2563eb' }}>UNG HO {article.id}</strong></div>
               </div>
+              <p style={{ margin: 0, fontSize: '12px', color: '#64748b', textAlign: 'center' }}>
+                Mọi đóng góp đều được ghi nhận công khai và chuyển trực tiếp tới quỹ của chương trình.
+              </p>
             </div>
-          )}
+          </Modal>
 
           <div style={{ padding: '16px 20px', borderRadius: '14px', backgroundColor: '#fff', border: '1px solid #e2e8f0' }}>
             <h3 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 700, color: '#0f172a' }}>Lịch sử quyên góp công khai</h3>
