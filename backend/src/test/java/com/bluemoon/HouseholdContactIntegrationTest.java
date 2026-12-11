@@ -43,6 +43,7 @@ class HouseholdContactIntegrationTest {
         jdbc.update("delete e from residence_events e join households h on e.household_id=h.id join apartments a on a.id=h.apartment_id where a.code like ?", prefix+"%");
         jdbc.update("delete e from residence_events e join apartments a on a.id=e.apartment_id where a.code like ?", prefix+"%");
         jdbc.update("delete q from residence_requests q join users u on u.id=q.requested_by where u.username like ?", prefix+"%");
+        jdbc.update("delete rr from residence_registrations rr join households h on rr.household_id=h.id join apartments a on a.id=h.apartment_id where a.code like ?", prefix+"%");
         jdbc.update("delete r from residents r join households h on h.id=r.household_id join apartments a on a.id=h.apartment_id where a.code like ?", prefix+"%");
         jdbc.update("delete h from households h join apartments a on a.id=h.apartment_id where a.code like ?", prefix+"%");
         jdbc.update("delete from apartments where code like ?", prefix+"%");
@@ -96,8 +97,9 @@ class HouseholdContactIntegrationTest {
         var body = Map.of("reason", "Bổ sung thành viên", "data", data, "phone", "0901234567", "startDate", "2026-11-15", "note", "Ghi chú thành viên");
         write(session, post("/api/residence-requests/add-member"), body).andExpect(status().isCreated());
         assertThat(jdbc.queryForObject("select count(*) from residents where household_id=?", Integer.class, householdId)).isEqualTo(1);
-        // Intake already created 1 MOVE_IN event for the household head; add-member request must not create another before approval.
-        assertThat(jdbc.queryForObject("select count(*) from residence_events where household_id=?", Integer.class, householdId)).isEqualTo(1);
+        // Intake created 1 MOVE_IN event (plus registration event) for the household head; add-member request must not create another before approval.
+        assertThat(jdbc.queryForObject("select count(*) from residence_events where household_id=? and event_type='MOVE_IN'", Integer.class, householdId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from residence_events where household_id=?", Integer.class, householdId)).isEqualTo(2);
         mvc.perform(get("/api/household-contacts/household").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.memberCount").value(1));
         mvc.perform(get("/api/households/me").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(householdId.toString()));
         mvc.perform(get("/api/residence-requests/mine").session(session).param("status","PENDING").param("requestType","ADD_RESIDENT"))

@@ -10,7 +10,6 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -96,7 +95,7 @@ class EndToEndWorkflowIntegrationTest {
 
         // 2. Intake two households with RESIDENT accounts
         JsonNode h1 = intakeHousehold(apt1Id, "H1", "U1");
-        JsonNode h2 = intakeHousehold(apt2Id, "H2", "U2");
+        intakeHousehold(apt2Id, "H2", "U2");
         Long h1Id = h1.path("id").asLong();
         MockHttpSession u1 = login(prefix + "U1", "secret123");
         MockHttpSession u2 = login(prefix + "U2", "secret123");
@@ -292,7 +291,7 @@ class EndToEndWorkflowIntegrationTest {
     private JsonNode intakeHousehold(Long apartmentId, String suffix, String usernameSuffix) throws Exception {
         var res = write(admin, post("/api/households"), Map.of(
                 "apartmentId", apartmentId,
-                "moveInDate", LocalDate.now(VN_ZONE).minusDays(10).toString(),
+                "moveInDate", LocalDate.now(VN_ZONE).minusMonths(1).withDayOfMonth(1).toString(),
                 "representative", Map.of(
                         "fullName", "Chủ hộ " + suffix,
                         "birthDate", "1985-03-15",

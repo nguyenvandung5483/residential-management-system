@@ -10,7 +10,6 @@ import com.bluemoon.modules.vehicle.entity.*;
 import com.bluemoon.modules.vehicle.repository.*;
 import com.bluemoon.security.SessionUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.validation.Valid;
 import jakarta.validation.Validator;
 import jakarta.validation.constraints.*;
 import java.time.LocalDate;

@@ -87,6 +87,8 @@ class HouseholdResidentIntegrationTest {
                 prefix.length(), prefix);
         jdbc.update("delete q from residence_requests q join households h on q.household_id = h.id join apartments a on h.apartment_id = a.id where left(a.code, ?) = ?",
                 prefix.length(), prefix);
+        jdbc.update("delete rr from residence_registrations rr join households h on rr.household_id = h.id join apartments a on h.apartment_id = a.id where left(a.code, ?) = ?",
+                prefix.length(), prefix);
         jdbc.update("delete r from residents r join households h on r.household_id = h.id join apartments a on h.apartment_id = a.id where left(a.code, ?) = ?",
                 prefix.length(), prefix);
         jdbc.update("delete h from households h join apartments a on h.apartment_id = a.id where left(a.code, ?) = ?",
@@ -226,9 +228,9 @@ class HouseholdResidentIntegrationTest {
 
         mvc.perform(get("/api/households/" + hhId + "/events").session(admin))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].eventType").value("MOVE_IN"))
-                .andExpect(jsonPath("$[0].effectiveDate").value("2026-11-01"));
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[?(@.eventType=='MOVE_IN')].effectiveDate").value(org.hamcrest.Matchers.hasItem("2026-11-01")))
+                .andExpect(jsonPath("$[?(@.eventType=='REGISTER_RESIDENCE')]").isNotEmpty());
 
         mvc.perform(get("/api/households/apartment-candidates").session(admin).param("q", aptCode))
                 .andExpect(status().isOk())
@@ -523,10 +525,10 @@ class HouseholdResidentIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.active").value(false));
 
-        // Verify events recorded without password secrets (1 intake + 2 added members + 2 rep changes + 1 departed head move-out)
+        // Verify events recorded without password secrets (1 intake = MOVE_IN + REGISTER_RESIDENCE + 2 added members + 2 rep changes + 1 departed head move-out)
         String eventsJson = mvc.perform(get("/api/households/" + hh1Id + "/events").session(admin))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(6))
+                .andExpect(jsonPath("$.length()").value(7))
                 .andReturn().getResponse().getContentAsString();
         assertThat(eventsJson).contains("CHANGE_REPRESENTATIVE", "MOVE_OUT", "MOVE_IN");
         assertThat(eventsJson).doesNotContain("Resident-Test-2026", "password");
@@ -721,7 +723,7 @@ class HouseholdResidentIntegrationTest {
 
         mvc.perform(get("/api/apartments/" + aptA + "/events").session(admin))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(3));
+                .andExpect(jsonPath("$.length()").value(5));
 
         // P07.12: New resident portal sees ONLY own episode & apartment, completely isolated from episode 1 & aptOther
         MockHttpSession session2 = login(secondUser, "Resident-Test-2026");

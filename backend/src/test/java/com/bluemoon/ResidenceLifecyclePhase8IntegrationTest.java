@@ -173,10 +173,10 @@ class ResidenceLifecyclePhase8IntegrationTest {
                 "select count(*) from residence_registrations where resident_id=? and status='ACTIVE'",
                 Integer.class, memberId)).isEqualTo(2);
 
-        // Resident isolation & read-only enforcement
+        // Resident isolation & read-only enforcement (1 intake head permanent registration + 2 member registrations = 3)
         mvc.perform(get("/api/residence-registrations").session(residentSession))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(2));
+                .andExpect(jsonPath("$.totalElements").value(3));
         mvc.perform(get("/api/residence-registrations")
                 .session(residentSession)
                 .param("householdId", other.path("id").asText()))

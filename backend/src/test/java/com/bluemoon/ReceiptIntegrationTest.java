@@ -58,8 +58,6 @@ class ReceiptIntegrationTest {
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final AtomicLong IDENTITY_SEQ =
             new AtomicLong((System.currentTimeMillis() % 7_000_000_000L) + 2_000_000_000L);
-    private static final AtomicLong SOURCE_SEQ =
-            new AtomicLong((System.currentTimeMillis() % 1_000_000L) + 700_000L);
     private static final AtomicInteger PERIOD_OFFSET = new AtomicInteger(0);
 
     @Autowired MockMvc mvc;

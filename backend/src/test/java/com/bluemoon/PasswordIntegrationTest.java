@@ -142,10 +142,10 @@ class PasswordIntegrationTest {
     void invalidPasswordsAreRejectedWithoutPartialWrites() throws Exception {
         var session = login("STAFF", OLD, 200);
         var before = snapshot("STAFF");
-        for (var invalid : new Map[]{body(OLD, NEW, "Does-not-match"), body(OLD, OLD, OLD),
+        for (Map<String, String> invalid : java.util.List.of(body(OLD, NEW, "Does-not-match"), body(OLD, OLD, OLD),
                 body(OLD, "short", "short"), body(OLD, " ".repeat(12), " ".repeat(12)),
                 body(OLD, "a".repeat(73), "a".repeat(73)), body(OLD, "ệ".repeat(25), "ệ".repeat(25)),
-                body("ệ".repeat(25), NEW, NEW), body("", NEW, NEW), Map.of()}) {
+                body("ệ".repeat(25), NEW, NEW), body("", NEW, NEW), Map.<String, String>of())) {
             change(session, invalid).andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
             assertThat(snapshot("STAFF")).isEqualTo(before);

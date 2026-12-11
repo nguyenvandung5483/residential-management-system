@@ -3,7 +3,6 @@ package com.bluemoon;
 import com.bluemoon.common.exception.BusinessException;
 import com.bluemoon.modules.apartment.entity.Apartment;
 import com.bluemoon.modules.apartment.repository.ApartmentRepository;
-import com.bluemoon.modules.fee.entity.FeeType;
 import com.bluemoon.modules.household.dto.*;
 import com.bluemoon.modules.household.service.HouseholdService;
 import com.bluemoon.modules.invoice.dto.InvoiceCalculationDraft;

@@ -53,8 +53,10 @@ class AccountHouseholdPolicyIntegrationTest {
     @AfterEach void cleanup() {
         Mockito.reset(residents);
         // TestDatabaseGuard restricts this cleanup to TEST_DB_URL; only this test's prefix is touched.
+        jdbc.update("delete e from residence_events e join households h on e.household_id=h.id join apartments a on h.apartment_id=a.id where a.code like ?", prefix + "%");
         jdbc.update("delete e from residence_events e join apartments a on e.apartment_id=a.id where a.code like ?", prefix + "%");
         jdbc.update("delete q from residence_requests q join households h on q.household_id=h.id join apartments a on h.apartment_id=a.id where a.code like ?", prefix + "%");
+        jdbc.update("delete rr from residence_registrations rr join households h on rr.household_id=h.id join apartments a on h.apartment_id=a.id where a.code like ?", prefix + "%");
         jdbc.update("delete r from residents r join households h on r.household_id=h.id join apartments a on h.apartment_id=a.id where a.code like ?", prefix + "%");
         jdbc.update("delete h from households h join apartments a on h.apartment_id=a.id where a.code like ?", prefix + "%");
         jdbc.update("delete from apartments where code like ?", prefix + "%");

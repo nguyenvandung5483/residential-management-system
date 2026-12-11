@@ -3,7 +3,6 @@ package com.bluemoon;
 import com.bluemoon.common.exception.BusinessException;
 import com.bluemoon.modules.donation.dto.DonationRequest;
 import com.bluemoon.modules.donation.entity.DonationCampaign;
-import com.bluemoon.modules.donation.entity.CampaignStatus;
 import com.bluemoon.modules.donation.repository.DonationCampaignRepository;
 import com.bluemoon.modules.donation.service.DonationCampaignService;
 import com.bluemoon.modules.household.entity.Household;

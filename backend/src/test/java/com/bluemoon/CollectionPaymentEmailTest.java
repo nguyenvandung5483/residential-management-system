@@ -93,7 +93,8 @@ class CollectionPaymentEmailTest {
         when(period.getName()).thenReturn("Tháng 12");
         when(period.getDueDate()).thenReturn(LocalDate.of(2026, 12, 31));
         when(jdbc.queryForList(anyString(), eq(Long.class), eq(12L)))
-                .thenReturn(List.of(), List.of(1L));
+                .thenReturn(List.of())
+                .thenReturn(List.of(1L));
         service.record(invoice, period);
         service.record(invoice, period);
         var event = ArgumentCaptor.forClass(Object.class);
@@ -137,7 +138,7 @@ class CollectionPaymentEmailTest {
     }
 
     private EmailNotificationService mailService(JavaMailSender sender, NotificationLogRepository logs) {
-        var service = new EmailNotificationService(sender, logs, mock(VietQrService.class));
+        var service = new EmailNotificationService(sender, logs);
         ReflectionTestUtils.setField(service, "mailEnabled", true);
         ReflectionTestUtils.setField(service, "fromEmail", "admin@example.com");
         ReflectionTestUtils.setField(service, "fromName", "BlueMoon");

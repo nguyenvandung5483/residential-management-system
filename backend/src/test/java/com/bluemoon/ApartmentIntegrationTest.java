@@ -60,6 +60,8 @@ class ApartmentIntegrationTest {
                 prefix.length(), prefix);
         jdbc.update("delete q from residence_requests q join households h on q.household_id = h.id join apartments a on h.apartment_id = a.id where left(a.code, ?) = ?",
                 prefix.length(), prefix);
+        jdbc.update("delete rr from residence_registrations rr join households h on rr.household_id = h.id join apartments a on h.apartment_id = a.id where left(a.code, ?) = ?",
+                prefix.length(), prefix);
         jdbc.update("delete r from residents r join households h on r.household_id = h.id join apartments a on h.apartment_id = a.id where left(a.code, ?) = ?",
                 prefix.length(), prefix);
         jdbc.update("delete h from households h join apartments a on h.apartment_id = a.id where left(a.code, ?) = ?",

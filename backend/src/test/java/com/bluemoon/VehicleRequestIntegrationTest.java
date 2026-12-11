@@ -1,14 +1,9 @@
 package com.bluemoon;
 
 import com.bluemoon.modules.vehicle.service.VehicleService;
-import com.bluemoon.modules.vehicle.dto.VehicleRequest;
-import com.bluemoon.modules.vehicle.entity.VehicleType;
 import com.bluemoon.modules.user.repository.UserRepository;
-import com.bluemoon.security.SessionUser;
-import com.bluemoon.common.exception.BusinessException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
-import java.time.LocalDate;
 import java.util.Map;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -126,7 +121,7 @@ class VehicleRequestIntegrationTest {
     }
     @Test void rejectsWithoutMutatingOfficialDataAndCancellationIsPendingAndOwnerOnly() throws Exception {
         long id=submitRegistration();
-        write(admin,put("/api/residence-requests/"+id+"/review"),Map.of("approved",true,"note"," ")).andExpect(status().isBadRequest());
+        write(admin,put("/api/residence-requests/"+id+"/review"),Map.of("approved",false,"note"," ")).andExpect(status().isBadRequest());
         write(admin,put("/api/residence-requests/"+id+"/review"),Map.of("approved",false,"note","Thiếu điều kiện đăng ký")).andExpect(status().isOk());
         assertThat(jdbc.queryForObject("select count(*) from vehicles",Integer.class)).isZero();
         mvc.perform(get("/api/my-vehicles/notifications").session(resident)).andExpect(jsonPath("$[0].status").value("REJECTED"));

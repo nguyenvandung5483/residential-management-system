@@ -34,6 +34,7 @@ import java.util.UUID;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -76,9 +77,12 @@ class UtilityBillingIntegrationTest {
 
     String aptOccupiedCode;
     String aptVacantCode;
+    String residentUsername;
     Long householdId;
     Long serviceFeeId;
     Long managementFeeId;
+    boolean createdServiceFee;
+    boolean createdManagementFee;
 
     @BeforeEach
     void setup() throws Exception {
@@ -97,19 +101,51 @@ class UtilityBillingIntegrationTest {
         vacant.update(aptVacantCode, 1, new BigDecimal("70.00"));
         apartments.saveAndFlush(vacant);
 
-        String residentUser = "util_res_" + tag.toLowerCase();
+        residentUsername = "util_res_" + tag.toLowerCase();
         String cccd = String.valueOf(100000000000L + (Math.abs(tag.hashCode()) % 899999999999L)).substring(0, 12);
         var hh = households.create(adminActor, new CreateHouseholdRequest(
                 occupied.getId(),
                 LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).minusMonths(4),
                 null,
                 new CreateHouseholdRequest.RepresentativeInput("Nguyen Van Dien", LocalDate.of(1990, 5, 10), Gender.MALE, "0901234567", cccd, null),
-                new CreateHouseholdRequest.AccountInput(residentUser, "Resident-Test-Only-2026", residentUser + "@example.test")));
+                new CreateHouseholdRequest.AccountInput(residentUsername, "Resident-Test-Only-2026", residentUsername + "@example.test")));
         householdId = Long.parseLong(hh.id());
-        residentSession = login(residentUser, "Resident-Test-Only-2026");
+        residentSession = login(residentUsername, "Resident-Test-Only-2026");
 
-        serviceFeeId = ensureAreaFee("SERVICE", "Phí dịch vụ " + tag);
-        managementFeeId = ensureAreaFee("MANAGEMENT", "Phí quản lý " + tag);
+        var existingService = jdbc.queryForList("SELECT id FROM fee_types WHERE code = 'SERVICE'", Long.class);
+        createdServiceFee = existingService.isEmpty();
+        serviceFeeId = createdServiceFee ? ensureAreaFee("SERVICE", "Phí dịch vụ " + tag) : existingService.get(0);
+
+        var existingMgmt = jdbc.queryForList("SELECT id FROM fee_types WHERE code = 'MANAGEMENT'", Long.class);
+        createdManagementFee = existingMgmt.isEmpty();
+        managementFeeId = createdManagementFee ? ensureAreaFee("MANAGEMENT", "Phí quản lý " + tag) : existingMgmt.get(0);
+    }
+
+    @AfterEach
+    void cleanup() {
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {
+            return;
+        }
+        if (aptOccupiedCode != null && aptVacantCode != null) {
+            jdbc.update("DELETE umr FROM utility_meter_readings umr JOIN apartments a ON a.id = umr.apartment_id WHERE a.code IN (?, ?)", aptOccupiedCode, aptVacantCode);
+            jdbc.update("DELETE ii FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id JOIN apartments a ON a.id = i.apartment_id WHERE a.code IN (?, ?)", aptOccupiedCode, aptVacantCode);
+            jdbc.update("DELETE i FROM invoices i JOIN apartments a ON a.id = i.apartment_id WHERE a.code IN (?, ?)", aptOccupiedCode, aptVacantCode);
+            jdbc.update("DELETE rr FROM residence_registrations rr JOIN households h ON rr.household_id = h.id JOIN apartments a ON a.id = h.apartment_id WHERE a.code IN (?, ?)", aptOccupiedCode, aptVacantCode);
+            jdbc.update("DELETE e FROM residence_events e JOIN households h ON e.household_id = h.id JOIN apartments a ON a.id = h.apartment_id WHERE a.code IN (?, ?)", aptOccupiedCode, aptVacantCode);
+            jdbc.update("DELETE e FROM residence_events e JOIN apartments a ON a.id = e.apartment_id WHERE a.code IN (?, ?)", aptOccupiedCode, aptVacantCode);
+            jdbc.update("DELETE r FROM residents r JOIN households h ON r.household_id = h.id JOIN apartments a ON a.id = h.apartment_id WHERE a.code IN (?, ?)", aptOccupiedCode, aptVacantCode);
+            jdbc.update("DELETE h FROM households h JOIN apartments a ON a.id = h.apartment_id WHERE a.code IN (?, ?)", aptOccupiedCode, aptVacantCode);
+            jdbc.update("DELETE FROM apartments WHERE code IN (?, ?)", aptOccupiedCode, aptVacantCode);
+        }
+        if (residentUsername != null) {
+            jdbc.update("DELETE FROM users WHERE username = ?", residentUsername);
+        }
+        if (createdServiceFee && serviceFeeId != null) {
+            jdbc.update("DELETE FROM fee_types WHERE id = ?", serviceFeeId);
+        }
+        if (createdManagementFee && managementFeeId != null) {
+            jdbc.update("DELETE FROM fee_types WHERE id = ?", managementFeeId);
+        }
     }
 
     private Long ensureAreaFee(String code, String name) {

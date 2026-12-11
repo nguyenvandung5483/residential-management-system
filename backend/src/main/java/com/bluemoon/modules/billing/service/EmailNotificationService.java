@@ -29,7 +29,6 @@ public class EmailNotificationService {
 
     private final JavaMailSender mailSender;
     private final NotificationLogRepository logRepository;
-    private final VietQrService vietQrService;
 
     @Value("${bluemoon.mail.enabled:false}")
     private boolean mailEnabled;
@@ -46,11 +45,9 @@ public class EmailNotificationService {
     private String frontendUrl;
 
     public EmailNotificationService(JavaMailSender mailSender,
-                                    NotificationLogRepository logRepository,
-                                    VietQrService vietQrService) {
+                                    NotificationLogRepository logRepository) {
         this.mailSender = mailSender;
         this.logRepository = logRepository;
-        this.vietQrService = vietQrService;
     }
 
     /** Send only after the start transaction commits; failed/rolled-back starts send no email. */

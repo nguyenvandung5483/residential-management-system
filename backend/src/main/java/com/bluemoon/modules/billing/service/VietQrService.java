@@ -34,7 +34,6 @@ public class VietQrService {
         String bankId = config("bankId", this.bankId);
         String accountNo = config("accountNo", this.accountNo);
         String accountName = config("accountName", this.accountName);
-        String template = config("template", this.template);
         BigDecimal remaining = invoice.getTotalAmount().subtract(invoice.getPaidAmount());
         if (remaining.compareTo(BigDecimal.ZERO) < 0) {
             remaining = BigDecimal.ZERO;
@@ -70,7 +69,6 @@ public class VietQrService {
         String bankId = config("bankId", this.bankId);
         String accountNo = config("accountNo", this.accountNo);
         String accountName = config("accountName", this.accountName);
-        String template = config("template", this.template);
         BigDecimal remaining = invoice.totalAmount().subtract(invoice.paidAmount()).max(BigDecimal.ZERO);
         return new PaymentQrResponse(invoice.id(), invoice.paymentCode(), remaining, invoice.status(),
                 bankId, accountNo, accountName, buildQrImageUrl(remaining.longValueExact(), invoice.paymentCode()));
