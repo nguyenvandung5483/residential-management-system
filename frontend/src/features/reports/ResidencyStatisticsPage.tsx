@@ -1,3 +1,4 @@
+import { ActionButton } from '../../components/ui/ActionButton'
 import { useAuth } from '../auth/hooks/AuthProvider'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -109,7 +110,7 @@ export function ResidencyStatisticsPage() {
           <Select label="Loại biến động" fieldClassName="residency-events-type" value={eventType} onChange={event => { setEventType(event.target.value); setPage(0) }}>
             <option value="">Loại biến động</option>{Object.entries(EVENT_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Select>
-          <Button type="button" variant="secondary" onClick={resetFilters}><AppIcon name="clearFilters" />Đặt lại</Button>
+          <ActionButton action="clearFilters" type="button" variant="secondary" onClick={resetFilters}>Đặt lại</ActionButton>
         </FilterBar>
       <StatCardGroup label="Chỉ số cư trú hiện tại" className="residency-statistics-cards statistics-summary">
         <StatCard label="Căn hộ có người ở" value={data.apartments.occupied.toLocaleString('vi-VN')} icon={<AppIcon name="building" />} onClick={() => navigate('/apartments')} />

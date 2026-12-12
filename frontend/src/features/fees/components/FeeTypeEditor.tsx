@@ -5,13 +5,16 @@ import { Modal } from '../../../components/ui/Modal'
 import { Input } from '../../../components/ui/Input'
 import { Button } from '../../../components/ui/Button'
 import { SelectControl } from '../../../components/ui/SelectControl'
-import { FEE_CODES, FEE_LABELS } from '../types'
+import { FEE_CODES, FEE_LABELS, feeUnit } from '../types'
+import { formatRate, parseVietnamesePrice } from '../pricing'
 import type { FeeType } from '../types'
 
 export function FeeTypeEditor({ fee, onClose, onSaved }: { fee: FeeType | null; onClose: () => void; onSaved: (fee: FeeType) => void }) {
   const [code, setCode] = useState<string>(fee?.code || '')
   const [name, setName] = useState(fee?.name || '')
   const [description, setDescription] = useState(fee?.description || '')
+  const [defaultPrice, setDefaultPrice] = useState(fee?.defaultUnitPrice ? formatRate(fee.defaultUnitPrice) : '')
+  const canEditPrice = !!fee && fee.calculationMethod !== 'BY_METER'
   const [fields, setFields] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -26,12 +29,13 @@ export function FeeTypeEditor({ fee, onClose, onSaved }: { fee: FeeType | null; 
     if (!fee && !FEE_CODES.some(value => value === code)) next.code = 'Vui lòng chọn loại khoản phí được hỗ trợ.'
     if (!name.trim() || name.trim().length > 120) next.name = 'Tên khoản phí cần từ 1 đến 120 ký tự.'
     if (description.trim().length > 500) next.description = 'Mô tả tối đa 500 ký tự.'
+    if (canEditPrice && defaultPrice.trim() && !parseVietnamesePrice(defaultPrice)) next.defaultUnitPrice = 'Đơn giá phải dương, tối đa 13 chữ số nguyên và 2 số lẻ.'
     setFields(next); setError('')
     if (Object.keys(next).length) { document.getElementById('fee-' + Object.keys(next)[0])?.focus(); return }
     pending.current = true; setBusy(true)
     try {
       const token = await api<{ headerName: string; token: string }>('/auth/csrf')
-      const body = { name: name.trim(), description: description.trim() || null }
+      const body = { name: name.trim(), description: description.trim() || null, ...(canEditPrice ? { defaultUnitPrice: defaultPrice.trim() ? parseVietnamesePrice(defaultPrice) : null } : {}) }
       const result = await api<FeeType>(fee ? `/fee-types/${fee.id}` : '/fee-types', {
         method: fee ? 'PUT' : 'POST', headers: { [token.headerName]: token.token },
         body: JSON.stringify(fee ? body : { code, ...body }),
@@ -59,6 +63,12 @@ export function FeeTypeEditor({ fee, onClose, onSaved }: { fee: FeeType | null; 
           </div>}
         <Input id="fee-name" ref={firstInput} label="Tên khoản phí" value={name} required maxLength={120} disabled={busy} error={fields.name}
           onChange={event => { setName(event.target.value); clear('name') }} />
+        {canEditPrice && <Input id="fee-defaultUnitPrice" label="Đơn giá mặc định" inputMode="decimal" autoComplete="off" maxLength={32} disabled={busy}
+          value={defaultPrice} error={fields.defaultUnitPrice} endAdornment={<span className="ui-input-adornment">{feeUnit(fee)}</span>}
+          hint="Áp dụng cho đợt thu tạo mới. Để trống nếu chưa có giá mặc định. Ví dụ: 5.000 hoặc 5.000,50."
+          onChange={event => { setDefaultPrice(event.target.value); clear('defaultUnitPrice') }}
+          onBlur={() => { const price = parseVietnamesePrice(defaultPrice); if (price) setDefaultPrice(formatRate(price)) }} />}
+        {fee?.calculationMethod === 'BY_METER' && <p className="ui-hint">Đơn giá Điện–Nước được thiết lập tại mục Biểu giá điện & nước theo từng bậc.</p>}
         <div className="ui-field"><label htmlFor="fee-description">Mô tả</label><textarea id="fee-description" className="ui-input" rows={4} maxLength={500} value={description} disabled={busy}
           aria-invalid={!!fields.description} aria-describedby={fields.description ? 'fee-description-error' : undefined}
           onChange={event => { setDescription(event.target.value); clear('description') }} />

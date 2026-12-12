@@ -47,6 +47,10 @@ public class FeePeriodPricingService {
         }
         for (var price : prices) {
             entities.refresh(price, LockModeType.PESSIMISTIC_WRITE);
+            if (price.getUnitPrice() == null || price.getUnitPrice().signum() <= 0) {
+                throw FeePeriodRules.error(HttpStatus.UNPROCESSABLE_ENTITY, "FEE_PERIOD_PRICE_MISSING",
+                        "Chưa nhập đơn giá cho khoản phí: " + price.getFeeName() + ". Vui lòng nhập giá hoặc xóa khoản phí trước khi bắt đầu thu.");
+            }
             var fee = fees.findLockedById(price.getFeeType().getId()).orElseThrow();
             entities.refresh(fee, LockModeType.PESSIMISTIC_WRITE);
         }

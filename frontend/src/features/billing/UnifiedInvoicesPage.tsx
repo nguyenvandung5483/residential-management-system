@@ -1,3 +1,4 @@
+import { ActionButton } from '../../components/ui/ActionButton'
 import { unitLabel } from '../fees/types'
 import { householdReturnTo } from '../households/householdNavigation'
 import { useAuth } from '../auth/hooks/AuthProvider'
@@ -69,7 +70,7 @@ export function UnifiedInvoicesPage() {
     })
   }
   return <ListPageLayout>
-    <PageHeader title="Hóa đơn" description="Tra cứu hóa đơn theo đợt thu, xem chi tiết và theo dõi thanh toán chuyển khoản." actions={<><Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>Làm mới</Button></>} />
+    <PageHeader title="Hóa đơn" description="Tra cứu hóa đơn theo đợt thu, xem chi tiết và theo dõi thanh toán chuyển khoản." actions={<><ActionButton action="refresh" variant="secondary" onClick={() => setAttempt(n => n + 1)}>Làm mới</ActionButton></>} />
     <p className="ui-hint">Hóa đơn được phát hành khi bắt đầu đợt thu phí. Mở chi tiết để xem khoản phí, thanh toán QR hoặc gửi email nhắc thanh toán.</p>
     <DataTableCard
       title="Danh sách hóa đơn" count={!loading && !error ? data?.totalElements : undefined} countLabel="hóa đơn" toolbar={
@@ -79,7 +80,7 @@ export function UnifiedInvoicesPage() {
         <div className="ui-field"><label htmlFor="billing-status">Thanh toán</label><SelectControl id="billing-status" value={status} onChange={event => filter({ status: event.target.value })}>
           <option value="">Tất cả trạng thái</option><option value="UNPAID">Chưa thanh toán</option><option value="PAID">Đã thanh toán</option><option value="OVERDUE">Quá hạn</option>
         </SelectControl></div>
-        <div className="ui-filter-actions"><Button type="submit">Tìm kiếm</Button><Button variant="secondary" onClick={() => setParams({})}>Xóa bộ lọc</Button><ExportExcelButton onExport={exportExcel} /></div>
+        <div className="ui-filter-actions"><ActionButton action="search" type="submit">Tìm kiếm</ActionButton><ActionButton action="clearFilters" variant="secondary" onClick={() => setParams({})}>Xóa bộ lọc</ActionButton><ExportExcelButton onExport={exportExcel} /></div>
       </FilterBar>}>
       <Table caption="Danh sách hóa đơn" rows={data?.items || []} rowKey={invoice => invoice.id} loading={loading} error={error} onRetry={() => setAttempt(n => n + 1)} columns={[
         { key: 'code', title: 'Mã hóa đơn / chuyển khoản', render: invoice => <Link to={`/invoices/${invoice.id}?${params}`}>{invoice.paymentCode}</Link> },
@@ -89,7 +90,7 @@ export function UnifiedInvoicesPage() {
         { key: 'amount', title: 'Tổng tiền', align: 'right', render: invoice => formatMoney(invoice.totalAmount) },
         { key: 'due', title: 'Hạn thanh toán', render: invoice => formatDate(invoice.dueDate) },
         { key: 'status', title: 'Trạng thái', render: invoice => statusLabel(invoice.status) },
-        { key: 'actions', title: 'Thao tác', render: invoice => <div className="ui-filter-actions"><Link className="ui-button ui-button--secondary" to={`/invoices/${invoice.id}?${params}`}>Chi tiết</Link>{invoice.status !== 'PAID' && <Button onClick={() => setQr(invoice)}>Mã QR</Button>}</div> },
+        { key: 'actions', title: 'Thao tác', render: invoice => <div className="ui-filter-actions"><Link className="ui-button ui-button--secondary" to={`/invoices/${invoice.id}?${params}`}>Chi tiết</Link>{invoice.status !== 'PAID' && <ActionButton action="qr" onClick={() => setQr(invoice)}>Mã QR</ActionButton>}</div> },
       ]} />
       {!loading && !error && !!data?.totalElements && <Pagination page={page + 1} pageSize={20} total={data.totalElements} onPageChange={next => setParams(current => { const value = new URLSearchParams(current); value.set('page', String(next - 1)); return value })} />}
     </DataTableCard>
@@ -147,7 +148,7 @@ export function UnifiedInvoiceDetailPage() {
         { key: 'amount', title: 'Thành tiền', align: 'right', render: item => formatMoney(item.amount) },
       ]} /><div className="invoice-total"><span>Tổng tiền</span><strong>{formatMoney(invoice.totalAmount)}</strong></div>
         <p>Đã thanh toán: {formatMoney(invoice.paidAmount)}</p>
-        {invoice.status !== 'PAID' && <div className="ui-filter-actions"><Button onClick={() => setQr(true)}>Thanh toán bằng mã QR</Button><Button variant="secondary" disabled={busy || !invoice.recipientEmail} onClick={() => void remind()}>Gửi email nhắc thanh toán</Button><Button variant="secondary" onClick={() => setCash(true)}>Thu tiền mặt</Button></div>}
+        {invoice.status !== 'PAID' && <div className="ui-filter-actions"><ActionButton action="qr" onClick={() => setQr(true)}>Thanh toán bằng mã QR</ActionButton><ActionButton action="notify" variant="secondary" disabled={busy || !invoice.recipientEmail} onClick={() => void remind()}>Gửi email nhắc thanh toán</ActionButton><ActionButton action="cash" variant="secondary" onClick={() => setCash(true)}>Thu tiền mặt</ActionButton></div>}
         <p className="ui-hint">Thanh toán chuyển khoản được cập nhật khi hệ thống xác nhận giao dịch. Thu tiền mặt chỉ dùng khi đã nhận tiền trực tiếp.</p>
       </DataTableCard>
       <DataTableCard title="Lịch sử email gần đây"><Table caption="Lịch sử email của hóa đơn" rows={logs} rowKey={log => log.id} columns={[

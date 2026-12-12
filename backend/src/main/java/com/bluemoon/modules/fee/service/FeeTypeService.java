@@ -57,7 +57,13 @@ public class FeeTypeService {
         writes.authorizeManagement(actor, "Chỉ quản trị viên hoặc nhân viên được quản lý danh mục phí");
         var fee = fees.findLockedById(id).orElseThrow(FeeTypeService::notFound);
         if (fees.existsByNameAndIdNot(body.name(), id)) throw duplicate("name");
+        if (body.defaultUnitPrice() != null) {
+            if (fee.getCalculationMethod() == com.bluemoon.modules.fee.entity.CalculationMethod.BY_METER)
+                throw QueryUtils.invalid("defaultUnitPrice", "Điện–Nước dùng biểu giá bậc thang, vui lòng chỉnh tại Biểu giá điện & nước");
+            FeePeriodRules.validatePrice(body.defaultUnitPrice());
+        }
         fee.update(body.name(), body.description());
+        fee.updateDefaultUnitPrice(body.defaultUnitPrice());
         return FeeTypeResponse.from(fees.saveAndFlush(fee));
     }
 
@@ -65,6 +71,8 @@ public class FeeTypeService {
     public FeeTypeResponse changeStatus(SessionUser actor, Long id, boolean active) {
         writes.authorizeManagement(actor, "Chỉ quản trị viên hoặc nhân viên được quản lý danh mục phí");
         var fee = fees.findLockedById(id).orElseThrow(FeeTypeService::notFound);
+        if (active && "INTERNET".equals(fee.getCode()))
+            throw QueryUtils.invalid("active", "Phí Internet / Wifi đã được bỏ khỏi danh mục");
         fee.changeStatus(active);
         return FeeTypeResponse.from(fees.saveAndFlush(fee));
     }

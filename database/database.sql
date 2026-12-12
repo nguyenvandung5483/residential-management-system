@@ -905,8 +905,23 @@ ALTER TABLE invoice_items
         (calculation_method_snapshot <> 'BY_METER' AND amount > 0 AND amount = ROUND(COALESCE(quantity_snapshot, area_snapshot) * unit_price_snapshot, 0))
     );
 
+
+ALTER TABLE period_fee_items MODIFY COLUMN unit_price DECIMAL(15,2) NULL;
+
+-- V41: Cho phép đặt tên khoản thu riêng trên từng đợt thu đột xuất (custom_name) và seed sẵn mã EXTRA_FEE
+
 ALTER TABLE period_fee_items
     ADD COLUMN custom_name VARCHAR(120) NULL;
 
 INSERT IGNORE INTO fee_types (code, name, description, calculation_method, default_unit_price) VALUES
     ('EXTRA_FEE', 'Khoản thu đột xuất', 'Khoản thu phát sinh đột xuất theo từng đợt riêng (VNĐ/hộ).', 'BY_HOUSEHOLD', NULL);
+
+-- Retain historical references while removing Internet/Wifi from new collections.
+UPDATE fee_types SET active = FALSE WHERE code = 'INTERNET';
+
+ALTER TABLE period_fee_items MODIFY COLUMN custom_name VARCHAR(150) NULL;
+
+INSERT IGNORE INTO fee_types (code, name, description, calculation_method, default_unit_price)
+VALUES ('EXTRA_FEE', 'Phí khác', 'Khoản thu có tên riêng theo từng đợt thu.', 'BY_HOUSEHOLD', NULL);
+
+UPDATE fee_types SET name = 'Phí khác' WHERE code = 'EXTRA_FEE';

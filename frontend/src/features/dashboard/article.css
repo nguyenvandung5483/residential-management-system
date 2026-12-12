@@ -20,7 +20,7 @@
 .article-toolbar button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; min-height: 32px; border: 0; border-radius: 5px; padding: 6px; background: transparent; color: #334155; cursor: pointer; }
 .article-toolbar button:hover { color: #1d4ed8; background: #e8efff; }
 .article-toolbar button:focus-visible { outline: 2px solid #2563eb; }
-.article-toolbar select { width: 130px; padding: 5px 8px; margin-right: 5px; font-size: 12px; }
+.article-toolbar .ui-dropdown-trigger { width: 130px; padding: 5px 8px; margin-right: 5px; font-size: 12px; }
 .article-editor { min-height: 380px; padding: 24px; outline: none; overflow-wrap: anywhere; background: #fff; }
 .article-editor:empty::before { content: attr(data-placeholder); color: #94a3b8; pointer-events: none; }
 .article-editor-status { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid #edf1f6; padding: 10px 14px; font-size: 11px; color: #64748b; }

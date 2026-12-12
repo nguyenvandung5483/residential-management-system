@@ -1,3 +1,4 @@
+import { SelectControl } from '../../components/ui/SelectControl'
 import { useEffect, useRef, useState } from 'react'
 import { Bold, Italic, Underline, List, ListOrdered, Quote, Link as LinkIcon, ImagePlus, Undo2, Redo2, AlignLeft, AlignCenter, AlignJustify, Eye, Send, FileText, X } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
@@ -110,7 +111,7 @@ export function ArticleComposer({ author, onPublish }: { author: string; onPubli
           <div className="article-field"><span id="article-editor-label">Nội dung bài viết <span aria-hidden="true">*</span></span>
             <div className="article-editor-frame">
               <div className="article-toolbar" role="toolbar" aria-label="Định dạng bài viết">
-                <select aria-label="Kiểu đoạn văn" defaultValue="p" onMouseDown={rememberSelection} onChange={event => command('formatBlock', event.target.value)}><option value="p">Đoạn văn</option><option value="h2">Đề mục lớn</option><option value="h3">Đề mục nhỏ</option></select>
+                <SelectControl aria-label="Kiểu đoạn văn" defaultValue="p" onMouseDown={rememberSelection} onChange={event => command('formatBlock', event.target.value)}><option value="p">Đoạn văn</option><option value="h2">Đề mục lớn</option><option value="h3">Đề mục nhỏ</option></SelectControl>
                 {([['bold', 'In đậm', Bold], ['italic', 'In nghiêng', Italic], ['underline', 'Gạch chân', Underline], ['insertUnorderedList', 'Danh sách dấu đầu dòng', List], ['insertOrderedList', 'Danh sách đánh số', ListOrdered], ['justifyLeft', 'Căn trái', AlignLeft], ['justifyCenter', 'Căn giữa', AlignCenter], ['justifyFull', 'Căn đều', AlignJustify]] as const).map(([name, label, Icon]) => <button key={name} type="button" title={label} aria-label={label} onMouseDown={event => event.preventDefault()} onClick={() => command(name)}><Icon size={17} /></button>)}
                 <button type="button" title="Trích dẫn" aria-label="Trích dẫn" onMouseDown={event => event.preventDefault()} onClick={() => command('formatBlock', 'blockquote')}><Quote size={17} /></button>
                 <button type="button" title="Chèn liên kết" aria-label="Chèn liên kết" onMouseDown={event => event.preventDefault()} onClick={() => { rememberSelection(); setLink(''); setLinkError(''); setLinkOpen(true) }}><LinkIcon size={17} /></button>
@@ -129,7 +130,7 @@ export function ArticleComposer({ author, onPublish }: { author: string; onPubli
         </div>
         <aside className="article-settings" aria-label="Thông tin bài viết">
           <h3>Thông tin bài viết</h3>
-          <label className="article-field" htmlFor="article-category"><span>Chuyên mục</span><select id="article-category" value={draft.category} onChange={event => field('category', event.target.value as Draft['category'])}>{categories.map(category => <option key={category}>{category}</option>)}</select></label>
+          <label className="article-field" htmlFor="article-category"><span>Chuyên mục</span><SelectControl id="article-category" value={draft.category} onChange={event => field('category', event.target.value as Draft['category'])}>{categories.map(category => <option key={category}>{category}</option>)}</SelectControl></label>
           <label className="article-field" htmlFor="article-date"><span>Ngày đăng</span><input id="article-date" type="date" required value={draft.date} onChange={event => field('date', event.target.value)} /></label>
           <label className="article-field" htmlFor="article-author"><span>Tác giả</span><input id="article-author" maxLength={120} value={draft.author} onChange={event => field('author', event.target.value)} /></label>
           <div className="article-field"><span>Ảnh bìa</span>{draft.imageUrl ? <div className="article-cover-edit"><img src={draft.imageUrl} alt="Ảnh bìa bài viết" /><button type="button" aria-label="Xóa ảnh bìa" onClick={() => field('imageUrl', '')}><X size={16} /></button></div> : <button type="button" className="article-cover-upload" disabled={uploading} onClick={() => coverInput.current?.click()}><ImagePlus size={26} /><strong>Thêm ảnh bìa</strong><span>JPG, PNG, WebP, GIF · tối đa 2 MB</span></button>}

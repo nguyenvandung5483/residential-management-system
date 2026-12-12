@@ -4,7 +4,8 @@ import { DropdownSelect } from './DropdownSelect'
 import type { DropdownOption } from './DropdownSelect'
 
 type ValueEvent = { target: { value: string }; currentTarget: { value: string } }
-type Props = Omit<ComponentProps<'select'>, 'onChange' | 'ref' | 'value' | 'defaultValue' | 'multiple' | 'size'> & {
+type Props = Omit<ComponentProps<'select'>, 'onChange' | 'ref' | 'value' | 'defaultValue' | 'multiple' | 'size' | 'onMouseDown'> & {
+  onMouseDown?: ComponentProps<'button'>['onMouseDown'];
   value?: string | number; defaultValue?: string | number; onChange?: (event: ValueEvent) => void; ref?: Ref<HTMLButtonElement>
 }
 
@@ -21,7 +22,7 @@ function optionsFrom(children: ReactNode): DropdownOption[] {
 }
 
 // Keeps existing select value handlers and option markup; renders the shared dropdown.
-export function SelectControl({ id, value, defaultValue, onChange, ref, children, disabled, required, name, className,
+export function SelectControl({ id, value, defaultValue, onChange, ref, children, disabled, required, name, className, style, onMouseDown,
   'aria-label': ariaLabel, 'aria-invalid': invalid, 'aria-describedby': describedBy }: Props) {
   const options = optionsFrom(children)
   const button = useRef<HTMLButtonElement>(null)
@@ -31,7 +32,7 @@ export function SelectControl({ id, value, defaultValue, onChange, ref, children
   const selectedValue = String(value ?? localValue)
   return <>
     <DropdownSelect id={id} value={selectedValue} options={options} disabled={disabled} required={required} name={required ? undefined : name}
-      className={className?.split(/\s+/).filter(token => token !== 'ui-input').join(' ')}
+      className={className?.split(/\s+/).filter(token => token !== 'ui-input').join(' ')} style={style} onMouseDown={onMouseDown}
       triggerRef={node => { button.current = node; if (typeof ref === 'function') ref(node); else if (ref) ref.current = node }}
       aria-label={ariaLabel} aria-invalid={requiredError || invalid} aria-describedby={[describedBy, requiredError && errorId].filter(Boolean).join(' ') || undefined}
       onValueChange={next => { setRequiredError(false); setLocalValue(next); onChange?.({ target: { value: next }, currentTarget: { value: next } }) }} />

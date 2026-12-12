@@ -1,4 +1,4 @@
--- V40: Cho phép đặt tên khoản thu riêng trên từng đợt thu đột xuất (custom_name) và seed sẵn mã EXTRA_FEE
+-- V41: Cho phép đặt tên khoản thu riêng trên từng đợt thu đột xuất (custom_name) và seed sẵn mã EXTRA_FEE
 
 ALTER TABLE period_fee_items
     ADD COLUMN custom_name VARCHAR(120) NULL;

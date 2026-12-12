@@ -8,6 +8,6 @@ public record PeriodFeeItemResponse(String id, String feeTypeId, String feeCode,
     public static PeriodFeeItemResponse from(PeriodFeeItem item) {
         var fee = item.getFeeType();
         return new PeriodFeeItemResponse(item.getId().toString(), fee.getId().toString(), fee.getCode(), item.getEffectiveFeeName(),
-                fee.isActive(), item.getUnit(), item.getUnitPrice().toPlainString(), item.getCreatedAt(), fee.getCalculationMethod(), item.getCustomName());
+                fee.isActive(), item.getUnit(), item.getUnitPrice() == null ? null : item.getUnitPrice().toPlainString(), item.getCreatedAt(), fee.getCalculationMethod(), item.getCustomName());
     }
 }

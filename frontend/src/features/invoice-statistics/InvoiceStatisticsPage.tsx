@@ -1,9 +1,8 @@
+import { ActionButton } from '../../components/ui/ActionButton'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../lib/api'
-import { AppIcon } from '../../components/ui/AppIcon'
 import { ListPageLayout } from '../../components/ui/ListPageLayout'
-import { Button } from '../../components/ui/Button'
 import { PageState } from '../../components/ui/PageState'
 import { Select } from '../../components/ui/Select'
 import { summarizePeriods } from './overview'
@@ -68,11 +67,11 @@ export function InvoiceStatisticsPage() {
       <Select label="Năm" value={year} onChange={event => changeFilter('year', event.target.value)}>{years.map(value => <option key={value} value={value}>{value}</option>)}</Select>
       <Select label="Tháng" value={month} onChange={event => changeFilter('month', event.target.value)}>{Array.from({ length: 12 }, (_, index) => <option key={index + 1} value={index + 1}>Tháng {index + 1}</option>)}</Select>
       <Select label="Đợt thu" value={periodId} onChange={event => changeFilter('feePeriodId', event.target.value)}><option value="">Tất cả đợt thu trong tháng</option>{periods.map(period => <option key={period.feePeriodId} value={period.feePeriodId}>{period.name}</option>)}</Select>
-      <Button type="button" variant="secondary" onClick={() => {
+      <ActionButton action="clearFilters" type="button" variant="secondary" onClick={() => {
         const next = new URLSearchParams(params)
         next.delete('year'); next.delete('month'); next.delete('feePeriodId')
         setParams(next)
-      }}><AppIcon name="clearFilters" />Đặt lại</Button>
+      }}>Đặt lại</ActionButton>
     </section>
     {loading ? <PageState kind="loading" title="Đang tải thống kê…" /> : error ? <PageState kind="error" title="Không tải được thống kê" description={error} onRetry={() => setAttempt(n => n + 1)} /> : data && <>
       <InvoiceStatisticsCards totals={totals} onBrowse={browse} receiptCount={receiptCount} receiptsUrl={receiptsUrl} />

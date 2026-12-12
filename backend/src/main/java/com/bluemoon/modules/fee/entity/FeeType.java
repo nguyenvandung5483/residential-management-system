@@ -19,7 +19,7 @@ public class FeeType {
     @Enumerated(EnumType.STRING)
     @Column(name = "calculation_method", nullable = false, updatable = false)
     private CalculationMethod calculationMethod = CalculationMethod.BY_AREA;
-    @Column(name="default_unit_price", precision=15, scale=2, updatable=false)
+    @Column(name="default_unit_price", precision=15, scale=2)
     private java.math.BigDecimal defaultUnitPrice;
     @Column(nullable = false)
     private boolean active = true;
@@ -41,6 +41,7 @@ public class FeeType {
     }
     public void update(String name, String description) { this.name = name; this.description = description; }
     public void changeStatus(boolean active) { this.active = active; }
+    public void updateDefaultUnitPrice(java.math.BigDecimal price) { this.defaultUnitPrice = price; }
     public Long getId() { return id; }
     public String getCode() { return code; }
     public String getName() { return name; }

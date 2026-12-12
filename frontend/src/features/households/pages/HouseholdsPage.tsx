@@ -179,7 +179,7 @@ export function HouseholdsPage() {
           </SelectControl>
         </div>
         </div>
-        <div className="ui-filter-actions"><Button type="submit">Tìm kiếm</Button><ActionButton action="clearFilters" variant="secondary" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</ActionButton>
+        <div className="ui-filter-actions"><ActionButton action="search" type="submit">Tìm kiếm</ActionButton><ActionButton action="clearFilters" variant="secondary" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</ActionButton>
         {canManage && <ExportExcelButton onExport={exportExcel} />}</div>
       </FilterBar>}>
       <p className="household-table-hint ui-hint">Vuốt ngang bảng để xem đầy đủ thông tin và thao tác.</p>

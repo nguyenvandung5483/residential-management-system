@@ -170,7 +170,7 @@ export function MyRequestsPage({ vehicleOnly = false, reloadKey = 0 }: { vehicle
               title: 'Thao tác',
               render: item => (
                 <RowActions>
-                  <ActionButton action="view" variant="secondary" aria-label={`Chi tiết yêu cầu #${item.id}`} onClick={() => setDetail(item)}>
+                  <ActionButton action="view" variant="secondary" aria-label="Xem chi tiết" onClick={() => setDetail(item)}>
                     Chi tiết
                   </ActionButton>
                   {item.status === 'PENDING' && (

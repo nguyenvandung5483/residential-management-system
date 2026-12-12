@@ -1,4 +1,4 @@
-param([switch]$NoBrowser, [switch]$CheckOnly, [switch]$AllowMigrations, [switch]$Restart)
+param([switch]$NoBrowser, [switch]$CheckOnly, [switch]$AllowMigrations, [switch]$Restart, [switch]$Interactive)
 . "$PSScriptRoot/common.ps1"
 . "$PSScriptRoot/runtime.ps1"
 # One startup at a time, even when the BAT file is double-clicked repeatedly.
@@ -25,6 +25,17 @@ if ($CheckOnly) {
     return
 }
 $fingerprint = Get-BlueMoonFingerprint
+if ($database.Current -lt $database.Latest -and -not $AllowMigrations) {
+    if ($Interactive -and -not [Console]::IsInputRedirected) {
+        Write-Host "Can nang cap database V$($database.Current) len V$($database.Latest) de chay BlueMoon." -ForegroundColor Yellow
+        Write-Host 'Database se duoc sao luu vao .local/mysql/backups truoc khi nang cap.'
+        $answer = Read-Host 'Dong y sao luu va nang cap? Nhap Y de tiep tuc, Enter de huy'
+        $AllowMigrations = ([string]$answer).Trim() -match '^(?i:y|yes)$'
+    }
+    if (-not $AllowMigrations) {
+        throw 'Database upgrade is required. No changes made. To back up and apply pending migrations, run chay-bluemoon.bat -AllowMigrations.'
+    }
+}
 $state = Read-BlueMoonRuntime
 if ($null -ne $state) {
     if (-not $Restart -and $database.Current -eq $database.Latest -and $state.fingerprint -eq $fingerprint -and
@@ -41,9 +52,6 @@ foreach ($port in @(8080,5173)) {
     if (Test-LocalPort $port) { throw "Port $port is occupied by an untracked process. Startup stopped; BlueMoon will not choose another address or stop an unrelated process." }
 }
 if ($database.Current -lt $database.Latest) {
-    if (-not $AllowMigrations) {
-        throw 'Database upgrade is required. No changes made. To back up and apply pending migrations, run chay-bluemoon.bat -AllowMigrations.'
-    }
     $backupDirectory = Join-Path $ProjectRoot '.local/mysql/backups'
     New-Item -ItemType Directory -Path $backupDirectory -Force | Out-Null
     $backupPath = Join-Path $backupDirectory ($database.Schema + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '.sql')

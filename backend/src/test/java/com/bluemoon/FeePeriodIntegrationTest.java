@@ -64,6 +64,7 @@ class FeePeriodIntegrationTest {
         return session;
     }
     ResultActions write(MockHttpSession session, MockHttpServletRequestBuilder request, Map<String, ?> body) throws Exception {
+        if (body.containsKey("year") && !body.containsKey("items")) { var explicit = new HashMap<String,Object>(body); explicit.put("items", List.of()); body = explicit; }
         if(body.containsKey("year") && body.containsKey("month") && !body.containsKey("name")) { var named=new HashMap<String,Object>(body);named.put("name","Test collection "+body.get("month")+"/"+body.get("year"));body=named; }
         if(body.containsKey("year") && body.containsKey("month") && !body.containsKey("dueDate")) { var dated=new HashMap<String,Object>(body);var dates=FeePeriodTestRequests.create(((Number)body.get("year")).intValue(),((Number)body.get("month")).intValue());dated.put("dueDate",dates.dueDate().toString());dated.put("expectedEndDate",dates.expectedEndDate().toString());body=dated; }
         var result = mvc.perform(get("/api/auth/csrf").session(session)).andReturn(); var token = mapper.readTree(result.getResponse().getContentAsString());
@@ -80,6 +81,51 @@ class FeePeriodIntegrationTest {
         return write(session, post("/api/fee-periods/" + period + "/items"), Map.of("feeTypeId", fee, "unitPrice", price));
     }
     String itemUrl(String period, Long fee) { return "/api/fee-periods/" + period + "/items/" + fee; }
+
+    @Test void automaticallySelectsFeesAndRequiresPricesBeforeIssuance() {
+        var request = FeePeriodTestRequests.create(2038, 3);
+        var result = periods.create(adminActor, new CreateFeePeriodRequest(request.year(), request.month(), request.name(), request.description(), request.dueDate(), request.expectedEndDate()));
+        Long id = Long.valueOf(result.id());
+        var detail = periods.detail(adminActor, id);
+        assertThat(detail.items()).extracting(PeriodFeeItemResponse::feeTypeId)
+                .contains(serviceId.toString(), managementId.toString());
+        assertThat(detail.items().stream().filter(i -> i.feeTypeId().equals(serviceId.toString())).findFirst().orElseThrow().unitPrice()).isNull();
+        assertThatThrownBy(() -> pricing.lockForIssuance(adminActor, id)).hasMessageContaining("Chưa nhập đơn giá");
+    }
+
+    @Test void defaultPriceChangesOnlyAffectNewPeriods() {
+        fees.update(adminActor, serviceId, new UpdateFeeTypeRequest("Phí dịch vụ", null, new BigDecimal("5000.50")));
+        var first = FeePeriodTestRequests.create(2038, 4);
+        Long firstId = Long.valueOf(periods.create(adminActor, new CreateFeePeriodRequest(first.year(), first.month(), first.name(), null, first.dueDate(), first.expectedEndDate())).id());
+        fees.update(adminActor, serviceId, new UpdateFeeTypeRequest("Phí dịch vụ", null, new BigDecimal("6000.25")));
+        var second = FeePeriodTestRequests.create(2038, 5);
+        Long secondId = Long.valueOf(periods.create(adminActor, new CreateFeePeriodRequest(second.year(), second.month(), second.name(), null, second.dueDate(), second.expectedEndDate())).id());
+        assertThat(periods.item(adminActor, firstId, serviceId).unitPrice()).isEqualTo("5000.50");
+        assertThat(periods.item(adminActor, secondId, serviceId).unitPrice()).isEqualTo("6000.25");
+    }
+
+    @Test void createsPeriodWithSelectedPricesAndAllowsEditingAndRemoval() throws Exception {
+        var response = write(admin, post("/api/fee-periods"), Map.of("year", 2038, "month", 1,
+                "items", List.of(Map.of("feeTypeId", serviceId, "unitPrice", "5000.50"),
+                        Map.of("feeTypeId", managementId, "unitPrice", "7000.00"))))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.feeItemCount").value(2))
+                .andReturn().getResponse();
+        String id = mapper.readTree(response.getContentAsString()).get("id").asText();
+        mvc.perform(get(itemUrl(id, serviceId)).session(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.unitPrice").value("5000.50"));
+        write(admin, put(itemUrl(id, serviceId)), Map.of("unitPrice", "6000.25")).andExpect(status().isOk());
+        write(admin, delete(itemUrl(id, managementId)), Map.of()).andExpect(status().isNoContent());
+        mvc.perform(get("/api/fee-periods/" + id).session(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].unitPrice").value("6000.25"));
+    }
+
+    @Test void rejectsInvalidInitialPriceWithoutCreatingPeriod() throws Exception {
+        write(admin, post("/api/fee-periods"), Map.of("year", 2038, "month", 2,
+                "items", List.of(Map.of("feeTypeId", serviceId, "unitPrice", "0"))))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select count(*) from fee_periods where year=2038 and month=2", Integer.class)).isZero();
+    }
 
     @Test void createsUniqueCalendarPeriodAndPreservesCreatorAndImmutableFields() throws Exception {
         String id = create(staff, 2026, 12);

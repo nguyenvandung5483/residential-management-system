@@ -1,4 +1,4 @@
-export const FEE_CODES = ['SERVICE', 'MANAGEMENT', 'PARKING_MOTORBIKE', 'PARKING_CAR', 'ELECTRICITY', 'WATER', 'INTERNET', 'MAINTENANCE', 'EXTRA_FEE'] as const
+export const FEE_CODES = ['SERVICE', 'MANAGEMENT', 'PARKING_MOTORBIKE', 'PARKING_CAR', 'ELECTRICITY', 'WATER', 'MAINTENANCE', 'EXTRA_FEE'] as const
 export type FeeCode = typeof FEE_CODES[number]
 export const FEE_LABELS: Record<FeeCode, string> = {
   SERVICE: 'Phí dịch vụ',
@@ -7,9 +7,8 @@ export const FEE_LABELS: Record<FeeCode, string> = {
   PARKING_CAR: 'Phí gửi ô tô',
   ELECTRICITY: 'Tiền điện sinh hoạt',
   WATER: 'Tiền nước sạch sinh hoạt',
-  INTERNET: 'Phí Internet / Wifi',
   MAINTENANCE: 'Phí bảo trì chung cư',
-  EXTRA_FEE: 'Khoản thu riêng khác',
+  EXTRA_FEE: 'Phí khác',
 }
 export const FEE_UNIT = 'đ/m²/tháng'
 export function unitLabel(unit: string) {
@@ -31,12 +30,12 @@ export type FeePeriodType = 'MONTHLY_GENERAL' | 'UTILITY' | 'SPECIAL'
 export const PERIOD_TYPE_LABEL: Record<FeePeriodType, string> = {
   MONTHLY_GENERAL: 'Cố định hàng tháng',
   UTILITY: 'Điện – Nước',
-  SPECIAL: 'Thu đột xuất',
+  SPECIAL: 'Thu riêng / Đột xuất',
 }
 export const PERIOD_TYPE_OPTION_LABEL: Record<FeePeriodType, string> = {
-  MONTHLY_GENERAL: 'Đợt thu cố định hàng tháng (Quản lý, Dịch vụ, Gửi xe, Internet)',
+  MONTHLY_GENERAL: 'Đợt thu cố định hàng tháng (Quản lý, Dịch vụ, Gửi xe)',
   UTILITY: 'Đợt thu Điện – Nước bậc thang riêng',
-  SPECIAL: 'Đợt thu đột xuất (Bảo trì, Sửa chữa, Phát sinh...)',
+  SPECIAL: 'Thu riêng / Đột xuất',
 }
 export const PERIOD_TYPE_TONE: Record<FeePeriodType, 'info' | 'warning' | 'neutral'> = {
   MONTHLY_GENERAL: 'info',
@@ -67,7 +66,7 @@ export type FeePeriod = {
 }
 export type PeriodFeeItem = {
   id: string; feeTypeId: string; feeCode: string; feeName: string; feeActive: boolean
-  unit: string; unitPrice: string; createdAt: string
+  unit: string; unitPrice: string | null; createdAt: string
   calculationMethod?: 'BY_AREA' | 'BY_VEHICLE' | 'BY_METER' | 'BY_HOUSEHOLD'
   customName?: string | null
 }

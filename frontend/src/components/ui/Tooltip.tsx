@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-export function Tooltip({ label, children, disabled = false }: { label: string; children: ReactNode; disabled?: boolean }) {
+export function Tooltip({ label, children, disabled = false, onlyWhenLabelHidden = false }: { label: string; children: ReactNode; disabled?: boolean; onlyWhenLabelHidden?: boolean }) {
   const id = useId()
   const anchor = useRef<HTMLSpanElement>(null)
   const popup = useRef<HTMLSpanElement>(null)
@@ -13,6 +13,10 @@ export function Tooltip({ label, children, disabled = false }: { label: string; 
   useEffect(() => () => clearTimeout(timer.current), [])
   function show() {
     clearTimeout(timer.current)
+    if (onlyWhenLabelHidden) {
+      const visibleLabel = anchor.current?.querySelector<HTMLElement>('.ui-action-label')
+      if (visibleLabel && visibleLabel.getClientRects().length > 0) return
+    }
     timer.current = setTimeout(() => { setParent(anchor.current?.closest('dialog') || document.body); setOpen(true); setVisible(true) }, 250)
   }
   function hide() {

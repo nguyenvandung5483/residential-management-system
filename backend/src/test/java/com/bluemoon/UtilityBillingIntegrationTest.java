@@ -191,7 +191,7 @@ class UtilityBillingIntegrationTest {
                 "Kỳ test " + ym,
                 null,
                 endOfServiceMonth.plusDays(15),
-                endOfServiceMonth.plusDays(25)));
+                endOfServiceMonth.plusDays(25), com.bluemoon.modules.fee.entity.FeePeriodType.MONTHLY_GENERAL, null, List.of()));
         Long pid = Long.parseLong(created.id());
         periods.addItem(adminActor, pid, new AddPeriodFeeItemRequest(serviceFeeId, new BigDecimal("5000.00")));
         periods.addItem(adminActor, pid, new AddPeriodFeeItemRequest(managementFeeId, new BigDecimal("7000.00")));
@@ -459,7 +459,7 @@ class UtilityBillingIntegrationTest {
         LocalDate endOfMonth = ym.atEndOfMonth();
         var monthly = periods.create(adminActor, new CreateFeePeriodRequest(
                 ym.getYear(), ym.getMonthValue(), "Thu phí chung cư " + ym, null,
-                endOfMonth.plusDays(15), endOfMonth.plusDays(25)));
+                endOfMonth.plusDays(15), endOfMonth.plusDays(25), com.bluemoon.modules.fee.entity.FeePeriodType.MONTHLY_GENERAL, null, List.of()));
         Long monthlyPid = Long.parseLong(monthly.id());
         periods.addItem(adminActor, monthlyPid, new AddPeriodFeeItemRequest(serviceFeeId, new BigDecimal("5000.00")));
         periods.addItem(adminActor, monthlyPid, new AddPeriodFeeItemRequest(managementFeeId, new BigDecimal("7000.00")));
@@ -519,8 +519,8 @@ class UtilityBillingIntegrationTest {
         var startUtil = collection.start(adminActor, utilityPid);
         assertThat(startUtil.invoiceCount()).isEqualTo(1);
 
-        // 3. Create separate SPECIAL period in the exact same (year, month) for Wifi (BY_HOUSEHOLD)
-        Long internetFeeId = jdbc.queryForObject("SELECT id FROM fee_types WHERE code = 'INTERNET'", Long.class);
+        // 3. Create a separate SPECIAL period in the same month for a household fee.
+        Long extraFeeId = jdbc.queryForObject("SELECT id FROM fee_types WHERE code = 'EXTRA_FEE'", Long.class);
         var cSpec = csrf(adminSession);
         String specJson = mvc.perform(post("/api/fee-periods")
                         .session(adminSession)
@@ -529,7 +529,7 @@ class UtilityBillingIntegrationTest {
                         .content(mapper.writeValueAsString(Map.of(
                                 "year", ym.getYear(),
                                 "month", ym.getMonthValue(),
-                                "name", "Thu tiền Wifi " + ym,
+                                "name", "Khoản thu riêng " + ym,
                                 "dueDate", dueSameMonth.toString(),
                                 "expectedEndDate", endOfMonth.toString(),
                                 "periodType", "SPECIAL"))))
@@ -538,7 +538,7 @@ class UtilityBillingIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         Long specialPid = mapper.readTree(specJson).get("id").asLong();
 
-        periods.addItem(adminActor, specialPid, new AddPeriodFeeItemRequest(internetFeeId, new BigDecimal("200000.00")));
+        periods.addItem(adminActor, specialPid, new AddPeriodFeeItemRequest(extraFeeId, new BigDecimal("200000.00")));
         var startSpec = collection.start(adminActor, specialPid);
         assertThat(startSpec.invoiceCount()).isGreaterThanOrEqualTo(1);
         BigDecimal wifiInvoiceAmount = jdbc.queryForObject(

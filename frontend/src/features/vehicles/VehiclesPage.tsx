@@ -1,3 +1,6 @@
+import { ActionButton } from '../../components/ui/ActionButton'
+import { FilterBar, RowActions, SearchInput } from '../../components/ui/ListPageLayout'
+import { Select } from '../../components/ui/Select'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../lib/api'
@@ -138,12 +141,12 @@ function VehicleList({ householdId, allowCreate = true }: { householdId?: string
   return <div className="vehicle-list">
     {notice && <p className="profile-success" role="status">{notice}</p>}
     <div className="vehicle-actions">{allowCreate && <Button onClick={() => setEditor({})}>Đăng ký phương tiện</Button>}<span>{!loading && !error && data ? `${data.totalElements} phương tiện` : ''}</span></div>
-    <form className="vehicle-filters" onSubmit={e => { e.preventDefault(); query({ q: search.trim(), page: '0' }) }}>
-      <div className="ui-field"><label htmlFor={prefix + 'search'}>Tìm kiếm</label><input className="ui-input" id={prefix + 'search'} placeholder="Biển số, căn hộ, chủ hộ" maxLength={120} value={search} onChange={e => setSearch(e.target.value)} /></div>
-      <div className="ui-field"><label htmlFor={prefix + 'type'}>Loại phương tiện</label><select className="ui-input" id={prefix + 'type'} value={type} onChange={e => query({ type: e.target.value, page: '0' })}><option value="">Tất cả loại xe</option>{Object.entries(typeLabels).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
-      <div className="ui-field"><label htmlFor={prefix + 'status'}>Trạng thái</label><select className="ui-input" id={prefix + 'status'} value={status} onChange={e => query({ status: e.target.value, page: '0' })}><option value="">Tất cả trạng thái</option><option value="ACTIVE">Đang gửi xe</option><option value="INACTIVE">Đã ngừng gửi</option></select></div>
-      <div className="ui-filter-actions"><Button type="submit">Tìm kiếm</Button><Button variant="secondary" onClick={() => { setSearch(''); query({ q: '', type: '', status: '', page: '' }) }}>Xóa bộ lọc</Button><ExportExcelButton onExport={exportExcel} /></div>
-    </form>
+    <FilterBar onSubmit={e => { e.preventDefault(); query({ q: search.trim(), page: '0' }) }}>
+      <SearchInput label="Tìm kiếm" id={prefix + 'search'} placeholder="Biển số, căn hộ, chủ hộ" maxLength={120} value={search} onChange={e => setSearch(e.target.value)} />
+      <Select label="Loại phương tiện" id={prefix + 'type'} value={type} onChange={e => query({ type: e.target.value, page: '0' })}><option value="">Tất cả loại xe</option>{Object.entries(typeLabels).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
+      <Select label="Trạng thái" id={prefix + 'status'} value={status} onChange={e => query({ status: e.target.value, page: '0' })}><option value="">Tất cả trạng thái</option><option value="ACTIVE">Đang gửi xe</option><option value="INACTIVE">Đã ngừng gửi</option></Select>
+      <div className="ui-filter-actions"><ActionButton action="search" type="submit">Tìm kiếm</ActionButton><ActionButton action="clearFilters" variant="secondary" onClick={() => { setSearch(''); query({ q: '', type: '', status: '', page: '' }) }}>Xóa bộ lọc</ActionButton><ExportExcelButton onExport={exportExcel} /></div>
+    </FilterBar>
     {loading ? <PageState kind="loading" title="Đang tải phương tiện…" /> : error ? <PageState kind="error" title="Không tải được phương tiện" description={error} onRetry={() => setAttempt(v => v + 1)} /> : !data?.items.length ? <PageState kind="empty" title="Không có phương tiện phù hợp" /> : <>
       <Table caption="Danh sách phương tiện" rows={data.items} rowKey={v => v.id} columns={[
         { key: 'plate', title: 'Biển số', render: v => <button type="button" className="vehicle-detail-link" onClick={() => setDetail(v.id)}>{v.licensePlate}</button> },
@@ -153,7 +156,7 @@ function VehicleList({ householdId, allowCreate = true }: { householdId?: string
         { key: 'start', title: 'Bắt đầu', render: v => v.startDate ? formatDate(v.startDate) : '—' },
         { key: 'end', title: 'Kết thúc', render: v => v.endDate ? formatDate(v.endDate) : '—' },
         { key: 'status', title: 'Trạng thái', render: v => <Badge tone={v.status === 'ACTIVE' ? 'success' : 'neutral'}>{statusLabels[v.status]}</Badge> },
-        { key: 'actions', title: 'Thao tác', render: v => <div className="vehicle-actions"><Button variant="secondary" onClick={() => setDetail(v.id)}>Chi tiết / Lịch sử</Button>{v.status === 'ACTIVE' ? <><Button variant="secondary" onClick={() => setEditor({ vehicle: v })}>Chỉnh sửa</Button><Button variant="danger" onClick={() => { setStopping(v); setEndDate(today()); setStopError('') }}>Ngừng gửi</Button></> : allowCreate && <Button variant="secondary" onClick={() => setEditor({ vehicle: v, registerAgain: true })}>Đăng ký lại</Button>}</div> },
+        { key: 'actions', title: 'Thao tác', render: v => <RowActions><ActionButton action="history" onClick={() => setDetail(v.id)}>Chi tiết / Lịch sử</ActionButton>{v.status === 'ACTIVE' ? <><ActionButton action="edit" onClick={() => setEditor({ vehicle: v })}>Chỉnh sửa</ActionButton><ActionButton action="deactivate" onClick={() => { setStopping(v); setEndDate(today()); setStopError('') }}>Ngừng gửi</ActionButton></> : allowCreate && <ActionButton action="activate" onClick={() => setEditor({ vehicle: v, registerAgain: true })}>Đăng ký lại</ActionButton>}</RowActions> },
       ]} />
       <Pagination page={page + 1} pageSize={20} total={data.totalElements} onPageChange={p => query({ page: String(p - 1) })} />
     </>}

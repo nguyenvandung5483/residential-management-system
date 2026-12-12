@@ -11,7 +11,7 @@ import { Select } from '../../components/ui/Select'
 import { ListPageLayout, StatCardGroup, FilterBar } from '../../components/ui/ListPageLayout'
 import { StatCard } from '../../components/ui/StatCard'
 import { PageState } from '../../components/ui/PageState'
-import { IconButton } from '../../components/ui/ActionButton'
+import { ActionButton, IconButton  } from '../../components/ui/ActionButton'
 import { moneyChartScale } from '../invoice-statistics/chartScale'
 import type { DonationReportResponse } from '../reports/types'
 import './donation-statistics.css'
@@ -83,7 +83,7 @@ export function DonationsPage() {
       <Select label="Năm" value={year} onChange={event => { setYear(event.target.value); setPage(1) }}><option value="">Tất cả các năm</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</Select>
       <Select label="Đợt đóng góp" value={campaignId} onChange={event => { setCampaignId(event.target.value); setPage(1) }}><option value="">Tất cả các đợt</option>{data?.campaigns.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</Select>
       <Select label="Trạng thái" value={status} onChange={event => { setStatus(event.target.value); setPage(1) }}><option value="">Tất cả trạng thái</option><option value="OPEN">Đang hoạt động</option><option value="CLOSED">Đã kết thúc</option></Select>
-      <Button type="button" variant="secondary" onClick={() => { setYear(String(new Date().getFullYear())); setCampaignId(''); setStatus(''); setPage(1) }}><AppIcon name="clearFilters" /> Đặt lại</Button>
+      <ActionButton action="clearFilters" type="button" variant="secondary" onClick={() => { setYear(String(new Date().getFullYear())); setCampaignId(''); setStatus(''); setPage(1) }}>Đặt lại</ActionButton>
     </FilterBar>
     {loading ? <PageState kind="loading" title="Đang tải thống kê đóng góp…" /> : error ? <PageState kind="error" title="Không tải được thống kê đóng góp" description={error} onRetry={() => setAttempt(n => n + 1)} /> : data && <>
       <StatCardGroup label="Tổng hợp đóng góp" className="donation-statistics-cards statistics-summary">

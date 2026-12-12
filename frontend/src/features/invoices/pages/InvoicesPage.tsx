@@ -5,7 +5,6 @@ import { formatDate, formatMoney } from '../../../lib/format'
 import { ListPageLayout, DataTableCard, FilterBar, SearchInput } from '../../../components/ui/ListPageLayout'
 import { PageHeader } from '../../../components/ui/PageHeader'
 import { ActionButton, IconButton } from '../../../components/ui/ActionButton'
-import { Button } from '../../../components/ui/Button'
 import { Table } from '../../../components/ui/Table'
 import { SelectControl } from '../../../components/ui/SelectControl'
 import { Pagination } from '../../../components/ui/Pagination'
@@ -46,7 +45,7 @@ export function InvoicesPage() {
         <InvoicePeriodFilter value={period} onChange={value => query({ feePeriodId: value, page: '0' })} />
         <div className="ui-field"><label htmlFor="invoice-status">Thanh toán</label><SelectControl id="invoice-status" value={status} onChange={event => query({ status: event.target.value, page: '0' })}><option value="">Tất cả trạng thái</option><option value="UNPAID">Chưa thanh toán</option><option value="PAID">Đã thanh toán</option></SelectControl></div>
         <div className="ui-field"><label htmlFor="invoice-overdue">Hạn thanh toán</label><SelectControl id="invoice-overdue" value={overdue} onChange={event => query({ overdue: event.target.value, page: '0' })}><option value="">Tất cả</option><option value="true">Quá hạn</option><option value="false">Không quá hạn</option></SelectControl></div>
-      </div><div className="ui-filter-actions"><Button type="submit">Tìm kiếm</Button><ActionButton action="clearFilters" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</ActionButton></div></FilterBar>}>
+      </div><div className="ui-filter-actions"><ActionButton action="search" type="submit">Tìm kiếm</ActionButton><ActionButton action="clearFilters" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</ActionButton></div></FilterBar>}>
       <Table caption="Danh sách hóa đơn" rows={data?.items || []} rowKey={i => i.id} loading={loading} error={error} onRetry={() => setAttempt(n => n + 1)} columns={[
         { key: 'number', title: 'Mã hóa đơn', render: i => <strong className="invoice-number">{i.invoiceNo}</strong> },
         { key: 'apartment', title: 'Căn hộ', render: i => i.apartmentCodeSnapshot },

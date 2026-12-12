@@ -1,3 +1,4 @@
+import { SelectControl } from '../../components/ui/SelectControl'
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle, Mail, QrCode, RefreshCw } from 'lucide-react';
 import { billingApi, type InvoiceDto, type InvoiceStatus, type NotificationLogDto } from './billingApi';
@@ -111,7 +112,7 @@ export function InvoicesPage() {
       <div className="surface-card" style={{ padding: '16px 20px', backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
           <label style={{ fontSize: '14px', fontWeight: 500, color: '#334155' }}>Trạng thái:</label>
-          <select
+          <SelectControl
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as InvoiceStatus | '')}
             style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px' }}
@@ -120,7 +121,7 @@ export function InvoicesPage() {
             <option value="UNPAID">Chưa thanh toán</option>
             <option value="PAID">Đã thanh toán</option>
             <option value="OVERDUE">Quá hạn</option>
-          </select>
+          </SelectControl>
         </div>
 
         <div style={{ overflowX: 'auto' }}>

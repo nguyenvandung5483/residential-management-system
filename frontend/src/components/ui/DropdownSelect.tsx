@@ -1,15 +1,15 @@
 import { AppIcon } from './AppIcon'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import type { AriaAttributes, CSSProperties, KeyboardEvent, Ref } from 'react'
+import type { AriaAttributes, CSSProperties, KeyboardEvent, Ref, ComponentProps } from 'react'
 import { createPortal } from 'react-dom'
 import './dropdown-select.css'
 
 export type DropdownOption = { value: string; label: string; disabled?: boolean }
 type Props = { id?: string; label?: string; value: string; options: readonly DropdownOption[]; onValueChange: (value: string) => void; disabled?: boolean;
-  className?: string; triggerRef?: Ref<HTMLButtonElement>; required?: boolean; name?: string;
+  className?: string; triggerRef?: Ref<HTMLButtonElement>; required?: boolean; name?: string; style?: CSSProperties; onMouseDown?: ComponentProps<'button'>['onMouseDown'];
   'aria-invalid'?: AriaAttributes['aria-invalid']; 'aria-describedby'?: string; 'aria-label'?: string }
 
-export function DropdownSelect({ id, label, value, options, onValueChange, disabled, className = '', triggerRef, required, name,
+export function DropdownSelect({ id, label, value, options, onValueChange, disabled, className = '', triggerRef, required, name, style, onMouseDown,
   'aria-invalid': invalid, 'aria-describedby': describedBy, 'aria-label': ariaLabel }: Props) {
   const generatedId = useId()
   const triggerId = id || generatedId
@@ -97,7 +97,7 @@ export function DropdownSelect({ id, label, value, options, onValueChange, disab
   }
   const control = <>
     <button ref={node => { trigger.current = node; if (typeof triggerRef === 'function') triggerRef(node); else if (triggerRef) triggerRef.current = node }}
-      id={triggerId} type="button" value={value} className={`ui-dropdown-trigger ${className}`} role="combobox" disabled={disabled || !enabled.length}
+      id={triggerId} type="button" value={value} className={`ui-dropdown-trigger ${className}`} style={style} onMouseDown={onMouseDown} role="combobox" disabled={disabled || !enabled.length}
       aria-labelledby={label ? `${triggerId}-label ${triggerId}-value` : undefined} aria-label={ariaLabel} aria-required={required || undefined}
       aria-invalid={invalid} aria-describedby={describedBy} aria-controls={listId} aria-haspopup="listbox" aria-expanded={expanded}
       aria-activedescendant={expanded ? `${listId}-${active}` : undefined} onKeyDown={keyDown}

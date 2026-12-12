@@ -24,6 +24,6 @@ public record FeePeriodResponse(String id,int year,int month,String displayName,
             price(motorbike),price(car),state(motorbike),state(car),p.isHouseholdMonthlyBilling(),
             p.getPeriodType(),applicable.size(),utilityReadingCount);
     }
-    private static String price(PeriodFeeItem i) { return i==null || !i.isApplicable()?null:i.getUnitPrice().toPlainString(); }
+    private static String price(PeriodFeeItem i) { return i==null || !i.isApplicable() || i.getUnitPrice()==null?null:i.getUnitPrice().toPlainString(); }
     private static String state(PeriodFeeItem i) { return i==null?"NOT_CONFIGURED":i.isApplicable()?"APPLIES":"NOT_APPLICABLE"; }
 }

@@ -950,3 +950,10 @@ P12.08 còn mở cho tới khi có schema MySQL test riêng để thử V27→V2
 - Hồi quy hoàn tất: 351 trường hợp, 340 PASS, 0 failure/error, 11 kiểm thử migration tùy chọn bỏ qua vì chưa cấu hình schema riêng. Log .local/monthly-verified-tests.log. Kiểm tra lại hợp đồng phản hồi sau bổ sung cờ phân biệt đợt cũ/mới: .local/monthly-final-contract.log. Frontend build/lint: .local/monthly-frontend-build-final.log và .local/monthly-frontend-lint-final.log.
 
 - Local đã nâng từ V36 lên V37 sau backup .local/mysql/backups/bluemoon-20261210-224015-699.sql. Đối chiếu COUNT và SUM của invoices, invoice_items, receipts trước/sau trùng khớp (.local/monthly-financial-before.txt, monthly-financial-after.txt). API health UP/MySQL, đọc đợt thu có cờ householdMonthlyBilling và payer-check 200. Kiểm tra lại UI fixture sau khởi động cũng PASS. URL duy nhất http://127.0.0.1:5173.
+## Tạo đợt thu kèm khoản phí — 11/12/2026
+
+Chỉnh đơn giá mặc định: frontend build/lint qua; `FeeTypeIntegrationTest` (13) và `FeePeriodIntegrationTest` (18) tổng 31 test, 0 failure/error/skip. Kiểm tra lưu/đọc giá thập phân, xóa giá bằng NULL, từ chối giá 0/âm/quá giới hạn/quá 2 số lẻ và giá mặc định mới chỉ ảnh hưởng đợt tạo sau. Log `.local/default-fee-price-tests.log`. Không cần migration thêm cho chức năng sửa giá mặc định.
+
+Frontend production build và lint qua. Bổ sung test tự thêm khoản phí, lưu giá chưa nhập và chặn khóa/phát hành khi thiếu giá; giữ test lưu giá thập phân, sửa/xóa và từ chối giá không hợp lệ. `FeePeriodIntegrationTest`: 17 test, 0 failure/error/skip; log `.local/fee-create-tests.log`, chạy trên schema test riêng với migration V40. Chưa kiểm tra UI bằng trình duyệt.
+
+Đã khởi động lại backend/frontend và áp V40 vào database ứng dụng sau backup `.local/mysql/backups/bluemoon-20261211-105545-080.sql`. Bổ sung đúng đợt nháp id=6 (03/2026) đang hoàn toàn trống: 6 khoản phí cố định đang hoạt động, giá xe máy 70.000, ô tô 1.200.000; 4 khoản còn lại NULL theo danh mục. Đã đăng nhập và xác nhận `GET /api/fee-periods/6` qua proxy 5173 trả đủ 6 khoản; health UP/MySQL. Không sửa các đợt cũ khác.

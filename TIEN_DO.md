@@ -786,3 +786,10 @@ Không có script lint/test tổng trong package.json. `scripts/frontend.ps1` ch
 - PASS build cuối TypeScript + Vite (2276 modules được transform vì package Lucide, bundle tree-shaken), intake unit 6/6, format 6/6 và diff check. Không có lint script. Chrome: 892 assertions hồi quy toàn app, 98 icon+tài khoản, 69 Nhân khẩu, 62 Xét duyệt, 60 Yêu cầu của tôi, 96 dropdown toàn app. Rà lại row action 36px qua suite riêng sau chỉnh line-height dùng chung; không uncaught browser errors.
 - Kiểm tra 1920/1440/1366/768/390, responsive/scroll/header, focus và disabled/tooltip không bị bảng/dialog cắt. Đã xem ảnh desktop/mobile tài khoản và icons-account-tooltip-1440.png. Bằng chứng frontend/.local/{layout,users-list,residents-list,requests-list,mine-list,selects}-results.json và ảnh *-modern-*.png. API browser được fixture chặn, không ghi dữ liệu thật; không chạy backend/DB tests trong đợt chỉ đổi icon. Chưa kiểm tra thiết bị touch, screen reader, Safari/Firefox hoặc zoom browser thật.
 - Quy chuẩn và bảng ánh xạ đầy đủ tại docs/UI_DESIGN_SPEC.md; danh sách file thay đổi theo nhóm và kết quả tại docs/TESTING.md. Không commit/push, không mở module nghiệp vụ mới.
+## Cập nhật 11/12/2026 — Khoản phí khi tạo đợt thu
+
+Đã thêm chỉnh sửa đơn giá mặc định cho khoản phí cố định trong danh mục (có thể xóa giá bằng ô trống). Backend lưu giá và kiểm tra giới hạn/số dương, không cập nhật đơn giá các đợt thu hiện có; Điện–Nước giữ biểu giá bậc thang.
+
+Danh sách đợt thu: gộp xem/chỉnh sửa và chỉnh sửa thời gian thành một nút mở trang chi tiết, nơi có các thao tác chỉnh sửa. Bỏ bốn cột đơn giá khỏi bảng danh sách; xem giá tại trang chi tiết. Cố định cột thao tác bên phải, các nút trên cùng một dòng và tăng khoảng trống tên đợt để không bị khuất thao tác.
+
+Đã bỏ danh sách phí khỏi form tạo. Backend tự thêm các khoản phí cố định đang sử dụng, lấy giá mặc định, cho sửa/xóa tại bảng chi tiết. Khoản thiếu giá hiện “Chưa nhập giá”, chặn bắt đầu thu đến khi nhập đủ hoặc xóa. Migration V40 cho phép giá NULL trong bản nháp; không đổi dữ liệu đợt cũ. Giữ luồng Điện–Nước bậc thang. Kiểm chứng chi tiết trong TESTING.md.

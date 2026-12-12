@@ -6,7 +6,7 @@ import './excel-export.css'
 export function ExportExcelButton({
   onExport,
   disabled = false,
-  label = 'Xuất Excel',
+  label = 'Xuất danh sách',
 }: {
   onExport: () => Promise<void> | void
   disabled?: boolean
@@ -36,13 +36,13 @@ export function ExportExcelButton({
       type="button"
       variant="secondary"
       className="excel-export-button"
-      disabled={disabled}
-      busy={busy}
-      busyLabel="Đang xuất…"
+      disabled={disabled || busy}
+      aria-busy={busy}
+      aria-label={busy ? 'Đang xuất…' : label}
       onClick={() => void handleClick()}
     >
       <AppIcon name="excel" strokeWidth={2} />
-      {label}
+      {busy ? 'Đang xuất…' : label}
     </Button>{error && <span className="excel-export-error" role="alert">{error}</span>}</span>
   )
 }

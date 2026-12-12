@@ -75,6 +75,21 @@ class FeeTypeIntegrationTest {
         return mapper.readTree(result.getResponse().getContentAsString()).get("id").asText();
     }
 
+    @Test void editsAndClearsDefaultPriceWithExactDecimals() throws Exception {
+        String id = create(admin, "SERVICE", "Phí dịch vụ");
+        write(staff, put("/api/fee-types/" + id), Map.of("name", "Phí dịch vụ", "defaultUnitPrice", "5000.50"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.defaultUnitPrice").value("5000.50"));
+        mvc.perform(get("/api/fee-types/" + id).session(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.defaultUnitPrice").value("5000.50"));
+        for (String price : List.of("0", "-1", "1.001", "10000000000000")) {
+            write(admin, put("/api/fee-types/" + id), Map.of("name", "Phí dịch vụ", "defaultUnitPrice", price))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.defaultUnitPrice").exists());
+        }
+        var clear = new HashMap<String,Object>(); clear.put("name", "Phí dịch vụ"); clear.put("defaultUnitPrice", null);
+        write(admin, put("/api/fee-types/" + id), clear).andExpect(status().isOk())
+                .andExpect(jsonPath("$.defaultUnitPrice").isEmpty());
+    }
+
     @Test void managementCanCreateEditDeactivateAndReactivateWithoutChangingIdentity() throws Exception {
         String id = create(admin, " service ", " Phí dịch vụ ");
         mvc.perform(get("/api/fee-types/" + id).session(staff)).andExpect(status().isOk())

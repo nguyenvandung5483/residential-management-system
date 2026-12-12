@@ -3,6 +3,7 @@ package com.bluemoon.modules.fee.dto;
 import com.bluemoon.modules.fee.entity.FeePeriodType;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import jakarta.validation.constraints.*;
+import jakarta.validation.Valid;
 import java.math.BigDecimal;
 
 public record CreateFeePeriodRequest(
@@ -14,7 +15,11 @@ public record CreateFeePeriodRequest(
         @NotNull(message="Vui lòng nhập ngày kết thúc dự kiến") java.time.LocalDate expectedEndDate,
         FeePeriodType periodType,
         @DecimalMin(value = "0.01", message = "Số tiền thu phải lớn hơn 0")
-        @Digits(integer = 13, fraction = 2, message = "Số tiền tối đa 13 chữ số nguyên và 2 chữ số thập phân") BigDecimal adhocAmount) {
+        @Digits(integer = 13, fraction = 2, message = "Số tiền tối đa 13 chữ số nguyên và 2 chữ số thập phân") BigDecimal adhocAmount,
+        @Valid @Size(max = 100) java.util.List<@NotNull AddPeriodFeeItemRequest> items) {
+    public CreateFeePeriodRequest(Integer year, Integer month, String name, String description, java.time.LocalDate dueDate, java.time.LocalDate expectedEndDate, FeePeriodType periodType, BigDecimal adhocAmount) {
+        this(year, month, name, description, dueDate, expectedEndDate, periodType, adhocAmount, null);
+    }
     public CreateFeePeriodRequest(Integer year, Integer month, String name, String description, java.time.LocalDate dueDate, java.time.LocalDate expectedEndDate) {
         this(year, month, name, description, dueDate, expectedEndDate, FeePeriodType.MONTHLY_GENERAL, null);
     }

@@ -354,7 +354,7 @@ export function ResidenceRequestsPage({ vehicleOnly = false }: { vehicleOnly?: b
                   <ActionButton
                     action="view"
                     variant="secondary"
-                    aria-label={`Chi tiết yêu cầu #${item.id}`}
+                    aria-label="Xem chi tiết"
                     onClick={() => openReview(item)}
                   >
                     {item.status === 'PENDING' ? 'Xem & duyệt' : 'Chi tiết'}

@@ -24,7 +24,7 @@ public class PeriodFeeItem {
     private String unit = UNIT;
     @Column(name = "unit_price", nullable = false, precision = 15, scale = 2)
     private BigDecimal unitPrice;
-    @Column(name = "custom_name", length = 120)
+    @Column(name = "custom_name", length = 150)
     private String customName;
     @Column(nullable=false) private boolean applicable=true;
     @CreationTimestamp @Column(name = "created_at", nullable = false, updatable = false)
@@ -37,7 +37,9 @@ public class PeriodFeeItem {
     public PeriodFeeItem(FeePeriod period, FeeType feeType, BigDecimal unitPrice, String customName) {
         this.period = period; this.feeType = feeType; this.unit=feeType.getUnit(); updatePrice(unitPrice); this.customName = normalizeCustomName(customName);
     }
-    public void updatePrice(BigDecimal price) { unitPrice = price.setScale(2, RoundingMode.UNNECESSARY); }
+    public void updatePrice(BigDecimal price) { unitPrice = price == null ? null : price.setScale(2, RoundingMode.UNNECESSARY); }
+    public String getFeeName() { return getEffectiveFeeName(); }
+    public void updateName(String name) { customName = normalizeCustomName(name); }
     public void updateDetails(BigDecimal price, String customName) { updatePrice(price); this.customName = normalizeCustomName(customName); }
     public boolean isApplicable() { return applicable; }
     public void removeFromPeriod() { applicable=false; }

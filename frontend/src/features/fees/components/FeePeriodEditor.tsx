@@ -102,7 +102,7 @@ export function FeePeriodEditor({ period, onClose, onSaved }: { period?: FeePeri
       <div className="ui-field"><label htmlFor="period-month">Tháng áp dụng <span className="ui-required">*</span></label><SelectControl id="period-month" value={month} disabled={busy || !!period} aria-invalid={!!fields.month} onChange={event => calendar(event.target.value, year, periodType, true)}>
         {Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>Tháng {i + 1}</option>)}</SelectControl>{fields.month && <p id="period-month-error" role="alert" className="field-error">{fields.month}</p>}</div>
       <p className="ui-hint">{periodType === 'MONTHLY_GENERAL'
-        ? 'Mỗi tháng chỉ có 1 đợt thu cố định (Quản lý, Dịch vụ, Gửi xe, Internet), hạn thanh toán sau khi hết tháng sử dụng.'
+        ? 'Mỗi tháng chỉ có 1 đợt thu cố định (Quản lý, Dịch vụ, Gửi xe), hạn thanh toán sau khi hết tháng sử dụng.'
         : periodType === 'UTILITY'
           ? 'Có thể tạo đợt thu Điện – Nước bậc thang riêng trong cùng tháng và nhập chỉ số trực tiếp từ Excel.'
           : 'Đợt thu đột xuất cho phép tự đặt tên khoản thu phát sinh (bảo trì, sửa chữa, trang trí...) và bắt đầu thu ngay.'}</p>

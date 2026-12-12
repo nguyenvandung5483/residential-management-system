@@ -96,6 +96,7 @@ public class FeePeriodService {
         if(type == FeePeriodType.MONTHLY_GENERAL && !body.dueDate().isAfter(java.time.YearMonth.of(body.year(),body.month()).atEndOfMonth()))
             throw QueryUtils.invalid("dueDate","Hạn thanh toán phải sau tháng sử dụng dịch vụ");
         if (body.adhocAmount() != null) {
+            if (body.items() != null) throw QueryUtils.invalid("items", "Chọn số tiền thu nhanh hoặc danh sách khoản phí chi tiết");
             if (type != FeePeriodType.SPECIAL) {
                 throw QueryUtils.invalid("adhocAmount", "Chỉ đợt thu đột xuất mới hỗ trợ nhập số tiền thu ngay khi tạo");
             }
@@ -114,7 +115,20 @@ public class FeePeriodService {
             items.saveAndFlush(new PeriodFeeItem(period, extraFee, body.adhocAmount(), itemLabel));
             return configuredResponse(period);
         }
-        return FeePeriodResponse.from(period);
+        if (body.items() != null) {
+            if (body.items().size() > 100) throw QueryUtils.invalid("items", "Tối đa 100 khoản phí");
+            for (var item : body.items()) {
+                if (item == null) throw QueryUtils.invalid("items", "Khoản phí không hợp lệ");
+                addItem(actor, period.getId(), item);
+            }
+        } else if (type == FeePeriodType.MONTHLY_GENERAL) {
+            for (var fee : fees.findAll(org.springframework.data.domain.Sort.by("id"))) {
+                if (fee.isActive() && fee.getCalculationMethod() != CalculationMethod.BY_METER && !"EXTRA_FEE".equals(fee.getCode()))
+                    items.save(new PeriodFeeItem(period, fee, fee.getDefaultUnitPrice()));
+            }
+            items.flush();
+        }
+        return configuredResponse(period);
     }
 
     @Transactional
@@ -125,9 +139,9 @@ public class FeePeriodService {
             throw QueryUtils.invalid("feeTypeId", "Đợt thu Điện – Nước bậc thang chỉ nhập chỉ số từ file Excel, không cấu hình đơn giá cố định");
         }
         FeePeriodRules.validatePrice(body.unitPrice());
-        String customName = normalizeCustomName(period, body.customName());
         if (body.feeTypeId() == null || body.feeTypeId() <= 0) throw QueryUtils.invalid("feeTypeId", "Vui lòng chọn loại phí");
         var fee = lockActiveFee(body.feeTypeId());
+        String customName = normalizeCustomName(period, fee.getCode(), body.customName());
         if (fee.getCalculationMethod() == CalculationMethod.BY_METER) {
             throw QueryUtils.invalid("feeTypeId", "Khoản phí điện/nước sử dụng biểu giá bậc thang và chỉ số công tơ, không cấu hình đơn giá cố định");
         }
@@ -150,12 +164,13 @@ public class FeePeriodService {
         authorizeWrite(actor);
         var period = lockConfigurable(id);
         FeePeriodRules.validatePrice(price);
-        String customName = normalizeCustomName(period, rawCustomName);
-        lockActiveFee(feeTypeId);
+        var fee = lockActiveFee(feeTypeId);
+        String customName = normalizeCustomName(period, fee.getCode(), rawCustomName);
         var item = items.findItem(id, feeTypeId).orElseThrow(FeePeriodRules::itemNotFound);
         entities.refresh(item, LockModeType.PESSIMISTIC_WRITE);
         if(!item.isApplicable()) throw FeePeriodRules.itemNotFound();
-        item.updateDetails(price, customName);
+        item.updatePrice(price);
+        if (rawCustomName != null) item.updateName(customName);
         return PeriodFeeItemResponse.from(items.saveAndFlush(item));
     }
 
@@ -209,14 +224,14 @@ public class FeePeriodService {
         if(description!=null && description.length()>500) throw QueryUtils.invalid("description","Mô tả tối đa 500 ký tự");
     }
     private static String normalizeDescription(String value) { return value==null || value.isBlank()?null:value.strip(); }
-    private static String normalizeCustomName(FeePeriod period, String raw) {
+    private static String normalizeCustomName(FeePeriod period, String feeCode, String raw) {
         if (raw == null || raw.isBlank()) return null;
-        if (period.getPeriodType() != FeePeriodType.SPECIAL) {
+        if (period.getPeriodType() != FeePeriodType.SPECIAL && !"EXTRA_FEE".equals(feeCode)) {
             throw QueryUtils.invalid("customName", "Chỉ đợt thu đột xuất mới hỗ trợ đặt tên khoản thu riêng");
         }
         String trimmed = raw.strip();
-        if (trimmed.length() > 120) {
-            throw QueryUtils.invalid("customName", "Tên khoản thu tối đa 120 ký tự");
+        if (trimmed.length() > 150) {
+            throw QueryUtils.invalid("customName", "Tên khoản thu tối đa 150 ký tự");
         }
         return trimmed;
     }

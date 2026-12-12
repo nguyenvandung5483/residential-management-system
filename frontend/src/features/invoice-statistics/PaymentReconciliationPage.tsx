@@ -4,7 +4,9 @@ import { api } from '../../lib/api'
 import { exportToExcel, fetchAllPages } from '../../lib/excelExport'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { ExportExcelButton } from '../../components/ui/ExportExcelButton'
-import { ListPageLayout, DataTableCard } from '../../components/ui/ListPageLayout'
+import { ListPageLayout, DataTableCard, FilterBar, SearchInput } from '../../components/ui/ListPageLayout'
+import { IconButton } from '../../components/ui/ActionButton'
+import { Select } from '../../components/ui/Select'
 import { Table } from '../../components/ui/Table'
 import { PageState } from '../../components/ui/PageState'
 import { Pagination } from '../../components/ui/Pagination'
@@ -144,91 +146,27 @@ export function PaymentReconciliationPage() {
         count={data ? filteredItems.length : undefined}
         countLabel="sự kiện"
         toolbar={
-        <form
-          onSubmit={handleSearchSubmit}
-          style={{
-            display: 'flex',
-            gap: '12px',
-            flexWrap: 'wrap',
-            alignItems: 'flex-end',
-            marginBottom: '16px',
-          }}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', flex: '1 1 240px' }}>
-            <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Tìm kiếm</label>
-            <input
-              type="text"
-              value={searchInput}
-              onChange={(e) => {
-                setSearchInput(e.target.value)
-                setAppliedQuery(e.target.value.trim().toLowerCase())
-              }}
-              placeholder="Mã hóa đơn, mã giao dịch hoặc ngoại lệ..."
-              style={{
-                padding: '8px 12px',
-                fontSize: '13px',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                outline: 'none',
-                width: '100%',
-              }}
-            />
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: '160px' }}>
-            <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Chữ ký</label>
-            <select
-              value={signatureFilter}
-              onChange={(e) => setSignatureFilter(e.target.value as 'ALL' | 'VALID' | 'INVALID')}
-              style={{
-                padding: '8px 12px',
-                fontSize: '13px',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                backgroundColor: '#fff',
-                outline: 'none',
-              }}
-            >
+        <FilterBar onSubmit={handleSearchSubmit}>
+          <div className="ui-filter-fields">
+            <SearchInput label="Tìm kiếm" value={searchInput}
+              onChange={e => { setSearchInput(e.target.value); setAppliedQuery(e.target.value.trim().toLowerCase()) }}
+              placeholder="Mã hóa đơn, mã giao dịch hoặc ngoại lệ…" />
+            <Select label="Chữ ký" value={signatureFilter} onChange={e => setSignatureFilter(e.target.value as 'ALL' | 'VALID' | 'INVALID')}>
               <option value="ALL">Tất cả chữ ký</option>
               <option value="VALID">Hợp lệ</option>
               <option value="INVALID">Không hợp lệ</option>
-            </select>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: '140px' }}>
-            <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Sắp xếp</label>
-            <select
-              value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as 'DESC' | 'ASC')}
-              style={{
-                padding: '8px 12px',
-                fontSize: '13px',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                backgroundColor: '#fff',
-                outline: 'none',
-              }}
-            >
+            </Select>
+            <Select label="Sắp xếp" value={sortOrder} onChange={e => setSortOrder(e.target.value as 'DESC' | 'ASC')}>
               <option value="DESC">Mới nhất</option>
               <option value="ASC">Cũ nhất</option>
-            </select>
+            </Select>
           </div>
-
           <div className="ui-filter-actions">
-            <button type="submit" className="btn btn-primary" style={{ padding: '8px 16px', fontSize: '13px' }}>
-              Tìm kiếm
-            </button>
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="btn btn-secondary"
-              style={{ padding: '8px 14px', fontSize: '13px' }}
-            >
-              Xóa bộ lọc
-            </button>
+            <IconButton action="search" label="Tìm kiếm" type="submit" />
+            <IconButton action="clearFilters" label="Xóa bộ lọc" onClick={handleResetFilters} />
             <ExportExcelButton onExport={exportExcel} />
           </div>
-        </form>
+        </FilterBar>
         }
       >
 

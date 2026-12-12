@@ -7,7 +7,7 @@ if not exist "%~dp0scripts\start-all.ps1" (
     pause
     exit /b 1
 )
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start-all.ps1" %*
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start-all.ps1" -Interactive %*
 set "BLUEMOON_EXIT_CODE=%ERRORLEVEL%"
 if not "%BLUEMOON_EXIT_CODE%"=="0" (
     echo.

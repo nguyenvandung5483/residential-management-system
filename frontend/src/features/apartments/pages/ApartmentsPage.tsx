@@ -151,7 +151,7 @@ export function ApartmentsPage() {
           </div>
             <div className="ui-filter-actions">
               <ActionButton action="clearFilters" variant="secondary" onClick={() => { setParams({}); setSearch(''); setFloorInput(''); setFilterError('') }}>Xóa bộ lọc</ActionButton>
-              <Button type="submit">Tìm kiếm</Button>
+              <ActionButton action="search" type="submit">Tìm kiếm</ActionButton>
             {canManage && <ExportExcelButton onExport={exportExcel} />}</div>
         </FilterBar>
       )}>

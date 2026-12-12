@@ -5,7 +5,6 @@ import { formatDate, formatMoney } from '../../../lib/format'
 import { ListPageLayout, DataTableCard, FilterBar, SearchInput } from '../../../components/ui/ListPageLayout'
 import { PageHeader } from '../../../components/ui/PageHeader'
 import { ActionButton, IconButton } from '../../../components/ui/ActionButton'
-import { Button } from '../../../components/ui/Button'
 import { PageState } from '../../../components/ui/PageState'
 import { Pagination } from '../../../components/ui/Pagination'
 import { SelectControl } from '../../../components/ui/SelectControl'
@@ -56,7 +55,7 @@ function MyInvoiceList() {
         <div className="ui-field"><label htmlFor="my-invoice-status">Thanh toán</label><SelectControl id="my-invoice-status" value={status} onChange={event => query({ status: event.target.value, page: '0' })}>
           <option value="UNPAID">Chưa thanh toán</option><option value="ALL">Tất cả</option><option value="PAID">Đã thanh toán</option>
         </SelectControl></div>
-      </div><div className="ui-filter-actions"><Button type="submit">Tìm kiếm</Button><ActionButton action="clearFilters" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</ActionButton></div></FilterBar>}>
+      </div><div className="ui-filter-actions"><ActionButton action="search" type="submit">Tìm kiếm</ActionButton><ActionButton action="clearFilters" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</ActionButton></div></FilterBar>}>
       {loading ? <PageState kind="loading" title="Đang tải hóa đơn…" /> : error ? <PageState kind="error" title="Không tải được hóa đơn" description={error} onRetry={() => setAttempt(n => n + 1)} /> : !data?.items.length ? <PageState kind="empty" title="Không có hóa đơn phù hợp" description={status === 'UNPAID' ? 'Hiện không có hóa đơn chưa thanh toán theo bộ lọc này. Chọn Tất cả để xem thêm các hóa đơn đã thanh toán.' : 'Thử thay đổi từ khóa hoặc bộ lọc.'} /> :
         <div className="my-invoice-grid">{data.items.map(invoice => <article className="my-invoice-card" key={invoice.id}>
           <div className="my-invoice-card-heading"><h3 className="invoice-number">{invoice.invoiceNo}</h3><InvoiceStatus invoice={invoice} /></div>

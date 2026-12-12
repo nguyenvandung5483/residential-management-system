@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { IconButton } from '../../../components/ui/ActionButton'
 import { AppIcon } from '../../../components/ui/AppIcon'
 import { Button } from '../../../components/ui/Button'
 import { ExportExcelButton } from '../../../components/ui/ExportExcelButton'
@@ -80,7 +81,7 @@ export function DonationReceiptsView({ campaignId, campaignName, data, loading, 
         <div className="donation-receipts-select"><AppIcon name="calendar" /><Select label="Thời gian" value={timeValue} onChange={event => { setCustomDates(event.target.value === 'custom'); if (!event.target.value) updateFilters({ fromDate: '', toDate: '' }) }}><option value="">Toàn bộ thời gian</option>{(fromDate || toDate) && <option value="selected" disabled>{fromDate ? formatDate(fromDate) : 'Từ đầu'} – {toDate ? formatDate(toDate) : 'Hiện tại'}</option>}<option value="custom">Khoảng thời gian</option></Select></div>
         <div className="donation-receipts-select"><AppIcon name="wallet" /><Select label="Phương thức" value={paymentMethod} onChange={event => updateFilters({ paymentMethod: event.target.value })}><option value="">Phương thức</option><option value="QR">Chuyển khoản</option><option value="CASH">Tiền mặt</option></Select></div>
         <div className="donation-receipts-select"><AppIcon name="reconciliation" /><Select label="Sắp xếp" value={sort} onChange={event => updateFilters({ sort: event.target.value })}><option value="paidAt,desc">Mới nhất</option><option value="paidAt,asc">Cũ nhất</option><option value="amount,desc">Số tiền giảm dần</option><option value="amount,asc">Số tiền tăng dần</option></Select></div>
-        <div className="ui-filter-actions"><Button type="submit">Tìm kiếm</Button><Button variant="secondary" onClick={() => { setQuery(''); setCustomDates(false); updateFilters({ q: '', fromDate: '', toDate: '', paymentMethod: '', sort: '', householdId: '', receiptType: 'DONATION' }) }}><AppIcon name="clearFilters" />Xóa bộ lọc</Button>{onExport && <ExportExcelButton disabled={Boolean(dateError)} onExport={onExport} />}</div>
+        <div className="ui-filter-actions"><IconButton action="search" label="Tìm kiếm" type="submit" /><IconButton action="clearFilters" label="Xóa bộ lọc" onClick={() => { setQuery(''); setCustomDates(false); updateFilters({ q: '', fromDate: '', toDate: '', paymentMethod: '', sort: '', householdId: '', receiptType: 'DONATION' }) }} />{onExport && <ExportExcelButton disabled={Boolean(dateError)} onExport={onExport} />}</div>
         {(customDates || dateError) && <div className="donation-receipts-date-range"><Input label="Từ ngày" type="date" value={fromDate} onChange={event => updateFilters({ fromDate: event.target.value })} /><Input label="Đến ngày" type="date" value={toDate} error={dateError} onChange={event => updateFilters({ toDate: event.target.value })} /></div>}
       </FilterBar>
     }>
@@ -91,7 +92,7 @@ export function DonationReceiptsView({ campaignId, campaignName, data, loading, 
         { key: 'method', title: 'Phương thức', render: row => <span className={`donation-receipt-method method-${row.paymentMethod.toLowerCase()}`}><AppIcon name={row.paymentMethod === 'CASH' ? 'cash' : 'building'} />{row.paymentMethod === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản'}</span> },
         { key: 'time', title: 'Thời gian ủng hộ', render: row => <span className="donation-receipt-inline"><AppIcon name="calendar" />{formatDateTime(row.paidAt)}</span> },
         { key: 'amount', title: 'Số tiền', align: 'right', render: row => <strong className="receipt-amount-cell">{formatMoney(row.amount)}</strong> },
-        { key: 'actions', title: 'Thao tác', render: row => <Button variant="secondary" className="donation-receipt-view" aria-label={`Xem phiếu thu ${row.receiptCode}`} onClick={() => onView(row.id)}><AppIcon name="eye" /></Button> },
+        { key: 'actions', title: 'Thao tác', render: row => <IconButton action="view" label="Xem phiếu thu" tooltipLabel={`Xem phiếu thu ${row.receiptCode}`} onClick={() => onView(row.id)} /> },
       ]} />
       {!loading && !error && data && <footer className="donation-receipts-footer"><span>Hiển thị {first} – {last} trên {total.toLocaleString('vi-VN')} lượt ủng hộ</span><nav aria-label="Phân trang lượt ủng hộ">
         <Button variant="secondary" disabled={currentPage === 1} aria-label="Trang trước" onClick={() => updateFilters({ page: String(page - 1) })}><AppIcon name="chevronLeft" /></Button>

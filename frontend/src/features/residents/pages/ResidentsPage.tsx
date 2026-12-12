@@ -204,7 +204,7 @@ export function ResidentsPage() {
           </SelectControl>
         </div>
         </div>
-        <div className="ui-filter-actions residents-filter-actions"><Button type="submit">Tìm kiếm</Button>
+        <div className="ui-filter-actions residents-filter-actions"><ActionButton action="search" type="submit">Tìm kiếm</ActionButton>
         <ActionButton action="clearFilters" variant="secondary" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</ActionButton>
         {canManage && <ExportExcelButton onExport={exportExcel} />}
         </div>

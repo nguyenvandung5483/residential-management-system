@@ -129,7 +129,7 @@ export function FeeTypesPage() {
           <div className="ui-field"><label htmlFor="fees-active">Trạng thái sử dụng</label><SelectControl id="fees-active" value={active} onChange={event => updateQuery({ active: event.target.value, page: '0' })}>
             <option value="">Tất cả trạng thái</option><option value="true">Đang sử dụng</option><option value="false">Ngừng sử dụng</option>
           </SelectControl></div></div>
-        <div className="ui-filter-actions"><Button type="submit">Tìm kiếm</Button><ActionButton action="clearFilters" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</ActionButton><ExportExcelButton onExport={exportExcel} /></div>
+        <div className="ui-filter-actions"><ActionButton action="search" type="submit">Tìm kiếm</ActionButton><ActionButton action="clearFilters" onClick={() => { setParams({}); setSearch('') }}>Xóa bộ lọc</ActionButton><ExportExcelButton onExport={exportExcel} /></div>
       </FilterBar>}>
       <Table caption="Danh mục khoản phí" rows={data?.items || []} rowKey={fee => fee.id} loading={loading} error={error} onRetry={() => setAttempt(value => value + 1)} columns={[
         { key: 'code', title: 'Mã loại phí', render: fee => <strong>{fee.code}</strong> },

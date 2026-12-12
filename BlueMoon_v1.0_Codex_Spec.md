@@ -492,3 +492,8 @@ Giao diện có bốn bước: cư trú, chủ hộ/tài khoản, thành viên, 
 V16 kiểm tra dữ liệu cũ trước ALTER; identity_number VARCHAR(12) NOT NULL, UNIQUE toàn hệ thống và CHECK đúng 12 chữ số; phone vẫn NULL. Không tạo định danh giả, không xóa hoặc ghi đè dữ liệu cũ. Chạy truy vấn rà soát NULL, sai định dạng và GROUP BY identity_number HAVING COUNT(*) > 1 trước triển khai; sửa bằng giấy tờ xác thực và sao lưu trước migration.
 
 Giới hạn: mô hình residents gắn một household chưa hỗ trợ đầy đủ tái tiếp nhận/chuyển hộ qua nhiều đợt. Khi định danh đã có trong lịch sử, từ chối tạo bản ghi trùng. Cần thiết kế luồng tái sử dụng nhân khẩu và liên kết các đợt cư trú, giữ events của hộ cũ, trước khi mở chức năng tái tiếp nhận.
+## Cập nhật tạo đợt thu — 11/12/2026
+
+Danh mục khoản phí cố định cho sửa đơn giá mặc định hoặc để trống. Giá hợp lệ là số dương, tối đa 13 chữ số nguyên và 2 số lẻ. Giá danh mục chỉ dùng cho đợt tạo mới; không sửa giá đợt đã tạo. Điện–Nước sử dụng biểu giá theo bậc tại mục riêng.
+
+Form tạo đợt chỉ nhập thông tin đợt. Khi tạo, tự thêm tất cả khoản phí cố định đang sử dụng vào bảng khoản phí ở trang chi tiết, lấy giá mặc định từ danh mục. Khoản chưa có giá hiện “Chưa nhập giá”; sửa giá/xóa khoản ngay tại bảng. Khi bắt đầu thu phải kiểm tra toàn bộ khoản được áp dụng đã có giá dương. Đợt Điện–Nước tiếp tục dùng biểu giá bậc thang và chỉ số công tơ.

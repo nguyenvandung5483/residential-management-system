@@ -3,7 +3,6 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ActionButton, IconButton } from '../../../components/ui/ActionButton'
 import { Badge } from '../../../components/ui/Badge'
-import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
 import { DataTableCard, FilterBar, ListPageLayout, RowActions, SearchInput } from '../../../components/ui/ListPageLayout'
 import { PageHeader } from '../../../components/ui/PageHeader'
@@ -271,7 +270,7 @@ export function ReceiptsPage() {
               </Select>
             </div>
             <div className="ui-filter-actions">
-              <Button type="submit">Tìm kiếm</Button>
+              <ActionButton action="search" type="submit">Tìm kiếm</ActionButton>
               {hasFilters && (
                 <ActionButton
                   action="clearFilters"

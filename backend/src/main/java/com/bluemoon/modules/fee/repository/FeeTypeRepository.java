@@ -20,7 +20,7 @@ public interface FeeTypeRepository extends JpaRepository<FeeType, Long> {
 
     @Query("select f from FeeType f where (:pattern is null or lower(f.code) like :pattern escape '!' "
             + "or lower(f.name) like :pattern escape '!' or lower(f.description) like :pattern escape '!') "
-            + "and (:code is null or f.code=:code) and (:active is null or f.active=:active)")
+            + "and f.code <> 'INTERNET' and (:code is null or f.code=:code) and (:active is null or f.active=:active)")
     Page<FeeType> search(@Param("pattern") String pattern, @Param("code") String code,
             @Param("active") Boolean active, Pageable pageable);
 }

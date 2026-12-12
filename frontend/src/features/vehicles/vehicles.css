@@ -13,3 +13,9 @@
 .vehicle-form { display: grid; gap: 16px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .vehicle-detail-link { border: 0; background: transparent; color: var(--primary, #2563eb); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
 .vehicle-list input, .vehicle-list select, .vehicle-form input, .vehicle-form select { min-width: 0; width: 100%; }
+.vehicle-household-results { padding: 6px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface, #fff); }
+.vehicle-household-results [role="listbox"] { max-height: 240px; overflow-y: auto; }
+.vehicle-household-results .ui-dropdown-option { width: 100%; font: inherit; text-align: left; background: transparent; border: 1px solid transparent; cursor: pointer; }
+.vehicle-household-results .ui-dropdown-option:hover, .vehicle-household-results .ui-dropdown-option:focus-visible, .vehicle-household-results .ui-dropdown-option[aria-selected="true"] { background: var(--color-primary-subtle, #eff6ff); color: var(--color-primary, #2563eb); }
+.vehicle-household-results p { padding: 8px; margin: 0; }
+.vehicle-household-results .vehicle-actions { justify-content: space-between; padding: 8px; }

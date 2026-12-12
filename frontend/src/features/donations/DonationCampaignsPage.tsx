@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { QRCodeSVG } from 'qrcode.react'
-import { ActionButton } from '../../components/ui/ActionButton'
+import { ActionButton, IconButton } from '../../components/ui/ActionButton'
 import { AppIcon } from '../../components/ui/AppIcon'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -17,6 +17,7 @@ import { Select } from '../../components/ui/Select'
 
 import { Table } from '../../components/ui/Table'
 import { Toast } from '../../components/ui/Toast'
+import { Tooltip } from '../../components/ui/Tooltip'
 import { api } from '../../lib/api'
 import { exportToExcel, fetchAllPages } from '../../lib/excelExport'
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format'
@@ -519,20 +520,9 @@ export function DonationCampaignsPage() {
                 </Select>
               </div>
               <div className="ui-filter-actions">
-                <Button type="submit" variant="secondary">
-                  <AppIcon name="search" />Tìm kiếm
-                </Button>
+                <IconButton action="search" label="Tìm kiếm" type="submit" />
                 {hasFilters && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      setQueryInput('')
-                      setParams({})
-                    }}
-                  >
-                    <AppIcon name="clearFilters" />Đặt lại
-                  </Button>
+                  <IconButton action="clearFilters" label="Xóa bộ lọc" onClick={() => { setQueryInput(''); setParams({}) }} />
                 )}
               {manage && <ExportExcelButton onExport={exportExcel} />}</div>
             </FilterBar>
@@ -596,21 +586,17 @@ export function DonationCampaignsPage() {
                       title: 'Thao tác',
                       render: (c: Campaign) => (
                         <RowActions>
-                          <Link className="ui-button ui-action-button ui-action--primary" to={`/receipts?${new URLSearchParams({ receiptType: 'DONATION', donationCampaignId: String(c.id), campaignName: c.name })}`}>
-                            <AppIcon name="eye" /> Danh sách ủng hộ
-                          </Link>
+                          <IconButton action="view" label="Danh sách ủng hộ" tooltipLabel="Danh sách ủng hộ" to={`/receipts?${new URLSearchParams({ receiptType: 'DONATION', donationCampaignId: String(c.id), campaignName: c.name })}`} />
                           {c.status === 'OPEN' && (
                             <>
-                              <Button variant="secondary" disabled={sending !== null} onClick={() => void notify(c)}>{sending === c.id ? 'Đang gửi…' : 'Gửi thông báo Gmail'}</Button>
-                              <ActionButton action="cash" onClick={() => openDonate(c)}>
-                                Ghi nhận đóng góp
-                              </ActionButton>
-                              <ActionButton action="edit" onClick={() => openEditor(c)}>
-                                Sửa
-                              </ActionButton>
-                              <ActionButton action="closePeriod" onClick={() => setCloseTarget(c)}>
-                                Đóng đợt
-                              </ActionButton>
+                              <Tooltip label={sending === c.id ? 'Đang gửi…' : 'Gửi thông báo Gmail'}>
+                                <Button variant="secondary" className="ui-action-button ui-icon-button ui-action--primary" aria-label={sending === c.id ? 'Đang gửi…' : 'Gửi thông báo Gmail'} aria-busy={sending === c.id} disabled={sending !== null} onClick={() => void notify(c)}>
+                                  <AppIcon name="bell" />
+                                </Button>
+                              </Tooltip>
+                              <IconButton action="cash" label="Ghi nhận đóng góp" tooltipLabel="Ghi nhận đóng góp" onClick={() => openDonate(c)} />
+                              <IconButton action="edit" label="Sửa" tooltipLabel="Sửa" onClick={() => openEditor(c)} />
+                              <IconButton action="closePeriod" label="Đóng đợt" tooltipLabel="Đóng đợt" onClick={() => setCloseTarget(c)} />
                             </>
                           )}
                         </RowActions>
@@ -623,9 +609,7 @@ export function DonationCampaignsPage() {
                       title: 'Thao tác',
                       render: (c: Campaign) => (
                         <RowActions>
-                          <ActionButton action="qr" onClick={() => openResidentQr(c)}>
-                            Đóng góp QR
-                          </ActionButton>
+                          <IconButton action="qr" label="Đóng góp QR" tooltipLabel="Đóng góp QR" onClick={() => openResidentQr(c)} />
                         </RowActions>
                       ),
                     },

@@ -1,3 +1,5 @@
+import { SelectControl } from '../../components/ui/SelectControl'
+import { ActionButton } from '../../components/ui/ActionButton'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../lib/api'
 import { formatDate } from '../../lib/format'
@@ -85,7 +87,7 @@ export function MyVehiclesPage() {
       { key: 'date', title: 'Bắt đầu', render: v => formatDate(v.startDate) },
       { key: 'end', title: 'Kết thúc', render: v => v.endDate ? formatDate(v.endDate) : '—' },
       { key: 'status', title: 'Trạng thái', render: v => <Badge tone={v.status === 'ACTIVE' ? 'success' : 'neutral'}>{statusLabels[v.status]}</Badge> },
-      { key: 'action', title: 'Thao tác', render: v => <div className="vehicle-actions"><Button variant="secondary" onClick={() => setDetail(v.id)}>Chi tiết</Button>{v.status === 'ACTIVE' && <Button variant="secondary" onClick={() => open(v)}>Yêu cầu ngừng gửi</Button>}</div> },
+      { key: 'action', title: 'Thao tác', render: v => <div className="vehicle-actions"><ActionButton action="view" variant="secondary" onClick={() => setDetail(v.id)}>Chi tiết</ActionButton>{v.status === 'ACTIVE' && <Button variant="secondary" onClick={() => open(v)}>Yêu cầu ngừng gửi</Button>}</div> },
     ]} />
     {!loading && !error && !!data?.totalElements && <Pagination page={page + 1} pageSize={20} total={data.totalElements} onPageChange={p => setPage(p - 1)} />}
     <MyRequestsPage vehicleOnly reloadKey={attempt} />
@@ -93,7 +95,7 @@ export function MyVehiclesPage() {
     {form && <Modal open title={form.vehicle ? 'Yêu cầu ngừng gửi xe ' + form.vehicle.licensePlate : 'Yêu cầu đăng ký gửi xe'} onClose={() => setForm(null)} busy={busy}>
       <form onSubmit={e => { e.preventDefault(); void send() }}><fieldset disabled={busy} className="vehicle-form">
         {!form.vehicle && <><div className="ui-field"><label htmlFor="own-plate">Biển số</label><input className="ui-input" id="own-plate" required maxLength={40} value={plate} onChange={e => setPlate(e.target.value)} autoFocus /></div>
-          <div className="ui-field"><label htmlFor="own-type">Loại xe</label><select className="ui-input" id="own-type" value={type} onChange={e => setType(e.target.value as VehicleType)}>{Object.entries(typeLabels).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div></>}
+          <div className="ui-field"><label htmlFor="own-type">Loại xe</label><SelectControl className="ui-input" id="own-type" value={type} onChange={e => setType(e.target.value as VehicleType)}>{Object.entries(typeLabels).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</SelectControl></div></>}
         <div className="ui-field"><label htmlFor="own-date">{form.vehicle ? 'Ngày ngừng gửi đề nghị' : 'Ngày bắt đầu gửi'}</label><input className="ui-input" id="own-date" type="date" required min={form.vehicle?.startDate || undefined} max={today()} value={date} onChange={e => setDate(e.target.value)} /></div>
         <div className="ui-field"><label htmlFor="own-reason">Lý do yêu cầu</label><textarea className="ui-input" id="own-reason" required maxLength={500} value={reason} onChange={e => setReason(e.target.value)} /></div>
       </fieldset>{formError && <p className="login-error" role="alert">{formError}</p>}

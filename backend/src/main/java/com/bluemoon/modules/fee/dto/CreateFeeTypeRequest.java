@@ -7,7 +7,7 @@ import java.util.Locale;
 
 public record CreateFeeTypeRequest(
         @NotBlank(message = "Vui lòng chọn mã khoản phí")
-        @Pattern(regexp = "SERVICE|MANAGEMENT|PARKING_MOTORBIKE|PARKING_CAR|INTERNET|MAINTENANCE|EXTRA_FEE", message = "Mã khoản phí không được hỗ trợ") String code,
+        @Pattern(regexp = "SERVICE|MANAGEMENT|PARKING_MOTORBIKE|PARKING_CAR|MAINTENANCE|EXTRA_FEE", message = "Mã khoản phí không được hỗ trợ") String code,
         @NotBlank(message = "Vui lòng nhập tên khoản phí")
         @Size(max = 120, message = "Tên khoản phí tối đa 120 ký tự") String name,
         @Size(max = 500, message = "Mô tả tối đa 500 ký tự") String description) {

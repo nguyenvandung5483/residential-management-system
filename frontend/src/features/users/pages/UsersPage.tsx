@@ -124,7 +124,7 @@ export function UsersPage() {
         </div>
         <div className="ui-filter-actions">
           <ActionButton action="clearFilters" variant="secondary" onClick={() => { setSearch(''); setQ(''); setRole(''); setStatus(''); setSort('createdAt,desc'); setPage(0) }}>Xóa bộ lọc</ActionButton>
-          <Button type="submit">Tìm kiếm</Button>
+          <ActionButton action="search" type="submit">Tìm kiếm</ActionButton>
         <ExportExcelButton onExport={exportExcel} /></div>
       </FilterBar>}>
       {notice && <p className="profile-success" role="status">{notice}</p>}
