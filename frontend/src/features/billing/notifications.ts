@@ -1,6 +1,6 @@
 import { api } from '../../lib/api'
 import { billingApi } from './billingApi'
-import { loadAnnouncements } from '../dashboard/CommunityEventsSection'
+import { loadAnnouncements } from '../dashboard/communityArticles'
 import { REQUEST_LABELS, REQUEST_TYPE_LABELS } from '../residents/ownRequests'
 import type { OwnRequest, OwnRequestsPage } from '../residents/ownRequests'
 import type { AuthRole } from '../auth/hooks/AuthProvider'
@@ -83,18 +83,20 @@ export function loadNotifications(user: User) {
         }))
       } },
     ]
+    sources.push({ name: 'tin tức', load: async () => {
+      const articles = await loadAnnouncements()
+      return articles.flatMap(article => {
+        const parts = article.date.split('/')
+        if (parts.length !== 3) return []
+        return [{ id: `news:${article.id}:${article.date}`, category: article.category === 'Quyên góp' ? 'DONATION' as const : 'NEWS' as const, title: article.title,
+          description: article.summary, createdAt: `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}T00:00:00+07:00`,
+          dateOnly: true, href: `/news/${encodeURIComponent(article.id)}`, tone: article.category === 'Quyên góp' ? 'purple' as const : 'primary' as const }]
+      })
+    } })
     const results = await Promise.allSettled(sources.map(source => source.load()))
     const items: InboxItem[] = []
     const failed: string[] = []
     results.forEach((result, index) => { if (result.status === 'fulfilled') items.push(...result.value); else failed.push(sources[index].name) })
-    for (const article of loadAnnouncements()) {
-      const parts = article.date.split('/')
-      if (parts.length !== 3) continue
-      items.push({ id: `news:${article.id}:${article.date}`, category: article.category === 'Quyên góp' ? 'DONATION' : 'NEWS', title: article.title,
-        description: article.summary, createdAt: `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}T00:00:00+07:00`,
-        dateOnly: true, href: `/news/${encodeURIComponent(article.id)}`, tone: article.category === 'Quyên góp' ? 'purple' : 'primary',
-      })
-    }
     const unique = Array.from(new Map(items.map(item => [item.id, item])).values())
     unique.sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0) || a.id.localeCompare(b.id))
     return { items: unique, warning: failed.length ? `Chưa tải được thông báo ${failed.join(', ')}. Bạn có thể tải lại.` : '' }

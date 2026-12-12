@@ -5,6 +5,7 @@ import com.bluemoon.modules.billing.dto.*;
 import com.bluemoon.modules.billing.entity.InvoiceStatus;
 import com.bluemoon.modules.billing.service.BillingService;
 import com.bluemoon.modules.billing.service.SePayPollingService;
+import com.bluemoon.modules.billing.service.ArticleDonationService;
 import com.bluemoon.security.SessionUser;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -14,16 +15,16 @@ import java.util.List;
 @RequestMapping("/api")
 public class BillingController {
     private final BillingService billingService;
-    private final SePayPollingService sePayPollingService;
+    private final ArticleDonationService articleDonations;
 
-    public BillingController(BillingService billingService, SePayPollingService sePayPollingService) {
+    public BillingController(BillingService billingService, ArticleDonationService articleDonations) {
         this.billingService = billingService;
-        this.sePayPollingService = sePayPollingService;
+        this.articleDonations = articleDonations;
     }
 
     @GetMapping("/donations")
     public List<SePayPollingService.DonationTransactionDto> listDonations() {
-        return sePayPollingService.fetchDonationTransactions();
+        return articleDonations.list();
     }
 
     @PostMapping("/fee-periods/{periodId}/issue-invoices")

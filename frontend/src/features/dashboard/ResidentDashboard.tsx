@@ -6,8 +6,8 @@ import { PageState } from '../../components/ui/PageState'
 import { IconButton } from '../../components/ui/ActionButton'
 import { api } from '../../lib/api'
 import { formatDate, formatMoney } from '../../lib/format'
-import { loadAnnouncements } from './CommunityEventsSection'
-import type { CommunityAnnouncement } from './CommunityEventsSection'
+import { loadAnnouncements } from './communityArticles'
+import type { CommunityAnnouncement } from './communityArticles'
 import { safeArticleUrl } from './articleContent'
 import { getNewsIllustration } from './newsIllustration'
 import type { DashboardResponse } from '../reports/types'
@@ -43,9 +43,9 @@ async function loadCampaign(signal: AbortSignal): Promise<Campaign | null> {
     if (page + 1 >= result.totalPages) return null
   }
 }
-function latestNews() {
+async function latestNews(signal?: AbortSignal) {
   const dateKey = (article: CommunityAnnouncement) => article.date.split('/').reverse().join('-')
-  return [...loadAnnouncements()].sort((a, b) => dateKey(b).localeCompare(dateKey(a))).slice(0, 3)
+  return (await loadAnnouncements(false, signal)).sort((a, b) => dateKey(b).localeCompare(dateKey(a))).slice(0, 3)
 }
 
 function SectionHeading({ icon, title, to }: { icon: ReactNode; title: string; to?: string }) {
@@ -59,11 +59,16 @@ export function ResidentDashboard() {
   const overview = useResidentResource(loadOverview)
   const invoices = useResidentResource(loadInvoices)
   const campaign = useResidentResource(loadCampaign)
-  const [news, setNews] = useState(latestNews)
+  const [news, setNews] = useState<CommunityAnnouncement[]>([])
+  const [newsError, setNewsError] = useState('')
   useEffect(() => {
-    const refresh = () => setNews(latestNews())
-    window.addEventListener('storage', refresh)
-    return () => window.removeEventListener('storage', refresh)
+    const controller = new AbortController()
+    const refresh = () => { void latestNews(controller.signal).then(result => { if (!controller.signal.aborted) { setNews(result); setNewsError('') } }).catch(() => { if (!controller.signal.aborted) setNewsError('Chưa tải được tin tức. Vui lòng tải lại trang.') }) }
+    refresh()
+    window.addEventListener('focus', refresh)
+    window.addEventListener('community-articles:changed', refresh)
+    const timer = window.setInterval(refresh, 30000)
+    return () => { controller.abort(); window.removeEventListener('focus', refresh); window.removeEventListener('community-articles:changed', refresh); window.clearInterval(timer) }
   }, [])
   const resident = overview.data?.resident
 
@@ -75,6 +80,7 @@ export function ResidentDashboard() {
   ] : []
 
   return <div className="resident-home">
+    {newsError && <p role="alert">{newsError}</p>}
     <header className="resident-home-intro">
       {resident && <p>{resident.hasActiveHousehold ? `Căn hộ ${resident.apartmentCode} · Chuyển vào ngày ${formatDate(resident.moveInDate)}` : 'Tài khoản hiện chưa gắn với hộ gia đình đang cư trú.'}</p>}
     </header>

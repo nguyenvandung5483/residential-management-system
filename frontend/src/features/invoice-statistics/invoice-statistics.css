@@ -126,3 +126,4 @@
   .fee-month-panel { overflow-x: auto; }
   .fee-month-chart { min-width: 520px; }
 }
+.invoice-statistics-page > .invoice-statistics-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }

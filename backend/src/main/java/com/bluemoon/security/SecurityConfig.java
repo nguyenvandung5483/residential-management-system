@@ -96,6 +96,8 @@ public class SecurityConfig {
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/dashboard").authenticated();
                     requests.requestMatchers("/api/notifications/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/donations").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
+                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/community-articles", "/api/community-articles/**").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
+                    requests.requestMatchers("/api/community-articles", "/api/community-articles/**").hasAnyRole("ADMIN", "STAFF");
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/donation-campaigns", "/api/donation-campaigns/**").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
                     requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/donation-campaigns/*/qr-mock-settle").hasAnyRole("ADMIN", "STAFF", "RESIDENT");
                     requests.requestMatchers("/api/donation-campaigns", "/api/donation-campaigns/**").hasAnyRole("ADMIN", "STAFF");
