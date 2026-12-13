@@ -111,10 +111,21 @@ class VehicleManagementIntegrationTest {
             .andExpect(status().isBadRequest());
         write(admin, post("/api/vehicles"),Map.of("householdId",100002,"licensePlate","30A12345","vehicleType","BICYCLE","startDate","2026-12-01"))
             .andExpect(status().isBadRequest());
-        write(admin, post("/api/vehicles"),Map.of("householdId",100002,"licensePlate","30A12345","vehicleType","CAR","startDate","2099-12-01"))
+        write(admin, post("/api/vehicles"),Map.of("householdId",100002,"licensePlate","30A12345","vehicleType","CAR","startDate","2000-01-01"))
             .andExpect(status().isBadRequest());
         for (var param : Map.of("size","101","page","-1","type","BICYCLE","status","BAD").entrySet())
             mvc.perform(get("/api/vehicles").session(admin).param(param.getKey(),param.getValue())).andExpect(status().isBadRequest());
+    }
+    @Test void managementCanCreateAndEditFutureRegistration() throws Exception {
+        String future = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(10).toString();
+        String id = mapper.readTree(write(staff, post("/api/vehicles"),
+            Map.of("householdId",100002,"licensePlate","30A12345","vehicleType","CAR","startDate",future))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.startDate").value(future))
+            .andReturn().getResponse().getContentAsString()).get("id").asText();
+        String later = LocalDate.parse(future).plusDays(1).toString();
+        write(admin, put("/api/vehicles/"+id),
+            Map.of("householdId",100002,"licensePlate","30A12345","vehicleType","CAR","startDate",later))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.startDate").value(later));
     }
     @Test void residentAndAnonymousCannotAccessManagementAndNoDeleteEndpointExists() throws Exception {
         String id = create();

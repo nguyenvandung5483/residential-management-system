@@ -67,6 +67,18 @@ class VehicleRequestIntegrationTest {
 
 
     long latestRequest() { return jdbc.queryForObject("select max(id) from residence_requests where request_type in ('REGISTER_VEHICLE','STOP_VEHICLE')",Long.class); }
+    @Test void residentCanSubmitFutureRegistrationAndManagementCanApproveIt() throws Exception {
+        String future = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(10).toString();
+        write(resident,post("/api/residence-requests/register-vehicle"),
+            Map.of("licensePlate","30A88888","vehicleType","MOTORBIKE","startDate",future,"reason","Register in advance"))
+            .andExpect(status().isCreated());
+        long id = latestRequest();
+        write(staff,put("/api/residence-requests/"+id+"/review"),Map.of("approved",true,"note","Approved"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"));
+        em.flush(); em.clear();
+        mvc.perform(get("/api/my-vehicles").session(resident)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[0].startDate").value(future));
+    }
     @Test void vehicleReadsUseHouseholdOwnershipWithoutDependingOnMemberContacts() throws Exception {
         jdbc.update("update residents set active=0 where household_id=100002"); em.clear();
         mvc.perform(get("/api/my-vehicles").session(resident)).andExpect(status().isOk())

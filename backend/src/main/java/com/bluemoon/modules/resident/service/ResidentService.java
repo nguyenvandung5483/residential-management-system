@@ -38,6 +38,7 @@ public class ResidentService {
     private final UserRepository users;
     private final ResidenceEventService events;
     private final ResidenceRegistrationService registrations;
+    private final com.bluemoon.modules.household.repository.ResidenceRegistrationRepository registrationRepository;
 
     public ResidentService(
             ResidentRepository residents,
@@ -45,13 +46,15 @@ public class ResidentService {
             ResidentValidator validator,
             UserRepository users,
             ResidenceEventService events,
-            ResidenceRegistrationService registrations) {
+            ResidenceRegistrationService registrations,
+            com.bluemoon.modules.household.repository.ResidenceRegistrationRepository registrationRepository) {
         this.residents = residents;
         this.households = households;
         this.validator = validator;
         this.users = users;
         this.events = events;
         this.registrations = registrations;
+        this.registrationRepository = registrationRepository;
     }
 
     @Transactional(readOnly = true)
@@ -72,13 +75,41 @@ public class ResidentService {
         Boolean active = parseActiveFilter(activeFilter);
         PageRequest pageable = pageRequest(page, size, sort);
         String pattern = toPattern(q);
-        return PageResponse.from(residents.search(pattern, active, householdId, apartmentId, pageable).map(ResidentResponse::from));
+        String status = activeFilter == null ? "" : activeFilter.strip().toUpperCase(Locale.ROOT);
+        String residenceStatus = Set.of("PERMANENT_RESIDENCE", "TEMPORARY_RESIDENCE", "TEMPORARY_ABSENCE", "MOVED_OUT").contains(status) ? status : null;
+        LocalDate today = LocalDate.now(ResidentValidator.VIETNAM_ZONE);
+        var result = residents.search(pattern, active, householdId, apartmentId, residenceStatus, today, pageable);
+        var types = effectiveTypes(result.getContent(), today);
+        return PageResponse.from(result.map(resident -> response(resident, types.getOrDefault(resident.getId(), Set.of()))));
+    }
+
+    private Map<Long, Set<com.bluemoon.modules.household.entity.RegistrationType>> effectiveTypes(List<Resident> items, LocalDate today) {
+        Map<Long, Set<com.bluemoon.modules.household.entity.RegistrationType>> types = new java.util.HashMap<>();
+        if (!items.isEmpty()) {
+            for (var registration : registrationRepository.findEffectiveForResidents(items.stream().map(Resident::getId).toList(), today)) {
+                types.computeIfAbsent(registration.getResident().getId(), id -> new java.util.HashSet<>()).add(registration.getRegistrationType());
+            }
+        }
+        return types;
+    }
+
+    private ResidentResponse response(Resident resident) {
+        var types = effectiveTypes(List.of(resident), LocalDate.now(ResidentValidator.VIETNAM_ZONE));
+        return response(resident, types.getOrDefault(resident.getId(), Set.of()));
+    }
+
+    private ResidentResponse response(Resident resident, Set<com.bluemoon.modules.household.entity.RegistrationType> types) {
+        String status = "PERMANENT_RESIDENCE";
+        if (!resident.isActive()) status = "MOVED_OUT";
+        else if (types.contains(com.bluemoon.modules.household.entity.RegistrationType.TEMPORARY_ABSENCE)) status = "TEMPORARY_ABSENCE";
+        else if (types.contains(com.bluemoon.modules.household.entity.RegistrationType.TEMPORARY_RESIDENCE)) status = "TEMPORARY_RESIDENCE";
+        return ResidentResponse.from(resident, status);
     }
 
     @Transactional(readOnly = true)
     public ResidentResponse get(Long id) {
         Resident resident = residents.findByIdWithHousehold(id).orElseThrow(ResidentService::notFound);
-        return ResidentResponse.from(resident);
+        return response(resident);
     }
 
     @Transactional(readOnly = true)
@@ -103,7 +134,7 @@ public class ResidentService {
                 null,
                 events.residentSnapshot(saved),
                 manager.getId());
-        return ResidentResponse.from(saved);
+        return response(saved);
     }
 
     @Transactional
@@ -128,7 +159,7 @@ public class ResidentService {
                 beforeSnapshot,
                 events.residentSnapshot(saved),
                 manager.getId());
-        return ResidentResponse.from(saved);
+        return response(saved);
     }
 
     @Transactional
@@ -141,7 +172,7 @@ public class ResidentService {
     @Transactional
     public ResidentResponse moveOut(SessionUser actor, Long id, MoveOutResidentRequest body) {
         UserAccount manager = authorizeManagement(actor, "Chỉ quản trị viên hoặc nhân viên được ghi nhận thành viên chuyển đi");
-        return ResidentResponse.from(performMoveOut(manager, id, body));
+        return response(performMoveOut(manager, id, body));
     }
 
     @Transactional
@@ -273,6 +304,7 @@ public class ResidentService {
         return switch (value.strip().toUpperCase(Locale.ROOT)) {
             case "TRUE", "ACTIVE", "RESIDING" -> Boolean.TRUE;
             case "FALSE", "INACTIVE", "MOVED_OUT" -> Boolean.FALSE;
+            case "PERMANENT_RESIDENCE", "TEMPORARY_RESIDENCE", "TEMPORARY_ABSENCE" -> Boolean.TRUE;
             default -> throw invalid("active", "Trạng thái cư trú phải là true hoặc false");
         };
     }

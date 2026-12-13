@@ -22,11 +22,16 @@ public record ResidentResponse(
         String phone,
         String identityNumber,
         boolean active,
+        String residenceStatus,
         String note,
         Instant createdAt,
         Instant updatedAt) {
 
     public static ResidentResponse from(Resident resident) {
+        return from(resident, resident.isActive() ? "PERMANENT_RESIDENCE" : "MOVED_OUT");
+    }
+
+    public static ResidentResponse from(Resident resident, String residenceStatus) {
         Household household = resident.getHousehold();
         Apartment apartment = household.getApartment();
         return new ResidentResponse(
@@ -44,6 +49,7 @@ public record ResidentResponse(
                 resident.getPhone(),
                 resident.getIdentityNumber(),
                 resident.isActive(),
+                residenceStatus,
                 resident.getNote(),
                 resident.getCreatedAt(),
                 resident.getUpdatedAt()

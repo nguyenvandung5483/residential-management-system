@@ -58,8 +58,12 @@ public class VehicleRequestWorkflow {
         if (body == null || !validator.validate(body).isEmpty()) throw invalid("Dữ liệu yêu cầu không hợp lệ");
     }
     private void date(LocalDate date, LocalDate min) {
+        date(date, min, false);
+    }
+    private void date(LocalDate date, LocalDate min, boolean allowFuture) {
         if (date == null || date.getYear()<1 || date.getYear()>9999 || date.isBefore(min)
-            || date.isAfter(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")))) throw invalid("Ngày yêu cầu phải từ ngày bắt đầu đến hôm nay");
+            || (!allowFuture && date.isAfter(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")))))
+            throw invalid(allowFuture ? "Ngày bắt đầu phải hợp lệ và không trước ngày hộ chuyển đến" : "Ngày yêu cầu phải từ ngày bắt đầu đến hôm nay");
     }
     private void available(String plate) {
         if (registrations.existsActiveByLicensePlate(plate)) throw conflict("Biển số đang được đăng ký gửi xe");
@@ -76,7 +80,7 @@ public class VehicleRequestWorkflow {
     }
     @Transactional
     public Map<String,String> register(SessionUser actor, Registration body) throws Exception {
-        var h=contacts.lockOwnHousehold(actor); validate(body); date(body.startDate(),h.getMoveInDate());
+        var h=contacts.lockOwnHousehold(actor); validate(body); date(body.startDate(),h.getMoveInDate(),true);
         String normalized=plate(body.licensePlate()); available(normalized);
         Long pending=jdbc.queryForObject("select count(*) from residence_requests where household_id=? and request_type='REGISTER_VEHICLE' and status='PENDING' and JSON_UNQUOTE(JSON_EXTRACT(request_data,'$.licensePlate'))=?",Long.class,h.getId(),normalized);
         if (pending != null && pending>0) throw conflict("Đã có yêu cầu đăng ký biển số này đang chờ duyệt");
@@ -102,7 +106,7 @@ public class VehicleRequestWorkflow {
         contacts.head(household);
         String data=String.valueOf(request.get("request_data"));
         if ("REGISTER_VEHICLE".equals(request.get("request_type"))) {
-            var body=mapper.readValue(data,Registration.class); validate(body); date(body.startDate(),household.getMoveInDate());
+            var body=mapper.readValue(data,Registration.class); validate(body); date(body.startDate(),household.getMoveInDate(),true);
             String normalized=plate(body.licensePlate()); available(normalized);
             var created=service.create(actor,new VehicleRequest(household.getId(),normalized,body.vehicleType(),body.startDate()));
             Long registrationId=registrations.findFirstByVehicleIdOrderByIdDesc(Long.valueOf(created.id())).orElseThrow().getId();

@@ -15,6 +15,7 @@ export type Resident = {
   phone: string | null
   identityNumber: string | null
   active: boolean
+  residenceStatus: ResidenceStatus
   note: string | null
   createdAt: string
   updatedAt: string
@@ -65,6 +66,21 @@ export type ResidenceEventPage = {
 }
 
 export type RegistrationType = 'PERMANENT_RESIDENCE' | 'TEMPORARY_RESIDENCE' | 'TEMPORARY_ABSENCE'
+export type ResidenceStatus = RegistrationType | 'MOVED_OUT'
+
+export const RESIDENCE_STATUS_LABELS: Record<ResidenceStatus, string> = {
+  PERMANENT_RESIDENCE: 'Thường trú',
+  TEMPORARY_RESIDENCE: 'Tạm trú',
+  TEMPORARY_ABSENCE: 'Tạm vắng',
+  MOVED_OUT: 'Đã chuyển đi',
+}
+
+export const RESIDENCE_STATUS_TONES: Record<ResidenceStatus, 'success' | 'warning' | 'neutral'> = {
+  PERMANENT_RESIDENCE: 'success',
+  TEMPORARY_RESIDENCE: 'warning',
+  TEMPORARY_ABSENCE: 'warning',
+  MOVED_OUT: 'neutral',
+}
 export type RegistrationStatus = 'ACTIVE' | 'ENDED' | 'CANCELLED'
 export type EffectiveRegistrationState = 'EFFECTIVE' | 'UPCOMING' | 'EXPIRED' | 'ENDED' | 'CANCELLED'
 

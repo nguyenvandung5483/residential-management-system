@@ -98,7 +98,7 @@ export function VehicleEditor({ vehicle, householdId, registerAgain, onClose, on
         <div className="ui-field"><label htmlFor="vehicle-plate">Biển số</label><input className="ui-input" id="vehicle-plate" required maxLength={40} value={plate} onChange={e => setPlate(e.target.value)} autoFocus />
           <small>Ví dụ: 29A-123.45. Hệ thống tự chuẩn hóa khi lưu.</small>{fields.licensePlate && <p role="alert">{fields.licensePlate}</p>}</div>
         <div className="ui-field"><label htmlFor="vehicle-type">Loại phương tiện</label><SelectControl className="ui-input" id="vehicle-type" value={type} onChange={e => setType(e.target.value as VehicleType)}>{Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</SelectControl></div>
-        <div className="ui-field"><label htmlFor="vehicle-start">Ngày bắt đầu gửi xe</label><input className="ui-input" id="vehicle-start" required type="date" max={today()} value={start} onChange={e => setStart(e.target.value)} />{fields.startDate && <p role="alert">{fields.startDate}</p>}</div>
+        <div className="ui-field"><label htmlFor="vehicle-start">Ngày bắt đầu gửi xe</label><input className="ui-input" id="vehicle-start" required type="date" max="9999-12-31" value={start} onChange={e => setStart(e.target.value)} />{fields.startDate && <p role="alert">{fields.startDate}</p>}</div>
       </fieldset>
       {error && <p className="login-error" role="alert">{error}</p>}
       <div className="ui-modal-actions"><Button variant="secondary" disabled={busy} onClick={onClose}>Hủy</Button><Button type="submit" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu đăng ký'}</Button></div>

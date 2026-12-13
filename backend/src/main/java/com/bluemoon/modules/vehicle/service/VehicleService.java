@@ -160,8 +160,8 @@ public class VehicleService {
     private Household household(Long id, LocalDate start) {
         var h = households.findByIdForUpdate(id).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "HOUSEHOLD_NOT_FOUND", "Không tìm thấy hộ gia đình"));
         if (!h.isResiding()) throw invalid("householdId", "Hộ đã chuyển đi không được đăng ký gửi xe");
-        if (start == null || start.isBefore(h.getMoveInDate()) || start.isAfter(today()) || start.getYear() < 1 || start.getYear() > 9999)
-            throw invalid("startDate", "Ngày bắt đầu phải từ ngày hộ chuyển đến đến hôm nay");
+        if (start == null || start.isBefore(h.getMoveInDate()) || start.getYear() < 1 || start.getYear() > 9999)
+            throw invalid("startDate", "Ngày bắt đầu phải hợp lệ và không trước ngày hộ chuyển đến");
         return h;
     }
     private void requireSameHousehold(Vehicle vehicle, Household household) {

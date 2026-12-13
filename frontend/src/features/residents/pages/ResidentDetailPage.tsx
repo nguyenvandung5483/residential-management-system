@@ -13,7 +13,7 @@ import { ResidenceEventsSection } from '../../households/components/ResidenceEve
 import { ResidentFormModal } from '../components/ResidentFormModal'
 import { householdReturnTo } from '../../households/householdNavigation'
 import { ResidentMoveOutModal } from '../components/ResidentMoveOutModal'
-import { GENDER_LABELS } from '../types'
+import { GENDER_LABELS, RESIDENCE_STATUS_LABELS, RESIDENCE_STATUS_TONES } from '../types'
 import type { Resident } from '../types'
 import '../residents.css'
 
@@ -68,7 +68,7 @@ export function ResidentDetailPage() {
       : data && <>
         <section className="panel resident-summary" aria-label="Thông tin nhân khẩu">
           <span className="resident-avatar resident-avatar--large" aria-hidden="true">{data.fullName.trim().split(/\s+/).at(-1)?.charAt(0).toLocaleUpperCase('vi')}</span>
-          <div className="resident-summary-name"><h2>{data.fullName}</h2><div className="resident-summary-meta"><span>{data.relationship === 'HEAD' ? 'Chủ hộ' : data.relationship}</span><span>Căn hộ {data.apartmentCode || '—'}</span><Badge tone={data.active ? 'success' : 'neutral'}>{data.active ? 'Đang cư trú' : 'Đã chuyển đi'}</Badge></div></div>
+          <div className="resident-summary-name"><h2>{data.fullName}</h2><div className="resident-summary-meta"><span>{data.relationship === 'HEAD' ? 'Chủ hộ' : data.relationship}</span><span>Căn hộ {data.apartmentCode || '—'}</span><Badge tone={RESIDENCE_STATUS_TONES[data.residenceStatus]}>{RESIDENCE_STATUS_LABELS[data.residenceStatus]}</Badge></div></div>
           {canManage && <RowActions>
             <ActionButton action="edit" blockedReason={!data.active ? 'Không thể chỉnh sửa nhân khẩu đã ngừng cư trú.' : undefined} onClick={() => setEditing(true)}>Chỉnh sửa</ActionButton>
             <ActionButton action="moveOut" blockedReason={!data.active ? 'Nhân khẩu đã ngừng cư trú.' : data.representative || data.relationship === 'HEAD' ? 'Cần đổi chủ hộ hoặc xác nhận cả hộ chuyển đi trước khi ghi nhận chủ hộ rời hộ.' : undefined} onClick={() => setMovingOut(true)}>Rời hộ gia đình</ActionButton>

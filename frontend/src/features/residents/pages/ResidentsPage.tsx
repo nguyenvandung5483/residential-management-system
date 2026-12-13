@@ -21,7 +21,7 @@ import '../residents.css'
 import { householdTitle } from '../../households/types'
 import type { Household } from '../../households/types'
 import { ResidentFormModal } from '../components/ResidentFormModal'
-import { GENDER_LABELS } from '../types'
+import { GENDER_LABELS, RESIDENCE_STATUS_LABELS, RESIDENCE_STATUS_TONES } from '../types'
 import type { Resident, ResidentPage } from '../types'
 
 export function ResidentsPage() {
@@ -40,7 +40,7 @@ export function ResidentsPage() {
   const q = params.get('q') || ''
   const apartmentId = params.get('apartmentId') || ''
   const householdId = params.get('householdId') || ''
-  const active = params.get('active') || ''
+  const active = params.get('status') || params.get('active') || ''
   const page = Math.max(0, Number(params.get('page')) || 0)
   const size = Number(params.get('size')) || 20
   const sort = params.get('sort') || 'fullName,asc'
@@ -88,6 +88,7 @@ export function ResidentsPage() {
   function updateQuery(values: Record<string, string>) {
     setParams(current => {
       const next = new URLSearchParams(current)
+      if ('active' in values) next.delete('status')
       for (const [key, value] of Object.entries(values)) {
         if (value) next.set(key, value)
         else next.delete(key)
@@ -139,9 +140,9 @@ export function ResidentsPage() {
     })
     exportToExcel({
       exportedBy: exportUser?.fullName || exportUser?.username || '',
-      summary: [{ label: 'Tổng nhân khẩu', value: rows.length }, { label: 'Đang cư trú', value: rows.filter(row => row.active).length }, { label: 'Đã chuyển đi', value: rows.filter(row => !row.active).length }],
+      summary: [{ label: 'Tổng nhân khẩu', value: rows.length }, ...Object.entries(RESIDENCE_STATUS_LABELS).map(([status, label]) => ({ label, value: rows.filter(row => row.residenceStatus === status).length }))],
       reportTitle: 'Danh sách nhân khẩu',
-      filters: { 'Từ khóa': q, 'Căn hộ': apartmentId ? apartments.find(item => item.id === apartmentId)?.code || 'Đã chọn căn hộ' : 'Tất cả', 'Hộ gia đình': householdId ? fixedHousehold?.representative?.fullName || 'Đã chọn hộ gia đình' : 'Tất cả', 'Cư trú': active === 'true' ? 'Đang cư trú' : active === 'false' ? 'Đã chuyển đi' : 'Tất cả', 'Sắp xếp': describeExcelSort(sort) },
+      filters: { 'Từ khóa': q, 'Căn hộ': apartmentId ? apartments.find(item => item.id === apartmentId)?.code || 'Đã chọn căn hộ' : 'Tất cả', 'Hộ gia đình': householdId ? fixedHousehold?.representative?.fullName || 'Đã chọn hộ gia đình' : 'Tất cả', 'Cư trú': Object.entries(RESIDENCE_STATUS_LABELS).find(([status]) => status === active)?.[1] || (active === 'true' ? 'Đang cư trú' : active === 'false' ? 'Đã chuyển đi' : 'Tất cả'), 'Sắp xếp': describeExcelSort(sort) },
       fileName: 'danh-sach-nhan-khau',
       sheetName: 'NhanKhau',
       columns: [
@@ -153,7 +154,7 @@ export function ResidentsPage() {
         { header: 'Quan hệ', value: r => (r.relationship === 'HEAD' ? 'Chủ hộ' : r.relationship), width: 14 },
         { header: 'Số CCCD', value: r => r.identityNumber, width: 16 },
         { header: 'Số điện thoại', value: r => r.phone || '—', width: 16 },
-        { header: 'Trạng thái cư trú', value: r => (r.active ? 'Đang cư trú' : 'Đã chuyển đi'), width: 18 },
+        { header: 'Trạng thái cư trú', value: r => RESIDENCE_STATUS_LABELS[r.residenceStatus], width: 18 },
       ],
       rows,
     })
@@ -190,8 +191,9 @@ export function ResidentsPage() {
           <SelectControl id="residents-active" className="ui-input" value={active}
             onChange={event => updateQuery({ active: event.target.value, page: '0' })}>
             <option value="">Tất cả trạng thái</option>
-            <option value="true">Đang cư trú</option>
-            <option value="false">Đã chuyển đi</option>
+            {Object.entries(RESIDENCE_STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {active === 'true' && <option value="true">Đang cư trú</option>}
+            {active === 'false' && <option value="false">Đã chuyển đi</option>}
           </SelectControl>
         </div>
         <div className="ui-field">
@@ -239,7 +241,7 @@ export function ResidentsPage() {
           {
             key: 'active',
             title: 'Trạng thái cư trú',
-            render: row => <Badge tone={row.active ? 'success' : 'neutral'}>{row.active ? 'Đang cư trú' : 'Đã chuyển đi'}</Badge>,
+            render: row => <Badge tone={RESIDENCE_STATUS_TONES[row.residenceStatus]}>{RESIDENCE_STATUS_LABELS[row.residenceStatus]}</Badge>,
           },
           {
             key: 'actions',

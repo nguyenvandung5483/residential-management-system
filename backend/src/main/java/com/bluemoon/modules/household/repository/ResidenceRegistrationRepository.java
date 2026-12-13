@@ -16,6 +16,12 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ResidenceRegistrationRepository extends JpaRepository<ResidenceRegistration, Long> {
+    @Query("select rr from ResidenceRegistration rr where rr.resident.id in :residentIds "
+            + "and rr.status = com.bluemoon.modules.household.entity.RegistrationStatus.ACTIVE "
+            + "and rr.startDate <= :asOfDate and (rr.endDate is null or rr.endDate >= :asOfDate)")
+    List<ResidenceRegistration> findEffectiveForResidents(@Param("residentIds") Collection<Long> residentIds,
+            @Param("asOfDate") LocalDate asOfDate);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select rr from ResidenceRegistration rr "
             + "join fetch rr.resident r "
