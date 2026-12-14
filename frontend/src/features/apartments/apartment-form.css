@@ -1,0 +1,19 @@
+.ui-modal:has(.apartment-editor) { width: min(560px, calc(100% - 32px)); }
+.apartment-form-intro { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-6); }
+.apartment-form-symbol { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; color: var(--color-primary); background: var(--color-primary-subtle); border-radius: 12px; }
+.apartment-form-intro p { margin: 0 0 var(--space-1); color: var(--color-text); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.apartment-form-intro span:not(.apartment-form-symbol) { color: var(--color-text-secondary); font-size: 12px; }
+.apartment-editor .apartment-form-fields { margin-top: 0; gap: var(--space-6); }
+.apartment-editor .apartment-form-row { gap: var(--space-4); align-items: start; }
+.apartment-editor .ui-input { min-height: 44px; --apartment-field-border: var(--color-border); border-color: var(--apartment-field-border); transition: none; }
+.apartment-editor .ui-input:not(:disabled):not([readonly]):hover { border-color: var(--apartment-field-border); }
+.apartment-editor .ui-input:focus-visible { --apartment-field-border: var(--color-primary); }
+.apartment-editor .ui-input[aria-invalid='true'] { --apartment-field-border: var(--color-danger); }
+.apartment-form-note { margin: 0; padding: var(--space-3); color: var(--color-neutral); background: var(--color-neutral-subtle); border-radius: var(--radius-control); font-size: 13px; line-height: 1.6; }
+.apartment-form-error { margin: var(--space-4) 0 0; padding: var(--space-3); color: var(--color-danger); background: var(--color-danger-subtle); border: 1px solid var(--color-danger); border-radius: var(--radius-control); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.apartment-editor .ui-modal-actions { gap: var(--space-3); }
+@media (max-width: 480px) {
+  .apartment-editor .apartment-form-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+  .apartment-editor .ui-modal-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .apartment-editor .ui-modal-actions .ui-button { padding-inline: var(--space-2); }
+}

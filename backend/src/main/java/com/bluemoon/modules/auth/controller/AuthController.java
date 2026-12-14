@@ -72,6 +72,8 @@ public class AuthController {
     public record LoginRequest(
             @NotBlank(message = "Vui lòng nhập tên đăng nhập") @Size(max = 64, message = "Tên đăng nhập tối đa 64 ký tự") String username,
             @NotBlank(message = "Vui lòng nhập mật khẩu") @Size(max = 256, message = "Mật khẩu quá dài") String password) {
+        @com.fasterxml.jackson.annotation.JsonAnySetter
+        public void rejectUnknown(String field, Object value) { throw new IllegalArgumentException("Unsupported login field"); }
         @Override public String toString() { return "LoginRequest[credentials=REDACTED]"; }
     }
     public record CsrfResponse(String headerName, String token) {}

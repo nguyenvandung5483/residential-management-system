@@ -24,6 +24,7 @@ class AuthIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
     @Autowired JdbcTemplate jdbc;
+    @Autowired org.springframework.security.crypto.password.PasswordEncoder encoder;
 
     record Token(MockHttpSession session, String header, String value) {}
     Token token(MockHttpSession session) throws Exception {
@@ -136,5 +137,62 @@ class AuthIntegrationTest {
             mvc.perform(get("/api/auth/me").session(token.session())).andExpect(status().isUnauthorized());
             assertThat(token.session().isInvalid()).isTrue();
         } finally { jdbc.update("update users set auth_version=? where username='test_admin'", before); }
+    }
+
+    @Test void residentCanLoginWithTrimmedUsernameAndUntrimmedPassword() throws Exception {
+        String username = "p2_" + java.util.UUID.randomUUID().toString().replace("-", "");
+        String password = " Resident-Test-2026 ";
+        jdbc.update("insert into users(username,password_hash,full_name,role,active,auth_version,created_at,updated_at) values(?,?,?,'RESIDENT',true,0,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))",
+                username, encoder.encode(password), "Resident auth test");
+        try {
+            var token = token(null);
+            var result = login(token,"  "+username+"  ",password,200);
+            var user = mapper.readTree(result.getResponse().getContentAsString());
+            assertThat(user.get("role").asText()).isEqualTo("RESIDENT");
+            assertThat(result.getResponse().getContentAsString()).doesNotContain("password", "authVersion", "$2");
+            mvc.perform(get("/api/auth/me").session(token.session())).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.username").value(username));
+            login(token(null),username,password.trim(),401);
+        } finally { jdbc.update("delete from users where username=?",username); }
+    }
+
+    @Test void loginRejectsIdentityAndRoleFieldsInsteadOfTrustingClientPayload() throws Exception {
+        for (String field : new String[]{"role", "userId", "active"}) {
+            var token=token(null);
+            var body=new java.util.HashMap<String,Object>();
+            body.put("username","test_staff");body.put("password","Staff-Test-Only-2026");body.put(field,"ADMIN");
+            mvc.perform(post("/api/auth/login").session(token.session()).header(token.header(),token.value())
+                    .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body)))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+            mvc.perform(get("/api/auth/me").session(token.session())).andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test void revokedSessionWriteReturnsUnauthenticatedBeforeCsrfAndClearsCookie() throws Exception {
+        var token=token(null);login(token,"test_staff","Staff-Test-Only-2026",200);
+        var csrf=token(token.session());
+        var before=jdbc.queryForMap("select active,auth_version,full_name from users where username='test_staff'");
+        try {
+            jdbc.update("update users set active=false,auth_version=auth_version+1 where username='test_staff'");
+            mvc.perform(put("/api/users/me").session(csrf.session()).header(csrf.header(),csrf.value())
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"fullName\":\"Must not be saved\"}"))
+                    .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+                    .andExpect(cookie().maxAge("JSESSIONID",0));
+            assertThat(csrf.session().isInvalid()).isTrue();
+            assertThat(jdbc.queryForObject("select full_name from users where username='test_staff'",String.class)).isEqualTo(before.get("full_name"));
+        } finally { jdbc.update("update users set active=?,auth_version=? where username='test_staff'",before.get("active"),before.get("auth_version")); }
+    }
+
+    @Test void revokedSessionCanObtainAnonymousCsrfAndLoginAgain() throws Exception {
+        var initial=token(null);login(initial,"test_admin","Admin-Test-Only-2026",200);
+        long before=jdbc.queryForObject("select auth_version from users where username='test_admin'",Long.class);
+        try {
+            jdbc.update("update users set auth_version=auth_version+1 where username='test_admin'");
+            var recovered=token(initial.session());
+            assertThat(initial.session().isInvalid()).isTrue();
+            assertThat(recovered.session()).isNotSameAs(initial.session());
+            login(recovered,"test_admin","Admin-Test-Only-2026",200);
+            mvc.perform(get("/api/auth/me").session(recovered.session())).andExpect(status().isOk());
+        } finally { jdbc.update("update users set auth_version=? where username='test_admin'",before); }
     }
 }

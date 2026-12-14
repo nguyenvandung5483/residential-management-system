@@ -43,3 +43,6 @@ database/backups/
 !frontend/pnpm-lock.yaml
 !frontend/yarn.lock
 !backend/.mvn/wrapper/maven-wrapper.jar
+
+# Microsoft Office temporary lock files
+~$*

@@ -1,0 +1,4 @@
+﻿.apartment-list-page .ui-table { min-width:1060px; }
+.apartment-list-page .ui-table td:first-child { color:var(--color-primary); }
+.apartment-list-page .apartments-scroll-hint { display:none; }
+@media(max-width:1300px) { .apartment-list-page .apartments-scroll-hint { display:block; margin:0 0 8px; } }

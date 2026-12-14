@@ -1,0 +1,10 @@
+﻿.households-list-page .ui-table { min-width:980px; }
+.household-head { display:flex; align-items:center; gap:12px; min-width:185px; }
+.household-head-avatar { display:grid; place-items:center; width:34px; height:34px; flex:0 0 34px; border-radius:50%; background:var(--color-primary-subtle); color:var(--color-primary); font-weight:600; }
+.household-head-name { color:var(--color-text); font-weight:600; text-decoration:none; }
+.households-list-page .muted { font-size:12px; margin-top:2px; }
+.households-list-page .apartment-link { color:var(--color-primary); font-weight:600; text-decoration:none; }
+.households-list-page a:hover { text-decoration:underline; }
+.household-statistics-error { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.household-table-hint { display:none; }
+@media(max-width:1250px) { .households-list-page .household-table-hint { display:block; margin:0 0 8px; } }

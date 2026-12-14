@@ -78,10 +78,10 @@ class UserManagementIntegrationTest {
     }
 
     @Test
-    void staffCannotAccessAnyManagementApiButStillCanUseOwnProfile() throws Exception {
+    void staffCannotManageStaffOrAdminButCanListResidentsAndUseOwnProfile() throws Exception {
         var staff = login("staff");
         var before = snapshot("admin");
-        mvc.perform(get("/api/users").session(staff)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/users").session(staff)).andExpect(status().isOk());
         write(staff, post("/api/users"), createBody("blocked")).andExpect(status().isForbidden());
         write(staff, put("/api/users/" + id("admin")), Map.of("fullName", "Blocked")).andExpect(status().isForbidden());
         write(staff, patch("/api/users/" + id("admin") + "/role"), Map.of("role", "STAFF")).andExpect(status().isForbidden());
@@ -147,6 +147,105 @@ class UserManagementIntegrationTest {
     }
 
     @Test
+    void ownerCannotBeCreatedOrAssignedThroughManagementApi() throws Exception {
+        var admin = login("admin");
+        var body = createBody("legacy");
+        body.put("role", "OWNER");
+        write(admin, post("/api/users"), body).andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select count(*) from users where username=?", Integer.class, name("legacy"))).isZero();
+        var before = snapshot("staff");
+        write(admin, patch("/api/users/" + id("staff") + "/role"), Map.of("role", "OWNER"))
+                .andExpect(status().isBadRequest());
+        assertThat(snapshot("staff")).isEqualTo(before);
+    }
+
+    @Test
+    void staffOnlyManagesResidentAccountsAndCannotChangePermissions() throws Exception {
+        var staff = login("staff");
+        var body = createBody("resident");
+        body.put("role", "RESIDENT");
+        body.put("password", "abc123");
+        write(staff, post("/api/users"), body).andExpect(status().isForbidden());
+        assertThat(users.existsByUsername(name("resident"))).isFalse();
+        // Simulate a legacy unlinked resident; never create it through the management API.
+        insert("resident", "RESIDENT");
+        Long residentId = id("resident");
+        mvc.perform(get("/api/users").session(staff).param("q", prefix))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].role").value("RESIDENT"));
+        for (String role : new String[]{"ADMIN", "STAFF"}) {
+            mvc.perform(get("/api/users").session(staff).param("role", role)).andExpect(status().isForbidden());
+            body.put("role", role);
+            write(staff, post("/api/users"), body).andExpect(status().isForbidden());
+        }
+        write(staff, put("/api/users/" + residentId), Map.of("fullName", "User resident", "email", "resident@example.test"))
+                .andExpect(status().isOk());
+        write(staff, put("/api/users/" + residentId), Map.of("fullName", "Forged Name"))
+                .andExpect(status().isBadRequest());
+        write(staff, patch("/api/users/" + residentId + "/role"), Map.of("role", "ADMIN"))
+                .andExpect(status().isForbidden());
+        write(staff, patch("/api/users/" + residentId + "/status"), Map.of("active", false))
+                .andExpect(status().isOk());
+        write(staff, patch("/api/users/" + residentId + "/status"), Map.of("active", true))
+                .andExpect(status().isOk());
+        var resident = login("resident");
+        mvc.perform(get("/api/users").session(resident)).andExpect(status().isForbidden());
+        assertThat(java.util.Arrays.stream(Role.values()).map(Enum::name).toList())
+                .containsExactly("ADMIN", "STAFF", "RESIDENT");
+        assertThatThrownBy(() -> jdbc.update("update users set role='OWNER' where id=?", residentId))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class);
+    }
+
+    @Test
+    void managementCreationRejectsResidentAndServiceAlsoChecksRolesAndCaller() throws Exception {
+        var admin = login("admin");
+        var body = createBody("blocked_resident");
+        body.put("role", "RESIDENT");
+        write(admin, post("/api/users"), body).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.role").exists());
+        assertThatThrownBy(() -> service.create(identity("admin"),
+                new CreateUserRequest(name("blocked_resident"), PASSWORD, "Blocked", Role.RESIDENT)))
+                .isInstanceOfSatisfying(UserManagementException.class, error -> {
+                    assertThat(error.status()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(error.fields()).containsKey("role");
+                });
+        for (Role role : new Role[]{Role.ADMIN, Role.STAFF, Role.RESIDENT}) {
+            body.put("role", role.name());
+            write(login("staff"), post("/api/users"), body).andExpect(status().isForbidden());
+            assertThatThrownBy(() -> service.create(identity("staff"),
+                    new CreateUserRequest(name("blocked_resident"), PASSWORD, "Blocked", role)))
+                    .isInstanceOfSatisfying(UserManagementException.class, error -> assertThat(error.status()).isEqualTo(HttpStatus.FORBIDDEN));
+        }
+        assertThat(users.existsByUsername(name("blocked_resident"))).isFalse();
+    }
+
+    @Test
+    void residentRoleCannotBeAssignedOrChangedEvenForUnlinkedLegacyAccount() throws Exception {
+        insert("legacy", "RESIDENT");
+        var admin = login("admin");
+        var legacy = login("legacy");
+        var before = snapshot("legacy");
+        for (String role : new String[]{"ADMIN", "STAFF"}) {
+            write(admin, patch("/api/users/" + id("legacy") + "/role"), Map.of("role", role))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RESIDENT_ROLE_IMMUTABLE"));
+        }
+        var staffBefore = snapshot("staff");
+        var adminBefore = snapshot("admin");
+        for (String target : new String[]{"staff", "admin", "legacy"}) {
+            write(admin, patch("/api/users/" + id(target) + "/role"), Map.of("role", "RESIDENT"))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.role").exists());
+            assertThatThrownBy(() -> service.changeRole(identity("admin"), id(target), Role.RESIDENT))
+                    .isInstanceOfSatisfying(UserManagementException.class, error -> assertThat(error.status()).isEqualTo(HttpStatus.BAD_REQUEST));
+        }
+        assertThat(snapshot("legacy")).isEqualTo(before);
+        assertThat(snapshot("staff")).isEqualTo(staffBefore);
+        assertThat(snapshot("admin")).isEqualTo(adminBefore);
+        mvc.perform(get("/api/auth/me").session(legacy)).andExpect(status().isOk());
+        mvc.perform(get("/api/users").session(admin).param("q", name("legacy")).param("role", "RESIDENT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].residing").value(false));
+    }
+
+    @Test
     void adminCreationAndCaseInsensitiveDuplicateAreHandled() throws Exception {
         var admin = login("admin");
         var body = createBody("new");
@@ -202,7 +301,7 @@ class UserManagementIntegrationTest {
         mvc.perform(get("/api/users").session(promoted)).andExpect(status().isOk());
         write(admin, patch("/api/users/" + id("staff") + "/role"), Map.of("role", "STAFF")).andExpect(status().isOk());
         mvc.perform(get("/api/users").session(promoted)).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/users").session(login("staff"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/users").session(login("staff"))).andExpect(status().isOk());
         mvc.perform(get("/api/users").session(admin)).andExpect(status().isOk());
     }
 

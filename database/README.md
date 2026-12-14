@@ -1,28 +1,42 @@
-# Database BlueMoon
+# Cơ sở dữ liệu BlueMoon
 
-## Phân chia trách nhiệm
+BlueMoon sử dụng MySQL 8.4 và Flyway để quản lý phiên bản schema. Hibernate chạy với `ddl-auto=validate` để kiểm tra cấu trúc khi khởi động.
 
-- `create_database.sql`: tạo database trống `bluemoon` khi môi trường cần chạy thủ công.
-- `../backend/src/main/resources/db/migration/`: schema chính thức, được quản lý bằng Flyway.
-- `seeds/`: dữ liệu phát triển/demo theo module, chỉ thêm khi bảng liên quan đã tồn tại.
+## Nguồn schema
 
-Đã có `V1__create_users.sql` cho bảng tài khoản. Script `create_database.sql` chỉ tạo database trống, không tạo tài khoản MySQL, không cấp quyền và không tạo bảng.
+- [database.sql](database.sql): schema chuẩn được Maven đóng gói thành baseline `B43__database.sql` cho database mới.
+- [Migration](../backend/src/main/resources/db/migration): các phiên bản nâng cấp và snapshot baseline.
+- Phiên bản migration mới nhất hiện tại: **V45**. Database mới áp dụng baseline phù hợp rồi các migration tiếp theo; database đã có lịch sử được nâng theo các migration còn thiếu.
 
-## MySQL portable trên Windows
+Giữ nguyên các migration và snapshot đã phát hành để Flyway kiểm tra checksum và hỗ trợ database cũ. Không xóa file migration chỉ vì có baseline mới hơn.
 
-Chạy `scripts/setup-local.ps1` từ gốc repo theo [README](../README.md). Script tạo server riêng tại `127.0.0.1:3307`, database `bluemoon`/`bluemoon_test`, tài khoản ứng dụng và cấu hình bí mật bị Git bỏ qua. Dữ liệu nằm trong `.local/mysql/data/`; binary trong `.tools/`. Không cài Windows service hoặc thay đổi MySQL khác trên máy.
+## Khởi tạo local
 
-`scripts/start-mysql.ps1` và `scripts/stop-mysql.ps1` kiểm tra process của dự án khi chạy/dừng. Khởi động backend sẽ chạy Flyway, sau đó validate entity với schema. Chạy lại setup/migration/initializer không nhân đôi tài khoản.
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-local.ps1
+.\Chay-BlueMoon.bat -AllowMigrations
+```
 
-## Thứ tự chuẩn bị
+Chạy lệnh từ thư mục gốc dự án. Setup tạo hai schema riêng trên MySQL local `127.0.0.1:3307`:
 
-1. Chuẩn bị MySQL và chạy `create_database.sql` bằng công cụ quản lý MySQL đang sử dụng.
-2. Tạo hoặc cấu hình tài khoản ứng dụng có quyền phù hợp với database; tên/mật khẩu được đặt qua biến môi trường backend.
-3. Chạy backend để thực hiện migration qua cấu hình Flyway của ứng dụng.
-4. Chạy initializer dev để tạo ADMIN/STAFF, rồi nạp seed của các module đã triển khai theo hướng dẫn thực tế.
+| Schema mặc định | Mục đích |
+|---|---|
+| `bluemoon` | Dữ liệu ứng dụng |
+| `bluemoon_test` | Kiểm thử backend |
 
-Không tạo thêm `schema.sql` tại đây để duy trì một bản cấu trúc độc lập. Không sửa migration đã chia sẻ/chạy ở môi trường chung; tạo migration mới.
+Thông tin kết nối nằm trong `backend/.env.local`, không đưa lên Git. Tài khoản ứng dụng được khởi tạo bởi backend trong profile `dev`; dữ liệu ba vai trò test được tạo bằng `scripts/create-test-accounts.ps1` theo [hướng dẫn](../docs/TAI_KHOAN_TEST.md).
 
-Sao lưu và kiểm thử dùng database/cấu hình riêng. Thư mục `database/backups/` bị Git bỏ qua; không đưa dữ liệu cá nhân hoặc mật khẩu thật vào repo.
+## Nâng cấp và sao lưu
 
-Tham chiếu: [mô hình và quy tắc trong hướng dẫn dự án](../BlueMoon_Huong_dan_du_an.md).
+```powershell
+.\Chay-BlueMoon.bat -CheckOnly
+.\Chay-BlueMoon.bat -AllowMigrations
+```
+
+`-CheckOnly` kiểm tra kết nối và phiên bản, không áp dụng migration. `-AllowMigrations` cho phép launcher sao lưu trước khi nâng schema; bản sao lưu nằm trong `.local/mysql/backups/`.
+
+Không import lại `database.sql` vào database đang sử dụng và không tự sửa checksum trong `flyway_schema_history`. Khi nâng cấp thất bại, kiểm tra log và bản sao lưu trước khi xử lý; không reset database để bỏ qua lỗi.
+
+## Kiểm thử
+
+Các biến `TEST_DB_URL`, `TEST_DB_USERNAME`, `TEST_DB_PASSWORD` phải trỏ đến schema kiểm thử riêng có tên kết thúc `_test`. Không dùng database ứng dụng để chạy kiểm thử. Xem [Hướng dẫn kiểm thử](../docs/TESTING.md).

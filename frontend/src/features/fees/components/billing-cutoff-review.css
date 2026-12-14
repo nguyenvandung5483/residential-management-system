@@ -1,0 +1,7 @@
+.billing-cutoff-review { display: grid; gap: 16px; margin-top: 20px; }
+.billing-cutoff-issue { margin: 0; min-width: 0; border: 1px solid #dce6ef; border-radius: 10px; padding: 16px; }
+.billing-cutoff-issue legend { padding: 0 6px; font-weight: 600; font-size: 15px; }
+.billing-payer-option { display: flex; align-items: center; gap: 12px; padding: 14px 12px; border: 1px solid #dce6ef; border-radius: 8px; margin-top: 10px; cursor: pointer; font-size: 14px; }
+.billing-payer-option:has(input:checked) { border-color: #2563eb; background: #eff6ff; }
+.billing-payer-option input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: #2563eb; }
+.billing-cutoff-issue:disabled .billing-payer-option { cursor: default; opacity: .65; }

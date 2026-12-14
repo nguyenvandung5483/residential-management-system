@@ -1,7 +1,6 @@
 package com.bluemoon.modules.apartment.repository;
 
 import com.bluemoon.modules.apartment.entity.Apartment;
-import com.bluemoon.modules.apartment.entity.ApartmentStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,7 +9,8 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
-    boolean existsByOwnerId(Long ownerId);
+    @Query("select count(a) from Apartment a where exists (select 1 from Household h where h.apartment = a and h.moveOutDate is null)")
+    long countOccupied();
     boolean existsByCode(String code);
     boolean existsByCodeAndIdNot(String code, Long id);
 
@@ -18,9 +18,18 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
     @Query("select a from Apartment a where a.id=:id")
     Optional<Apartment> findLockedById(@Param("id") Long id);
 
-    @Query("select a from Apartment a where (:pattern is null or a.code like :pattern escape '!') "
-            + "and (:floor is null or a.floor=:floor) and (:status is null or a.status=:status) "
-            + "and (:ownerId is null or a.owner.id=:ownerId)")
+    @Query("select a from Apartment a where (:pattern is null or upper(a.code) like :pattern escape '!') "
+            + "and (:floor is null or a.floor = :floor) "
+            + "and (:occupied is null "
+            + "or (:occupied = true and exists (select 1 from Household h where h.apartment = a and h.moveOutDate is null)) "
+            + "or (:occupied = false and not exists (select 1 from Household h where h.apartment = a and h.moveOutDate is null))) "
+            + "and (:residentUserId is null or exists (select 1 from Household h where h.apartment = a and h.user.id = :residentUserId and h.moveOutDate is null))")
     Page<Apartment> search(@Param("pattern") String pattern, @Param("floor") Integer floor,
-            @Param("status") ApartmentStatus status, @Param("ownerId") Long ownerId, Pageable pageable);
+            @Param("occupied") Boolean occupied, @Param("residentUserId") Long residentUserId, Pageable pageable);
+
+    @Query(value = "select a from Apartment a where not exists (select 1 from Household h where h.apartment = a and h.moveOutDate is null) "
+            + "and (:pattern is null or upper(a.code) like :pattern escape '!')",
+            countQuery = "select count(a) from Apartment a where not exists (select 1 from Household h where h.apartment = a and h.moveOutDate is null) "
+            + "and (:pattern is null or upper(a.code) like :pattern escape '!')")
+    Page<Apartment> searchVacant(@Param("pattern") String pattern, Pageable pageable);
 }

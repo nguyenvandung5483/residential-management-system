@@ -51,8 +51,8 @@ public class DevDataInitializer implements ApplicationRunner {
             throw new IllegalStateException("Dev username must contain 1 to 64 characters");
         }
         if (users.findByUsername(username).isPresent()) return;
-        if (password.length() < 12 || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
-            throw new IllegalStateException("Dev passwords must contain at least 12 characters and at most 72 UTF-8 bytes");
+        if (password.length() < 6 || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalStateException("Dev passwords must contain at least 6 characters and at most 72 UTF-8 bytes");
         }
         users.save(new UserAccount(username, encoder.encode(password), name, role));
     }

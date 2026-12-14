@@ -1,0 +1,64 @@
+.fees-list-page .fees-filter-fields { grid-template-columns: minmax(280px, 1.6fr) minmax(200px, 1fr); }
+.fees-list-page .ui-table { min-width: 960px; }
+.fees-list-page .ui-table td:nth-child(2) { min-width: 160px; max-width: 240px; overflow-wrap: anywhere; }
+.fee-description { display: block; min-width: 160px; max-width: 320px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fee-form-fields { display: grid; gap: 16px; }
+.fee-detail { margin: 0; }
+.fee-detail > div { padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+.fee-detail dt { color: var(--color-text-secondary); font-size: 13px; margin-bottom: 6px; }
+.fee-detail dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .fees-list-page .fees-filter-fields { grid-template-columns: minmax(0, 1fr); } }
+.periods-list-page .ui-filter-actions { margin-left: auto; }
+.periods-list-page .ui-table, .period-detail-page .ui-table { min-width: 900px; }
+.periods-list-page .ui-table th:first-child,
+.periods-list-page .ui-table td:first-child { min-width: 190px; }
+.periods-list-page .ui-table th:last-child,
+.periods-list-page .ui-table td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  width: 176px;
+  min-width: 176px;
+  box-sizing: border-box;
+  background: var(--color-surface);
+  box-shadow: -1px 0 0 var(--color-border);
+}
+.periods-list-page .ui-table th:last-child { background: var(--color-canvas); }
+.periods-list-page .ui-table tr:hover td:last-child { background: var(--color-primary-subtle); }
+.periods-list-page .ui-row-actions { flex-wrap: nowrap; width: max-content; }
+.period-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 20px; margin: 0 0 20px; }
+.period-summary dt { color: var(--color-text-secondary); font-size: 13px; margin-bottom: 8px; }
+.period-summary dd { margin: 0; }
+.period-price-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.period-price-toolbar .ui-hint { margin: 0; }
+.period-unit-price { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.period-breadcrumb { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+.period-breadcrumb a { color: var(--color-primary); }
+.periods-list-page .ui-badge--neutral, .period-detail-page .ui-badge--neutral { background: #f1f5f9; color: #475569; }
+.period-statistics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.periods-list-page .period-filter-fields { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); flex: 1 1 760px; }
+.period-unit-price strong { font-weight: 600; }
+.period-unit-price small { color: var(--color-text-secondary); font-size: 12px; }
+.period-detail-page { gap: 14px; }
+.period-detail-page .panel { padding: 18px; }
+.period-detail-heading .ui-page-header { margin-bottom: 6px; }
+.period-header-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--color-text-secondary); }
+.period-header-description { margin: 8px 0 0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.period-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.period-card-heading h2 { margin: 0; }
+.period-card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.period-time-grid { margin-bottom: 0; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 14px; }
+.period-detail-page .ui-table { min-width: 0; }
+.ui-modal:has(.period-history-table) { width: min(1100px, calc(100vw - 32px)); }
+.period-history-table .ui-table { min-width: 0; table-layout: fixed; }
+.period-history-table .ui-table th,
+.period-history-table .ui-table td { white-space: normal; overflow-wrap: anywhere; }
+.period-history-table .ui-table th:nth-child(1) { width: 18%; }
+.period-history-table .ui-table th:nth-child(2) { width: 21%; }
+.period-history-table .ui-table th:nth-child(3) { width: 36%; }
+.period-history-table .ui-table th:nth-child(4) { width: 25%; }
+.period-detail-page .period-price-toolbar { margin-bottom: 0; }
+@media (max-width: 1100px) { .period-statistics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .period-statistics { grid-template-columns: 1fr; } }
+@media (max-width: 1200px) { .periods-list-page .period-filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .periods-list-page .period-filter-fields { grid-template-columns: minmax(0, 1fr); } }

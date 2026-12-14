@@ -57,6 +57,7 @@ public class UserAccount {
     public Long getId() { return id; }
     public String getUsername() { return username; }
     public String getPasswordHash() { return passwordHash; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public String getFullName() { return fullName; }
     public String getEmail() { return email; }
     public String getPhone() { return phone; }
@@ -69,10 +70,11 @@ public class UserAccount {
     public void updateContact(String fullName, String email, String phone) {
         this.fullName = fullName;
         this.email = email;
-        this.phone = phone;
+        this.phone = role == Role.ADMIN || role == Role.STAFF ? phone : null;
     }
 
     public void changeRole(Role role) {
+        if (role != Role.ADMIN && role != Role.STAFF) this.phone = null;
         if (this.role != role) { this.role = role; authVersion++; }
     }
 

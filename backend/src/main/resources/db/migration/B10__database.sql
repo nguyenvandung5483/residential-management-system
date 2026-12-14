@@ -1,0 +1,189 @@
+-- BlueMoon: schema HIEN TAI duy nhat, tuong duong migrations V1-V10.
+-- Backend dong goi file nay thanh Flyway baseline B10 khi build.
+-- Dung cho database MOI. Database da co Flyway history tiep tuc dung migration nang cap.
+-- Khong import file nay len database dang co du lieu; khong chua seed tai khoan/du lieu ca nhan.
+-- Thiet ke muc tieu va cac module chua trien khai: BlueMoon_v1.0_Codex_Spec.md.
+
+
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!50503 SET NAMES utf8mb4 */;
+/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
+/*!40103 SET TIME_ZONE='+00:00' */;
+/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
+/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
+/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `users` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `username` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `password_hash` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `full_name` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `role` enum('ADMIN','STAFF','OWNER','RESIDENT') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `active` tinyint(1) NOT NULL DEFAULT '1',
+  `auth_version` bigint NOT NULL DEFAULT '0',
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `email` varchar(254) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `phone` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_users_username` (`username`),
+  CONSTRAINT `ck_resident_account_phone` CHECK (((`role` in (_utf8mb4'ADMIN',_utf8mb4'STAFF')) or (`phone` is null)))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `account_management_lock` (
+  `id` tinyint NOT NULL,
+  PRIMARY KEY (`id`),
+  CONSTRAINT `ck_account_management_singleton` CHECK ((`id` = 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `apartments` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `code` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `floor` int NOT NULL,
+  `area` decimal(8,2) NOT NULL,
+  `status` enum('ACTIVE','INACTIVE') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ACTIVE',
+  `payer_name` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `payer_phone` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `payer_address` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `owner_user_id` bigint DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_apartments_code` (`code`),
+  KEY `ix_apartments_floor` (`floor`),
+  KEY `ix_apartment_owner` (`owner_user_id`),
+  CONSTRAINT `fk_apartment_owner` FOREIGN KEY (`owner_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `ck_apartments_area` CHECK (((`area` > 0) and (`area` <= 100000))),
+  CONSTRAINT `ck_apartments_floor` CHECK ((`floor` between 1 and 100))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `apartment_code_sequence` (
+  `id` int NOT NULL,
+  `next_value` bigint NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `household_code_sequence` (
+  `id` int NOT NULL,
+  `next_value` bigint NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `households` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `code` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `apartment_id` bigint DEFAULT NULL,
+  `representative_resident_id` bigint DEFAULT NULL,
+  `status` enum('ACTIVE','INACTIVE') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ACTIVE',
+  `move_in_date` date DEFAULT NULL,
+  `note` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `user_id` bigint DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_households_code` (`code`),
+  UNIQUE KEY `uk_households_apartment` (`apartment_id`),
+  UNIQUE KEY `uk_households_representative` (`representative_resident_id`),
+  UNIQUE KEY `uk_households_user` (`user_id`),
+  KEY `ix_households_status` (`status`),
+  KEY `fk_households_representative_member` (`representative_resident_id`,`id`),
+  CONSTRAINT `fk_households_apartment` FOREIGN KEY (`apartment_id`) REFERENCES `apartments` (`id`),
+  CONSTRAINT `fk_households_representative` FOREIGN KEY (`representative_resident_id`) REFERENCES `residents` (`id`),
+  CONSTRAINT `fk_households_representative_member` FOREIGN KEY (`representative_resident_id`, `id`) REFERENCES `residents` (`id`, `household_id`),
+  CONSTRAINT `fk_households_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `residents` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `household_id` bigint DEFAULT NULL,
+  `full_name` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `date_of_birth` date DEFAULT NULL,
+  `gender` enum('MALE','FEMALE','OTHER') COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `relationship` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `phone` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `national_id` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `status` enum('RESIDING','TEMPORARY_RESIDENT','TEMPORARY_ABSENT','MOVED_OUT') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'RESIDING',
+  `note` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `active_head_household_id` bigint GENERATED ALWAYS AS ((case when ((`relationship` = _utf8mb4'HEAD') and (`status` <> _utf8mb4'MOVED_OUT')) then `household_id` else NULL end)) STORED,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_residents_national_id` (`national_id`),
+  UNIQUE KEY `uk_residents_id_household` (`id`,`household_id`),
+  UNIQUE KEY `uk_residents_active_head` (`active_head_household_id`),
+  KEY `ix_residents_household` (`household_id`),
+  KEY `ix_residents_full_name` (`full_name`),
+  KEY `ix_residents_status` (`status`),
+  CONSTRAINT `fk_residents_household` FOREIGN KEY (`household_id`) REFERENCES `households` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `legacy_contact_archive` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `source_type` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `source_id` bigint NOT NULL,
+  `email` varchar(254) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `phone` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `archived_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `residence_requests` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `household_id` bigint NOT NULL,
+  `resident_id` bigint NOT NULL,
+  `request_type` enum('UPDATE_RESIDENT') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UPDATE_RESIDENT',
+  `request_data` json NOT NULL,
+  `before_snapshot` json NOT NULL,
+  `reason` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `status` enum('PENDING','APPROVED','REJECTED','CANCELLED') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'PENDING',
+  `requested_by` bigint NOT NULL,
+  `reviewed_by` bigint DEFAULT NULL,
+  `review_note` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `reviewed_at` datetime(6) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_contact_request_resident` (`resident_id`),
+  KEY `fk_contact_request_requester` (`requested_by`),
+  KEY `fk_contact_request_reviewer` (`reviewed_by`),
+  KEY `ix_contact_requests_household_status` (`household_id`,`status`,`created_at`),
+  CONSTRAINT `fk_contact_request_household` FOREIGN KEY (`household_id`) REFERENCES `households` (`id`),
+  CONSTRAINT `fk_contact_request_requester` FOREIGN KEY (`requested_by`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_contact_request_resident` FOREIGN KEY (`resident_id`) REFERENCES `residents` (`id`),
+  CONSTRAINT `fk_contact_request_reviewer` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
+
+/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
+/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
+
+
+-- Du lieu ky thuat bat buoc; du lieu nghiep vu va tai khoan do ung dung tao.
+INSERT INTO account_management_lock(id) VALUES (1);
+INSERT INTO apartment_code_sequence(id,next_value) VALUES (1,1);
+INSERT INTO household_code_sequence(id,next_value) VALUES (1,1);

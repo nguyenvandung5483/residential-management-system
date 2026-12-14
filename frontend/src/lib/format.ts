@@ -34,3 +34,10 @@ export function formatDateTime(value: string | null | undefined): string {
   if (formatDate(value.slice(0, 10)) === '—' || hour > 23 || minute > 59 || second > 59) return '—'
   return Number.isFinite(date.getTime()) ? timestamp.format(date) : '—'
 }
+
+export function maskIdentityNumber(value: string | null | undefined): string {
+  if (!value) return '—'
+  const clean = value.trim()
+  if (clean.length <= 4) return clean
+  return `${'•'.repeat(clean.length - 4)}${clean.slice(-4)}`
+}

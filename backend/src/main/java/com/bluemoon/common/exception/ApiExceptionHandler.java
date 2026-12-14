@@ -21,6 +21,12 @@ import java.util.Map;
 public class ApiExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
+    @ExceptionHandler(BusinessException.class)
+    ResponseEntity<ApiErrorResponse> business(BusinessException error) {
+        return ResponseEntity.status(error.status())
+                .body(new ApiErrorResponse(error.code(), error.getMessage(), error.fields(), Map.of(), Instant.now()));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ApiErrorResponse> validation(MethodArgumentNotValidException error) {
         Map<String, String> fields = new LinkedHashMap<>();
@@ -58,6 +64,12 @@ public class ApiExceptionHandler {
     ResponseEntity<ApiErrorResponse> databaseUnavailable(DataAccessException error) {
         log.error("Database operation failed", error);
         return ResponseEntity.status(503).body(ApiErrorResponse.of("DATABASE_UNAVAILABLE", "Database chưa sẵn sàng. Vui lòng thử lại."));
+    }
+
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    ResponseEntity<ApiErrorResponse> businessStatus(org.springframework.web.server.ResponseStatusException error) {
+        return ResponseEntity.status(error.getStatusCode()).body(ApiErrorResponse.of("REQUEST_REJECTED",
+                error.getReason() == null ? "Yêu cầu không hợp lệ hoặc không có quyền" : error.getReason()));
     }
 
     @ExceptionHandler(Exception.class)

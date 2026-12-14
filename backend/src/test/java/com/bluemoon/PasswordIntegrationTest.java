@@ -131,13 +131,21 @@ class PasswordIntegrationTest {
     }
 
     @Test
+    void sixCharacterPasswordCanBeSetAndUsedToLogin() throws Exception {
+        var session = login("STAFF", OLD, 200);
+        change(session, body(OLD, "abc123", "abc123")).andExpect(status().isNoContent());
+        login("STAFF", "abc123", 200);
+        login("STAFF", OLD, 401);
+    }
+
+    @Test
     void invalidPasswordsAreRejectedWithoutPartialWrites() throws Exception {
         var session = login("STAFF", OLD, 200);
         var before = snapshot("STAFF");
-        for (var invalid : new Map[]{body(OLD, NEW, "Does-not-match"), body(OLD, OLD, OLD),
+        for (Map<String, String> invalid : java.util.List.of(body(OLD, NEW, "Does-not-match"), body(OLD, OLD, OLD),
                 body(OLD, "short", "short"), body(OLD, " ".repeat(12), " ".repeat(12)),
                 body(OLD, "a".repeat(73), "a".repeat(73)), body(OLD, "ệ".repeat(25), "ệ".repeat(25)),
-                body("ệ".repeat(25), NEW, NEW), body("", NEW, NEW), Map.of()}) {
+                body("ệ".repeat(25), NEW, NEW), body("", NEW, NEW), Map.<String, String>of())) {
             change(session, invalid).andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
             assertThat(snapshot("STAFF")).isEqualTo(before);
@@ -191,7 +199,7 @@ class PasswordIntegrationTest {
         mvc.perform(post("/api/auth/change-password").session(stale)
                 .header(token.get("headerName").asText(), token.get("token").asText())
                 .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body(OLD, "Blocked-password", "Blocked-password"))))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
         assertThat(stale.isInvalid()).isTrue();
         assertThat(snapshot("STAFF")).isEqualTo(after);
     }

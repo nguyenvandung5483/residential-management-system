@@ -1,0 +1,319 @@
+.receipts-list-page .receipts-filter-fields {
+  grid-template-columns: minmax(210px, 1.5fr) repeat(2, minmax(145px, .85fr)) repeat(2, minmax(145px, .9fr)) minmax(150px, .9fr);
+  flex: 1 1 820px;
+}
+
+.receipts-list-page .ui-filter-actions {
+  margin-left: auto;
+}
+
+.receipts-list-page .ui-table {
+  min-width: 980px;
+}
+
+.receipt-amount-cell {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.receipt-title-hint {
+  display: block;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.receipt-voucher {
+  display: grid;
+  gap: 18px;
+}
+
+.receipt-voucher-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px;
+  background: var(--color-primary-subtle);
+  border: 1px solid #dbe7fe;
+  border-radius: 12px;
+}
+
+.receipt-voucher-eyebrow {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  color: var(--color-brand-deep);
+}
+
+.receipt-voucher-header h3 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--color-text);
+}
+
+.receipt-voucher-code {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.receipt-voucher-items h4 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: var(--color-text);
+}
+
+.receipt-voucher-items .ui-table {
+  min-width: 0;
+}
+
+.receipt-voucher-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  background: var(--color-canvas);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.receipt-voucher-total span {
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.receipt-voucher-total strong {
+  font-size: 20px;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.receipt-voucher-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.receipt-voucher-signatures {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .receipts-list-page .receipts-filter-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .receipts-list-page .receipts-filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .receipt-voucher-header {
+    flex-direction: column;
+  }
+}
+
+@media print {
+  @page {
+    size: auto;
+    margin: 14mm;
+  }
+
+  #app-sidebar,
+  .app-header,
+  .skip-link,
+  .mobile-menu-backdrop,
+  .ui-toast,
+  .ui-modal-heading,
+  .ui-modal-footer,
+  .receipt-no-print {
+    display: none !important;
+  }
+
+  .app-layout {
+    display: block !important;
+    min-height: auto !important;
+  }
+
+  .app-scroll,
+  .app-content {
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* Keep the voucher's ancestor chain: the dialog is nested inside the page. */
+  body:has(dialog.ui-modal[open] .receipt-voucher) .app-content :not(:has(.receipt-voucher)):not(.receipt-voucher):not(.receipt-voucher *) {
+    display: none !important;
+  }
+
+  body:has(dialog.ui-modal[open] .receipt-voucher) .app-content :has(.receipt-voucher) {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  dialog.ui-modal[open]:has(.receipt-voucher) {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    overflow: visible !important;
+  }
+
+  dialog.ui-modal[open]:has(.receipt-voucher)::backdrop {
+    display: none;
+  }
+
+  dialog.ui-modal[open]:has(.receipt-voucher) .ui-modal-content,
+  dialog.ui-modal[open]:has(.receipt-voucher) .ui-modal-body {
+    overflow: visible !important;
+    max-height: none !important;
+    padding: 0 !important;
+  }
+
+  .receipt-voucher-header {
+    background: #fff !important;
+    border: 1px solid #cbd5e1 !important;
+    print-color-adjust: exact;
+  }
+
+  .receipt-voucher-items .ui-table-region {
+    overflow: visible !important;
+  }
+
+  .receipt-voucher-items tr,
+  .receipt-voucher-total {
+    break-inside: avoid;
+  }
+
+  .receipt-voucher-signatures {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    margin-top: 28px;
+    text-align: center;
+    page-break-inside: avoid;
+  }
+
+  .receipt-voucher-signatures strong {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 13px;
+  }
+
+  .receipt-voucher-signatures small {
+    color: #475569;
+    font-size: 12px;
+  }
+}
+
+.receipt-campaign-context { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; }
+.receipt-campaign-context .ui-hint { margin: 6px 0 0; }
+
+/* Campaign contribution receipts */
+.donation-receipts-page { gap: 20px; color: #101538; }
+.donation-receipts-heading { display: flex; align-items: flex-start; gap: 18px; margin: 4px 0 6px; }
+.donation-receipts-heading > .ui-icon { width: 40px; height: 40px; color: #1261ff; margin-top: 2px; }
+.donation-receipts-heading h1 { margin: 0 0 6px; font-size: 30px; line-height: 1.3; letter-spacing: -.6px; }
+.donation-receipts-heading p { margin: 0; font-size: 15px; }
+.donation-receipts-page .panel { background: linear-gradient(115deg, #fff, #f9fbff); border: 1px solid #d8e4fa; border-radius: 18px; box-shadow: 0 4px 12px #2455a508; }
+.donation-receipts-summary { display: grid; grid-template-columns: 145px minmax(240px, 1.4fr) minmax(180px, 1fr) minmax(145px, .8fr) minmax(145px, .8fr); align-items: center; gap: 20px; padding: 22px; min-height: 174px; }
+.donation-receipts-art { display: grid; place-items: center; width: 140px; height: 132px; border-radius: 60% 35% 50% 35%; background: linear-gradient(135deg, #f0f7ff, #e4efff); color: #2474ff; }
+.donation-receipts-art > .ui-icon { width: 88px; height: 88px; stroke-width: 1.4; }
+.donation-receipts-campaign { border-left: 1px solid #cbd9f2; padding-left: 22px; }
+.donation-receipts-campaign h2 { font-size: 25px; line-height: 1.3; margin: 0 0 12px; }
+.donation-receipts-campaign > p { display: flex; align-items: center; gap: 12px; font-size: 16px; margin: 0 0 12px; }
+.donation-receipts-campaign > p .ui-icon { color: #475d90; }
+.donation-receipts-status { display: inline-flex; align-items: center; gap: 8px; border-radius: 24px; padding: 7px 16px; background: #e9edf5; color: #425074; font-weight: 600; }
+.donation-receipts-status.is-open { background: #def9de; color: #087919; }
+.donation-receipts-status > span { width: 9px; height: 9px; background: currentColor; border-radius: 50%; }
+.donation-receipts-metric { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; padding-left: 30px; border-left: 1px solid #cbd9f2; }
+.donation-receipts-metric > .ui-icon { box-sizing: content-box; width: 25px; height: 25px; padding: 6px; background: #e7f0ff; color: #0758ff; border-radius: 14px; }
+.donation-receipts-metric > span { font-size: 16px; }
+.donation-receipts-metric strong { font-size: clamp(24px, 1.9vw, 32px); line-height: 1.2; white-space: nowrap; }
+.donation-receipts-metric .is-money { color: #087b1c; }
+.donation-receipts-summary-error { font-size: 13px; color: var(--color-danger); }
+.donation-receipts-page .donation-receipts-card { padding: 20px 22px; gap: 20px; }
+.donation-receipts-card .ui-data-card-heading h2 { font-size: 24px; font-weight: 700; }
+.donation-receipts-card .ui-list-count { border-radius: 24px; background: #edf2fc; color: #101538; padding: 8px 16px; font-size: 15px; }
+.donation-receipts-page .donation-receipts-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.donation-receipts-filters > .donation-receipts-select { flex: 1 1 150px; min-width: 0; }
+.donation-receipts-filters > .donation-receipts-date-range { flex-basis: 100%; }
+.donation-receipts-filters > .ui-field > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.donation-receipts-filters > .ui-field { min-width: 0; }
+.donation-receipts-filters .ui-input, .donation-receipts-filters .ui-dropdown-trigger, .donation-receipts-filters > .ui-button { min-height: 44px; border-radius: 9px; }
+.donation-receipts-filters > .ui-button { background: #e6efff; border-color: #e6efff; white-space: nowrap; }
+.donation-receipts-date-range { grid-column: 1 / -1; display: flex; gap: 16px; flex-wrap: wrap; }
+.donation-receipts-date-range .ui-field { flex: 0 1 240px; }
+.donation-receipts-page .ui-table-region { border: 1px solid #d2dff8; border-radius: 13px; }
+.donation-receipts-page .ui-table { min-width: 960px; font-size: 15px; }
+.donation-receipts-page .ui-table th { background: linear-gradient(100deg, #eef3fc, #e3ecfc); color: #16234c; font-weight: 600; white-space: nowrap; }
+.donation-receipts-page .ui-table th, .donation-receipts-page .ui-table td { padding: 12px 20px; vertical-align: middle; }
+.donation-receipts-page .ui-table tbody tr:nth-child(even) { background: #f8faff; }
+.donation-receipt-code { padding: 0; border: 0; background: transparent; font: inherit; font-weight: 700; color: #004bff; cursor: pointer; }
+.donation-receipt-code:hover { text-decoration: underline; }
+.donation-receipt-code:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; }
+.donation-receipt-inline { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }
+.donation-receipt-inline > .ui-icon { color: #405581; width: 19px; height: 19px; flex-shrink: 0; }
+.donation-receipt-method { display: inline-flex; align-items: center; gap: 9px; padding: 5px 10px; font-size: 14px; border-radius: 9px; white-space: nowrap; }
+.donation-receipt-method > .ui-icon { width: 19px; height: 19px; }
+.donation-receipt-method.method-qr { background: #e0edff; color: #0756eb; }
+.donation-receipt-method.method-cash { background: #fff0da; color: #b45b06; }
+.donation-receipts-page .receipt-amount-cell { color: #087b1c; font-size: 17px; }
+.donation-receipts-page .ui-table th:last-child, .donation-receipts-page .ui-table td:last-child { text-align: center; }
+.donation-receipt-view.ui-button { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; width: 44px; padding: 4px 10px; border-radius: 10px; color: #223c72; background: #fff; border: 1px solid #d0ddf5; }
+.donation-receipts-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: #4f5e80; font-size: 14px; }
+.donation-receipts-footer nav, .donation-receipts-page-item { display: flex; align-items: center; gap: 8px; }
+.donation-receipts-footer .ui-button { display: grid; place-items: center; min-width: 38px; min-height: 38px; padding: 6px; border-radius: 9px; }
+@media (max-width: 1350px) {
+  .donation-receipts-summary { grid-template-columns: 100px minmax(220px, 1.2fr) repeat(3, minmax(120px, 1fr)); gap: 14px; }
+  .donation-receipts-art { width: 100px; height: 110px; }
+  .donation-receipts-art > .ui-icon { width: 70px; height: 70px; }
+  .donation-receipts-metric { padding-left: 16px; }
+  .donation-receipts-campaign { padding-left: 16px; }
+  .donation-receipts-campaign h2 { font-size: 22px; }
+  .donation-receipts-metric > span, .donation-receipts-campaign > p { font-size: 14px; }
+  .donation-receipts-page .donation-receipts-filters { grid-template-columns: minmax(220px, 1.6fr) repeat(2, minmax(155px, 1fr)); }
+}
+@media (max-width: 1050px) {
+  .donation-receipts-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .donation-receipts-art { display: none; }
+  .donation-receipts-campaign { grid-column: 1 / -1; border: 0; padding: 0 0 12px; border-bottom: 1px solid #d8e4fa; }
+  .donation-receipts-metric { padding-left: 12px; }
+}
+@media (max-width: 650px) {
+  .donation-receipts-heading h1 { font-size: 24px; }
+  .donation-receipts-heading { gap: 12px; }
+  .donation-receipts-heading > .ui-icon { width: 30px; height: 30px; flex-shrink: 0; }
+  .donation-receipts-page .donation-receipts-filters { grid-template-columns: 1fr; }
+  .donation-receipts-summary { grid-template-columns: 1fr; }
+  .donation-receipts-metric { border: 0; padding: 8px 0; }
+  .donation-receipts-page .donation-receipts-card { padding: 16px; }
+  .donation-receipts-footer { align-items: flex-start; flex-direction: column; }
+}
+.donation-receipts-select { position: relative; min-width: 0; }
+.donation-receipts-select > .ui-icon { position: absolute; left: 12px; top: 12px; width: 20px; height: 20px; z-index: 1; color: #2a4274; pointer-events: none; }
+.donation-receipts-select .ui-dropdown-trigger { padding-left: 42px; }
+.donation-receipts-select .ui-field > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

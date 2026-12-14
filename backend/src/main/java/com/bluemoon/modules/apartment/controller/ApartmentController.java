@@ -19,21 +19,20 @@ public class ApartmentController {
     private final ApartmentService apartments;
     public ApartmentController(ApartmentService apartments) { this.apartments = apartments; }
     @GetMapping
-    public PageResponse<ApartmentResponse> list(@AuthenticationPrincipal SessionUser actor, @RequestParam(defaultValue = "") String q, @RequestParam(required = false) Integer floor,
-            @RequestParam(defaultValue = "") String status, @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size, @RequestParam(defaultValue = "code,asc") String sort) {
-        return apartments.list(actor, q, floor, status, page, size, sort);
+    public PageResponse<ApartmentResponse> list(@AuthenticationPrincipal SessionUser actor, @RequestParam(defaultValue = "") String q,
+            @RequestParam(required = false) Integer floor, @RequestParam(defaultValue = "") String occupancy,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "code,asc") String sort) {
+        return apartments.list(actor, q, floor, occupancy, page, size, sort);
     }
     @GetMapping("/{id}")
-    public ApartmentResponse detail(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id) { return apartments.detail(actor, id); }
-    @GetMapping("/owner-candidates")
-    public PageResponse<ApartmentResponse.OwnerResponse> candidates(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "0") int page) {
-        return apartments.ownerCandidates(q, page);
-    }
-    @PutMapping("/{id}/owner")
-    public ApartmentResponse owner(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id, @Valid @RequestBody AssignOwnerRequest body) {
-        return apartments.assignOwner(actor, id, body.userId());
-    }
+    public ApartmentDetailResponse detail(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id) { return apartments.detail(actor, id); }
+    @GetMapping("/statistics")
+    public ApartmentService.Statistics statistics(@AuthenticationPrincipal SessionUser actor) { return apartments.statistics(actor); }
+    @GetMapping("/{id}/residence-history")
+    public java.util.List<ApartmentService.ResidenceHistory> history(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id) { return apartments.history(actor, id); }
+    @GetMapping("/{id}/events")
+    public java.util.List<com.bluemoon.modules.household.dto.ResidenceEventResponse> events(@AuthenticationPrincipal SessionUser actor, @PathVariable Long id) { return apartments.events(actor, id); }
     @PostMapping
     public ResponseEntity<ApartmentResponse> create(@AuthenticationPrincipal SessionUser actor, @Valid @RequestBody ApartmentRequest body) {
         var result = apartments.create(actor, body);

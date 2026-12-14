@@ -1,0 +1,20 @@
+CREATE TABLE residence_requests (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    household_id BIGINT NOT NULL,
+    resident_id BIGINT NOT NULL,
+    request_type ENUM('UPDATE_RESIDENT') NOT NULL DEFAULT 'UPDATE_RESIDENT',
+    request_data JSON NOT NULL,
+    before_snapshot JSON NOT NULL,
+    reason VARCHAR(500) NOT NULL,
+    status ENUM('PENDING','APPROVED','REJECTED','CANCELLED') NOT NULL DEFAULT 'PENDING',
+    requested_by BIGINT NOT NULL,
+    reviewed_by BIGINT NULL,
+    review_note VARCHAR(500) NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    reviewed_at DATETIME(6) NULL,
+    CONSTRAINT fk_contact_request_household FOREIGN KEY(household_id) REFERENCES households(id),
+    CONSTRAINT fk_contact_request_resident FOREIGN KEY(resident_id) REFERENCES residents(id),
+    CONSTRAINT fk_contact_request_requester FOREIGN KEY(requested_by) REFERENCES users(id),
+    CONSTRAINT fk_contact_request_reviewer FOREIGN KEY(reviewed_by) REFERENCES users(id),
+    INDEX ix_contact_requests_household_status(household_id,status,created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

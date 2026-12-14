@@ -7,6 +7,10 @@ spring:
     password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: 5
+      # DATETIME audit fields and Instant values must use the same UTC session.
+      connection-init-sql: "SET time_zone = '+00:00'"
+      data-source-properties:
+        connectionTimeZone: UTC
   jpa:
     open-in-view: false
     hibernate:
@@ -23,6 +27,36 @@ spring:
     deserialization:
       accept-float-as-int: false
       fail-on-numbers-for-enums: true
+  mail:
+    default-encoding: UTF-8
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          connectiontimeout: 5000
+          timeout: 10000
+          writetimeout: 10000
+          starttls:
+            enable: true
+            required: true
+bluemoon:
+  payment:
+    vietqr:
+      bank-id: ${VIETQR_BANK_ID:MB}
+      account-no: ${VIETQR_ACCOUNT_NO:0855208098}
+      account-name: ${VIETQR_ACCOUNT_NAME:VU NGOC DUONG}
+      template: ${VIETQR_TEMPLATE:compact2}
+    webhook-secret: ${PAYMENT_WEBHOOK_SECRET:}
+    sepay-api-token: ${SEPAY_API_TOKEN:}
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    from-name: ${MAIL_FROM_NAME:Ban Quản Lý BlueMoon}
+  app:
+    frontend-url: ${FRONTEND_URL:http://127.0.0.1:5173}
 server:
   address: ${SERVER_ADDRESS:127.0.0.1}
   port: ${SERVER_PORT:8080}
@@ -37,6 +71,10 @@ server:
     include-message: never
     include-stacktrace: never
 app:
+  payment:
+    qr:
+      mode: ${QR_PAYMENT_MODE:mock}
+      callback-secret: ${QR_CALLBACK_SECRET:bluemoon-mock-only}
   bootstrap:
     enabled: ${DEV_SEED_ENABLED:false}
     admin-username: ${BOOTSTRAP_ADMIN_USERNAME:admin}

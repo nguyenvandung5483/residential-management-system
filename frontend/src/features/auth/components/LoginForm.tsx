@@ -1,3 +1,4 @@
+import { AppIcon } from '../../../components/ui/AppIcon'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../../../lib/api'
@@ -24,7 +25,7 @@ export function LoginForm({ onSubmit }: Props) {
     if (pending.current) return
     const next = {
       username: username.trim() ? undefined : 'Vui lòng nhập tên đăng nhập.',
-      password: password ? undefined : 'Vui lòng nhập mật khẩu.',
+      password: password.trim() ? undefined : 'Vui lòng nhập mật khẩu.',
     }
     setFields(next)
     setError('')
@@ -56,12 +57,12 @@ export function LoginForm({ onSubmit }: Props) {
           onChange={event => { setUsername(event.target.value); setFields(value => ({ ...value, username: undefined })); setError('') }} />
       <Input label="Mật khẩu" fieldClassName="login-field" error={fields.password}
             id="password" name="password" ref={passwordInput} type={visible ? 'text' : 'password'}
-            autoComplete="current-password" required value={password} disabled={submitting}
+            autoComplete="current-password" required maxLength={256} value={password} disabled={submitting}
             aria-invalid={!!fields.password} aria-describedby={fields.password ? 'password-error' : undefined}
             onChange={event => { setPassword(event.target.value); setFields(value => ({ ...value, password: undefined })); setError('') }}
             endAdornment={<button type="button" className="password-toggle" disabled={submitting}
             aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} aria-pressed={visible}
-            aria-controls="password" onClick={() => setVisible(value => !value)}>{visible ? 'Ẩn' : 'Hiện'}</button>} />
+            aria-controls="password" onClick={() => setVisible(value => !value)}><AppIcon name={visible ? 'passwordHide' : 'passwordShow'} />{visible ? 'Ẩn' : 'Hiện'}</button>} />
       {error && <p className="login-error" role="alert">{error}</p>}
       <Button className="login-submit" type="submit" busy={submitting} busyLabel="Đang đăng nhập…">Đăng nhập</Button>
       <p className="login-help">Sử dụng tài khoản do ban quản lý cấp. Liên hệ quản trị viên nếu bạn cần hỗ trợ truy cập.</p>

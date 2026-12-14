@@ -21,11 +21,11 @@ public class UserManagementController {
     public UserManagementController(UserManagementService users) { this.users = users; }
 
     @GetMapping
-    public PageResponse<ManagedUserResponse> list(@RequestParam(defaultValue = "") String q,
+    public PageResponse<ManagedUserResponse> list(@AuthenticationPrincipal SessionUser actor, @RequestParam(defaultValue = "") String q,
             @RequestParam(defaultValue = "") String role, @RequestParam(defaultValue = "") String status,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "createdAt,desc") String sort) {
-        return users.list(q, role, status, page, size, sort);
+        return users.list(actor, q, role, status, page, size, sort);
     }
     @PostMapping
     public ResponseEntity<ManagedUserResponse> create(@AuthenticationPrincipal SessionUser actor, @Valid @RequestBody CreateUserRequest body) {
