@@ -36,9 +36,9 @@ class PhaseOneIntegrationTest {
     @Test
     void overviewReadsSeededAccountsWithoutExposingTheirDetails() throws Exception {
         String json = mvc.perform(get("/api/dev/overview")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalUsers").value(2))
-                .andExpect(jsonPath("$.activeUsers").value(2))
-                .andExpect(jsonPath("$.roles.length()").value(2))
+                .andExpect(jsonPath("$.totalUsers").value((int) users.count()))
+                .andExpect(jsonPath("$.activeUsers").value((int) users.countByActiveTrue()))
+                .andExpect(jsonPath("$.roles.length()").value(users.countByRole().size()))
                 .andReturn().getResponse().getContentAsString();
         assertThat(json).doesNotContain("password", "test_admin", "test_staff", "$2a$");
     }

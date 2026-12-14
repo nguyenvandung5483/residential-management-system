@@ -290,11 +290,6 @@ export function ResidenceRegistrationsPage() {
                   <ActionButton action="view" variant="secondary" aria-label={`Chi tiết đăng ký #${row.id}`} onClick={() => setDetail(row)}>
                     Chi tiết
                   </ActionButton>
-                  {row.status === 'ACTIVE' && (
-                    <ActionButton action="cancel" variant="secondary" aria-label={`Kết thúc đăng ký #${row.id}`} onClick={() => setEnding(row)}>
-                      Kết thúc
-                    </ActionButton>
-                  )}
                 </RowActions>
               ),
             },
@@ -335,7 +330,7 @@ export function ResidenceRegistrationsPage() {
           <div className="ui-modal-actions">
             {detail.status === 'ACTIVE' && (
               <ActionButton action="cancel" variant="secondary" onClick={() => { setEnding(detail); setDetail(null) }}>
-                Kết thúc đăng ký
+                Kết thúc {REGISTRATION_TYPE_LABELS[detail.registrationType].toLowerCase()}
               </ActionButton>
             )}
             <Button onClick={() => { setDetail(null); finishLinkedAction() }}>Đóng</Button>
@@ -673,7 +668,7 @@ function EndRegistrationModal({
   }
 
   return (
-    <Modal open title={`Kết thúc đăng ký #${registration.id}`} busy={busy} onClose={onClose}>
+    <Modal open title={`Kết thúc ${REGISTRATION_TYPE_LABELS[registration.registrationType].toLowerCase()}`} busy={busy} onClose={onClose}>
       <form onSubmit={submit} noValidate aria-busy={busy}>
         <div className="resident-modal-context">
           <strong>{registration.residentName}</strong>

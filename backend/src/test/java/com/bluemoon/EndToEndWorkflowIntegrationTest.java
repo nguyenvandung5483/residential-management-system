@@ -130,7 +130,8 @@ class EndToEndWorkflowIntegrationTest {
                 "month", month,
                 "name", prefix + " Kỳ thu E2E",
                 "dueDate", dueDate.toString(),
-                "expectedEndDate", dueDate.plusDays(10).toString()))
+                "expectedEndDate", dueDate.plusDays(10).toString(),
+                "items", List.of()))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsByteArray());
         long periodId = period.path("id").asLong();
