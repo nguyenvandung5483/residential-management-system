@@ -119,3 +119,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backend.ps1 -Task bu
 ```
 
 Backend build chạy Maven verify, gồm test và đóng gói. Output ở `backend/target/` và `frontend/dist/`. Vite preview không có dev proxy; cấu hình reverse proxy khi triển khai bản build. Test backend bắt buộc database riêng có tên kết thúc bằng `_test`; xem [hướng dẫn kiểm thử](docs/TESTING.md).
+
+## Tài khoản test dùng chung
+
+Sau khi khởi động ứng dụng, chạy `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create-test-accounts.ps1` để tạo và kiểm tra ba tài khoản ADMIN, STAFF, RESIDENT. Xem [tên đăng nhập, mật khẩu và hướng dẫn test](docs/TAI_KHOAN_TEST.md).
