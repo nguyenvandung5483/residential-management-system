@@ -1,125 +1,154 @@
-# BlueMoon
+# BlueMoon — Hệ thống quản lý chung cư
 
-Ứng dụng quản lý chung cư: React + Vite + TypeScript, Spring Boot + Maven, MySQL 8.4, Flyway.
+BlueMoon là ứng dụng web quản lý chung cư, hỗ trợ ban quản lý vận hành tòa nhà và cung cấp cổng thông tin trực tuyến cho cư dân. Hệ thống tập trung dữ liệu căn hộ, cư trú, phương tiện, thu phí và hoạt động cộng đồng trên cùng một nền tảng.
 
-## Team đọc file nào?
+## Chức năng chính
 
-| Nội dung | Nguồn duy nhất |
+- **Căn hộ và hộ gia đình:** quản lý danh mục căn hộ, tiếp nhận hộ mới, đổi chủ hộ và xác nhận chuyển đi.
+- **Cư dân và cư trú:** quản lý hồ sơ nhân khẩu, đăng ký thường trú, tạm trú, tạm vắng và lịch sử biến động; tiếp nhận, xử lý yêu cầu của cư dân.
+- **Phương tiện:** quản lý xe máy, ô tô, đăng ký/ngừng gửi xe, lịch sử gửi xe và thống kê.
+- **Thu phí:** quản lý danh mục phí, đợt thu định kỳ, điện nước và khoản thu riêng; nhập/import chỉ số công tơ, cấu hình đơn giá và phát hành hóa đơn theo hộ.
+- **Thanh toán:** xác nhận thu tiền mặt, tạo mã QR, theo dõi trạng thái thanh toán, phiếu thu và đối soát.
+- **Cộng đồng:** quản lý bài viết, thông báo và các đợt đóng góp tự nguyện.
+- **Thống kê và xuất dữ liệu:** tra cứu, lọc và xuất dữ liệu tại các màn hình có hỗ trợ.
+- **Tài khoản:** đăng nhập bằng session, phân quyền theo vai trò, quản lý tài khoản và đổi/đặt lại mật khẩu.
+
+## Vai trò sử dụng
+
+| Vai trò | Phạm vi sử dụng |
 |---|---|
-| Cách cài, chạy và cấu trúc dự án | README này |
-| Nghiệp vụ v1.0 và quyết định đã chốt | [BlueMoon_v1.0_Codex_Spec.md](BlueMoon_v1.0_Codex_Spec.md) |
-| Tiến độ hiện tại, toàn bộ phase và phân công | [TIEN_DO.md](TIEN_DO.md) |
-| Schema hiện tại để tạo database mới | [database/database.sql](database/database.sql) |
-| Cách quản lý database, nâng cấp và ERD hiện tại | [database/README.md](database/README.md) |
-| Hợp đồng API đang triển khai | [docs/API.md](docs/API.md) |
-| Cách kiểm thử và kết quả gần nhất | [docs/TESTING.md](docs/TESTING.md) |
+| **ADMIN — Quản trị viên** | Có các quyền vận hành của STAFF; quản lý tài khoản nội bộ, đổi vai trò quản trị, cập nhật biểu giá điện nước và cấu hình tích hợp thanh toán/Gmail. |
+| **STAFF — Cán bộ quản lý** | Quản lý căn hộ, hộ gia đình, nhân khẩu, cư trú, phương tiện, yêu cầu, thu phí, hóa đơn, thanh toán, đóng góp và thống kê; quản lý tài khoản cư dân theo quy tắc nghiệp vụ. |
+| **RESIDENT — Cư dân** | Xem thông tin hộ gia đình, phương tiện và hóa đơn thuộc phạm vi của mình; gửi và theo dõi yêu cầu, thanh toán và tham gia đóng góp. |
 
-Đây là toàn bộ bộ tài liệu Markdown dùng chung. Khi sửa nghiệp vụ, cập nhật spec; khi nhận/hoàn thành công việc, cập nhật TIEN_DO.md; khi sửa API, cập nhật API.md; kết quả kiểm chứng cập nhật TESTING.md. Không tạo thêm bản hướng dẫn, checklist phase hoặc schema song song. Lịch sử thay đổi được quản lý bằng Git.
+Quyền truy cập được kiểm tra ở cả giao diện và backend. Dữ liệu riêng của cư dân được giới hạn theo tài khoản và hộ gia đình.
 
-## Trạng thái triển khai
+## Công nghệ
 
-Xem [TIEN_DO.md](TIEN_DO.md) để biết phase đang làm, các chức năng đã có, phần cần điều chỉnh theo spec và công việc tiếp theo. Spec là thiết kế mục tiêu; không mặc định mọi chức năng trong đó đã được triển khai.
+| Thành phần | Công nghệ |
+|---|---|
+| Frontend | React 19, TypeScript 5.9, Vite 8, React Router 7 |
+| Backend | Java 17, Spring Boot 3.5, Spring Security, Spring Data JPA |
+| Cơ sở dữ liệu | MySQL 8.4, Flyway |
+| Công cụ | Maven Wrapper, npm, PowerShell |
+| Tích hợp | VietQR, SePay, Gmail SMTP |
 
-## Cấu trúc mã nguồn
+Frontend gọi API qua proxy `/api`; backend xác thực bằng session cookie và bảo vệ các thao tác ghi bằng CSRF.
 
-```text
-BlueMoon/
-├── README.md
-├── BlueMoon_v1.0_Codex_Spec.md
-├── TIEN_DO.md
-├── database/
-│   ├── database.sql            # Một schema hiện tại
-│   └── README.md              # Vận hành database và ERD
-├── docs/
-│   ├── API.md
-│   └── TESTING.md
-├── backend/
-│   ├── pom.xml
-│   └── src/
-│       ├── main/java/com/bluemoon/
-│       │   ├── common/        # DTO, ngoại lệ, tiện ích
-│       │   ├── config/        # Cấu hình và initializer dev
-│       │   ├── security/      # Session, CSRF, phân quyền
-│       │   └── modules/       # Controller/service/repository/entity/DTO
-│       ├── main/resources/db/migration/ # Lịch sử nâng cấp, không phải schema thay thế
-│       └── test/              # Test tích hợp và cấu hình test
-├── frontend/src/
-│   ├── app/                   # Router và bảo vệ route
-│   ├── layouts/
-│   ├── components/ui/
-│   ├── features/
-│   ├── lib/                   # API client và định dạng
-│   └── styles/
-├── scripts/
-└── Chay-BlueMoon.bat
+## Cài đặt và chạy
+
+Hướng dẫn dưới đây dành cho Windows có **JDK 17 trở lên**, `JAVA_HOME` trỏ đến JDK và kết nối Internet trong lần cài đầu. Script chuẩn bị Node.js, MySQL portable và cấu hình local; Maven được tải qua Maven Wrapper.
+
+### 1. Clone dự án
+
+```powershell
+git clone https://github.com/nguyenvandung5483/residential-management-system.git
+cd residential-management-system
 ```
 
-Controller nhận DTO, service điều phối transaction và nghiệp vụ, repository truy cập dữ liệu; không trả entity ra API. Frontend gọi API qua `frontend/src/lib/api.ts`, giữ session bằng cookie, không lưu mật khẩu/token trong localStorage. Các feature dùng component chung trong `components/ui/`; định dạng tiền/ngày trong `lib/format.ts`.
-
-## Chuẩn bị và chạy trên Windows
-
-Cần JDK 17 trở lên với JAVA_HOME hợp lệ. Node/MySQL portable được setup tải vào `.tools/`; Maven Wrapper tải Maven và dependency vào `.cache/`. Phiên bản đang khai báo: Java target 17, Spring Boot 3.5.16, Maven 3.9.12, MySQL portable 8.4.13, Node portable 22.23.5, React 19.3.1, Vite 8.3.8, TypeScript 5.9.3.
-
-Từ thư mục gốc trong PowerShell, chạy lần đầu:
+### 2. Chuẩn bị môi trường
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-local.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/frontend.ps1 -Task install
 ```
 
-Sau đó nhấp đúp `Chay-BlueMoon.bat`, hoặc chạy:
+Setup tạo database `bluemoon`, database kiểm thử `bluemoon_test` và file `backend/.env.local` với mật khẩu riêng từng máy. File cấu hình đã tồn tại được giữ nguyên.
+
+### 3. Khởi động ứng dụng
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-all.ps1
+.\Chay-BlueMoon.bat -AllowMigrations
 ```
 
-BlueMoon chỉ dùng **http://127.0.0.1:5173**, kết nối backend cố định tại 127.0.0.1:8080; MySQL riêng ở 127.0.0.1:3307. Nhấp đúp BAT nhiều lần sẽ mở lại cùng phiên, không tạo thêm cổng. Khi mã backend/cấu hình thay đổi, launcher khởi động lại phiên đã ghi nhận; nếu cổng bị ứng dụng không được ghi nhận chiếm, script báo lỗi và không tự đổi cổng hoặc dừng ứng dụng khác. Thêm `-NoBrowser` để không mở trình duyệt, `-Restart` để chủ động khởi động lại. Log ở `.local/start-*.log`; thông tin tiến trình nằm trong `.local/bluemoon-runtime.json`. Chạy `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stop-all.ps1` để dừng đúng phiên BlueMoon, giữ nguyên MySQL và dữ liệu.
+Launcher kiểm tra phiên bản database, sao lưu trước khi áp dụng migration còn thiếu và khởi động backend/frontend. Khi schema đã khớp code, những lần sau chỉ cần mở **Chay-BlueMoon.bat**.
 
-`Chay-BlueMoon.bat -CheckOnly` kiểm tra công cụ/kết nối và phiên bản database, không khởi động backend/frontend hoặc áp migration. Khi DB thiếu migration, launcher dừng và báo rõ. Nếu đã đồng ý nâng cấp, chạy `Chay-BlueMoon.bat -AllowMigrations`: script sao lưu tại `.local/mysql/backups/` trước, rồi mới cho Flyway áp migration khi backend khởi động. Sao lưu thất bại thì dừng; không tự repair, baseline hoặc xóa dữ liệu. Khi schema đã khớp code, lần sau chỉ cần nhấp đúp file BAT bình thường.
+| Dịch vụ | Địa chỉ |
+|---|---|
+| Giao diện | http://127.0.0.1:5173 |
+| Backend | http://127.0.0.1:8080 |
+| Health check | http://127.0.0.1:8080/api/health |
+| MySQL local | `127.0.0.1:3307` |
 
-Chạy riêng từng dịch vụ trong hai terminal:
+### 4. Tạo tài khoản test
+
+Sau khi backend khởi động, mở PowerShell khác tại thư mục gốc:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-mysql.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backend.ps1 -Task dev
-# Terminal khác:
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/frontend.ps1 -Task dev
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create-test-accounts.ps1
 ```
 
-Dừng dịch vụ chạy foreground bằng Ctrl+C. Dừng MySQL sau khi dừng ứng dụng bằng `scripts/stop-mysql.ps1`. Không xóa `.local/mysql/data/` khi dọn cache.
+| Vai trò | Tên đăng nhập | Mật khẩu |
+|---|---|---|
+| ADMIN | `test_admin` | `Admin@Test2026` |
+| STAFF | `test_staff` | `Staff@Test2026` |
+| RESIDENT | `test_resident` | `Resident@Test2026` |
 
-## Cấu hình và tài khoản
+Script tạo cả căn hộ và hộ gia đình cho cư dân mẫu, kiểm tra đăng nhập từng vai trò và không tạo trùng khi chạy lại. Hóa đơn, phương tiện và yêu cầu có thể thêm từ giao diện quản lý. Chi tiết tại [Tài khoản test](docs/TAI_KHOAN_TEST.md).
 
-Admin có thể mở **Tài khoản & hệ thống → Cấu hình thanh toán & Gmail** (hoặc từ Hồ sơ cá nhân) để đổi tài khoản nhận VietQR, API token SePay và Gmail gửi thông báo. Nhập mật khẩu ứng dụng Gmail, bật gửi email rồi lưu; trường bí mật để trống sẽ giữ nguyên. Cấu hình có hiệu lực cho thao tác tiếp theo, không cần khởi động lại. File cấu hình và khóa được lưu tại `.local/integrations/` tương đối với thư mục chạy backend; cần giữ thư mục này khi triển khai và sao lưu cả hai file. Chi tiết trong [API.md](docs/API.md).
+Các tài khoản này chỉ dành cho môi trường local. Tài khoản ADMIN/STAFF khởi tạo riêng của từng máy vẫn dùng thông tin `BOOTSTRAP_ADMIN_*`, `BOOTSTRAP_STAFF_*` trong `backend/.env.local`.
 
-- Mẫu cấu hình: [backend/.env.example](backend/.env.example), [frontend/.env.example](frontend/.env.example).
-- Setup tạo `backend/.env.local` với mật khẩu ngẫu nhiên và không ghi đè file đã có. Script local hỗ trợ tên schema test khác kết thúc `_test` tại 127.0.0.1:3307 theo TEST_DB_URL; giữ nguyên schema cũ nếu chuyển cấu hình sang tên test mới. Script backend nạp biến từ file này; khi chạy bằng IDE phải nạp biến tương đương.
-- ADMIN/STAFF dev được initializer tạo khi profile dev và `DEV_SEED_ENABLED=true`. Xem username/password trong cấu hình local; không commit hoặc chia sẻ file bí mật. Chạy lại không reset mật khẩu.
-- Frontend gọi `/api`; Vite proxy tới `API_PROXY_TARGET`, mặc định http://127.0.0.1:8080. Không đặt bí mật trong biến `VITE_*`.
-- Profile dev và cấu hình HTTP/MySQL loopback chỉ dùng local. Không mở endpoint `/api/dev/overview` trên môi trường thật.
-- `.tools/`, `.cache/`, `.local/`, file môi trường thật, log và backup không đưa vào Git.
+## Quản lý phiên chạy
 
-### Chuẩn bị cấu hình triển khai
+```powershell
+# Kiểm tra công cụ và database
+.\Chay-BlueMoon.bat -CheckOnly
 
-Backend có profile `prod` trong `backend/src/main/resources/application-prod.yml`. Môi trường triển khai phải đặt `SPRING_PROFILES_ACTIVE=prod`, URL/tài khoản MySQL riêng, `SESSION_COOKIE_SECURE=true`, `DEV_SEED_ENABLED=false`, `QR_PAYMENT_MODE=disabled` và `QR_CALLBACK_SECRET` ngẫu nhiên riêng tối thiểu 32 ký tự qua secret manager. Backend sẽ dừng khi cookie không Secure, bật seed dev, bật QR mock, chạy chung profile `dev`, hoặc thiếu secret callback đủ mạnh. Không đưa các giá trị bí mật vào Git.
+# Khởi động lại ứng dụng
+.\Chay-BlueMoon.bat -Restart
 
-Profile `prod` mặc định chỉ bind backend tại `127.0.0.1`, phù hợp reverse proxy chạy cùng máy; nếu proxy ở container/máy khác, đặt `SERVER_ADDRESS=0.0.0.0` và chỉ cho phép lưu lượng backend từ mạng nội bộ. TLS phải kết thúc tại reverse proxy tin cậy; proxy phục vụ frontend build, chuyển tiếp `/api` tới backend cùng origin, xóa header `Forwarded`/`X-Forwarded-*` do client gửi rồi tự đặt lại. Không public trực tiếp cổng backend. MySQL triển khai cần kết nối TLS có xác minh chứng thư và backup/restore đã diễn tập.
+# Dừng backend và frontend
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stop-all.ps1
 
-QR production hiện được tắt có chủ đích: repo chưa có adapter thanh toán provider thật. Không đổi sang `mock` hoặc xem VietQR image/SePay sandbox là giao dịch thật. Thu tiền mặt vẫn là luồng được xác nhận riêng; chỉ mở QR khi adapter provider, đối soát, credential và kiểm thử giao dịch thành công đã được nghiệm thu. Cấu hình Gmail/VietQR/SePay lưu mã hóa ở `.local/integrations`; khi triển khai, dùng thư mục bền vững, hạn chế quyền truy cập và backup cả khóa lẫn dữ liệu mã hóa.
+# Dừng MySQL sau khi dừng ứng dụng
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stop-mysql.ps1
+```
+
+Log launcher nằm trong `.local/start-*.log`. Nếu cổng cố định đang bị ứng dụng khác chiếm, cần giải phóng cổng trước khi chạy. Thêm `-NoBrowser` để chạy mà không tự mở trình duyệt.
+
+## Cấu hình tích hợp
+
+Các mẫu cấu hình nằm tại [backend/.env.example](backend/.env.example) và [frontend/.env.example](frontend/.env.example). Script backend nạp `backend/.env.local`; khi chạy bằng IDE, cần nạp các biến môi trường tương ứng.
+
+ADMIN có thể cấu hình tài khoản nhận tiền VietQR, token SePay và Gmail tại **Cấu hình thanh toán & Gmail** (`/settings/integrations`). Gửi email cần bật cấu hình mail và sử dụng mật khẩu ứng dụng Gmail. SePay chỉ truy vấn giao dịch khi có token hợp lệ.
+
+Chế độ QR mô phỏng (`QR_PAYMENT_MODE=mock`) dùng cho phát triển. Profile `prod` hiện yêu cầu tắt QR mô phỏng, tắt seed, bật Secure cookie và cấu hình secret riêng; không dùng tài khoản test cho triển khai thực tế.
 
 ## Build và kiểm thử
 
-Khởi động MySQL trước, rồi chạy từ gốc dự án:
-
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/frontend.ps1 -Task build
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/frontend.ps1 -Task lint
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/frontend.ps1 -Task build
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/frontend.ps1 -Task test:format
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/frontend.ps1 -Task test:intake
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/frontend.ps1 -Task test:periods
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/frontend.ps1 -Task test:excel
+
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-mysql.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backend.ps1 -Task test
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backend.ps1 -Task build
 ```
 
-Backend build chạy Maven verify, gồm test và đóng gói. Output ở `backend/target/` và `frontend/dist/`. Vite preview không có dev proxy; cấu hình reverse proxy khi triển khai bản build. Test backend bắt buộc database riêng có tên kết thúc bằng `_test`; xem [hướng dẫn kiểm thử](docs/TESTING.md).
+Kiểm thử backend dùng schema riêng có tên kết thúc `_test`, khác database ứng dụng. Xem [Hướng dẫn kiểm thử](docs/TESTING.md).
 
-## Tài khoản test dùng chung
+## Cấu trúc dự án
 
-Sau khi khởi động ứng dụng, chạy `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create-test-accounts.ps1` để tạo và kiểm tra ba tài khoản ADMIN, STAFF, RESIDENT. Xem [tên đăng nhập, mật khẩu và hướng dẫn test](docs/TAI_KHOAN_TEST.md).
+```text
+BlueMoon/
+├── backend/                  # API, nghiệp vụ, bảo mật và migration
+├── frontend/                 # Giao diện quản lý và cổng cư dân
+├── database/
+│   ├── database.sql          # Schema chuẩn dùng khi tạo baseline
+│   └── README.md             # Hướng dẫn database
+├── docs/
+│   ├── API.md                # Tài liệu API
+│   ├── TAI_KHOAN_TEST.md      # Tài khoản và cách test các vai trò
+│   └── TESTING.md            # Hướng dẫn kiểm thử
+├── scripts/                  # Cài đặt, khởi động và tiện ích local
+├── Chay-BlueMoon.bat          # Launcher Windows
+└── README.md
+```
+
+Các thư mục `.tools/`, `.cache/`, `.local/`, dependency, output build và file cấu hình chứa mật khẩu được giữ ngoài Git.
+
+[Tài liệu dự án](docs/README.md): API, tài khoản demo, kiểm thử và cơ sở dữ liệu.
